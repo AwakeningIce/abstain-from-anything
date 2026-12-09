@@ -19,28 +19,33 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 | 装法 | 怎么做 | 代价 |
 |---|---|---|
-| 用 Releases 里的包 | 下载 `abstain-from-anything-1.1.apk` | 快；签名在我手上，更新得等我发 |
+| 用 Releases 里的包 | 下载 `abstain-from-anything-1.1.1.apk` | 快；签名在我手上，更新得等我发 |
 | 自己构建并签名 | 见 [自己打包和签名](#自己打包和签名) | 麻烦一次；签名在你手上，更新不看任何人 |
 
 ### 这个包是什么
 
-- **v1.1**（`versionCode 2`），构建自 commit `9cd9866`，工作树干净，没有本地改动。
+- **v1.1.1**（`versionCode 3`），构建自 commit `a8bfdca`，工作树干净，没有本地改动。
 - **Android 8.0 及以上**（`minSdk 26`，`targetSdk 37`）。
-- **1.9 MB**（1,980,909 字节）。没有 native 库，除 AndroidX 与 Compose 外没有第三方依赖。
+- **1.9 MB**（1,980,905 字节）。没有 native 库，除 AndroidX 与 Compose 外没有第三方依赖。
 - 签名方案 v2，证书 `CN=NSMH, OU=Personal, O=Personal, L=Local, ST=Local, C=CN`。
 
 **装之前核对两样东西**（别跳过，这是唯一能分辨"是不是这个包"的办法）：
 
 ```bash
-sha256sum abstain-from-anything-1.1.apk
-# e727526c32455ef64e368ff967e75f0709be206be35bde31c59eb098d23eb6ef
+sha256sum abstain-from-anything-1.1.1.apk
+# 0fa69871bd66741cd7dc42a1300ab9a66f6ded2cdefd045c23d7f2ec9c17e5aa
 
-apksigner verify --print-certs abstain-from-anything-1.1.apk
+apksigner verify --print-certs abstain-from-anything-1.1.1.apk
 # 证书 SHA-256 指纹：b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653
 ```
 
 `apksigner` 在 Android SDK 的 `build-tools/<版本>/` 里。**指纹对不上就别装**——
 任何人都能改这个包再重签一次，指纹是唯一能分辨的办法。
+
+**如果你自己构建，上面那个 sha256 一定对不上，这是正常的。** APK 的签名块里带着构建时刻的时间戳，
+同一份源码构建两次，字节也不会一样（我实测过：同一个 commit，两次构建大小都是 1,980,905 字节，
+sha256 却不同）。能跨构建对比的是**签名证书指纹**和下面那些钉死的依赖版本，不是文件摘要。
+sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 
 ### 三句声明
 
@@ -61,7 +66,7 @@ apksigner verify --print-certs abstain-from-anything-1.1.apk
 
 ### 两句丑话
 
-- **只在模拟器上跑通过完整流程，没有 7×24 真机记录。** 这是 v1.1，不是"稳定版"，
+- **只在模拟器上跑通过完整流程，没有 7×24 真机记录。** 这是 v1.1.1，不是"稳定版"，
   四条真机验收（连用 7 天 / 断电不丢 / 预警 ±2 分钟 / 记录不可改删）还没有人对它做过。
 - **签名丢了就散了。** 这把密钥只在我这儿，丢了以后任何更新都装不上去，只能卸载重装，
   本地数据跟着一起没。所以我更建议你自己签一份：密钥在你手里，这条风险就不存在了。
@@ -202,7 +207,9 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
   自己生成一个密钥，升级链才在自己手里。
 - **"记录不能改"要靠 `debuggable=false`。** 这一条没法跳：debug 包里一条 `adb run-as`
   就能把六张表改干净，前提当场作废。所以仓库里也不发 debug 包凑数。
-- **纯本地应用，源码比 APK 更值得信。** 版本全部钉死，构建可复现，你可以先把 `data/` 那一层读完再装。
+- **纯本地应用，源码比 APK 更值得信。** 依赖全部钉死到具体版本，同一份源码构建出的内容一致
+  （字节不会完全一致——签名块里有构建时间戳，见上面「这个包是什么」）。你可以先把 `data/`
+  那一层读完再装。
 
 ### 构建环境
 
@@ -216,7 +223,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | minSdk / targetSdk | 26 / 37 |
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 2 / 1.1 |
+| versionCode / versionName | 3 / 1.1.1 |
 
 SDK 组件用 `sdkmanager "platforms;android-37.1"` 装。`compileSdk` 必须是 37.1，不是 37.0——
 Compose 1.13 起在 37.0 上会被 AGP 直接拒绝，报错信息不会告诉你缺的是 minor 版本。
@@ -250,7 +257,7 @@ keyPassword=你的密钥口令
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-产物在 `app/build/outputs/apk/release/app-release.apk`，约 **1.9 MB**（1,980,909 字节）。
+产物在 `app/build/outputs/apk/release/app-release.apk`，约 **1.9 MB**（1,980,905 字节）。
 同版本的 debug 包是 14 MB——差的是 R8 优化，不是功能。
 
 ```bash
@@ -265,13 +272,14 @@ apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ## 边界
 
 - **还没有经过长期真机验证。** 目前是在模拟器上跑通完整流程，加上 65 个单元测试覆盖算法层。
-  Releases 里的 v1.1 就是这个状态——不是"稳定版"，不是产品，没有遥测，也没有别人的使用数据。
+  Releases 里的 v1.1.1 就是这个状态——不是"稳定版"，不是产品，没有遥测，也没有别人的使用数据。
 - **没有云同步。** 数据只在本机，系统备份也被关掉了（`allowBackup=false`），
   所以卸载、刷机、丢手机都等于数据永久消失。这是隐私的代价，所以提供了 JSON 快照导出——
   以及导回来的两条路（空库恢复 / 已有档案只读历史），换机不用从零开始，但也换不回一份被洗过的现状。
 - **国产 ROM（MIUI / ColorOS / 鸿蒙 / OriginOS）需要手动开自启动和忽略电池优化**，
   否则精确闹钟会被系统杀掉。设置页能看到三项权限的真实状态，但自启动只能去系统设置里开。
-- **minSdk 37** 是因为没有向下兼容的负担。想跑在更低的版本上，改 `minSdk` 并重新验证即可。
+- **minSdk 是 26**（Android 8.0）。再往下走，通知渠道、精确闹钟、edge-to-edge 都要多一套分叉，
+  为了那点存量设备不值得。想改就改，改完自己重新验证一遍。
 
 ---
 
