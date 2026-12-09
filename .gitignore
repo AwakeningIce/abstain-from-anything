@@ -1,0 +1,23 @@
+# ---------- 构建产物 ----------
+build/
+.gradle/
+.kotlin/
+/captures
+*.iml
+.externalNativeBuild
+.cxx
+
+# ---------- 本地与 IDE ----------
+local.properties
+.idea/
+.DS_Store
+
+# ---------- 模拟器镜像：5.5 G，绝不进库 ----------
+/avd/
+
+# ---------- 本地工作记录 ----------
+.workbuddy/
+
+# ---------- 签名凭据：泄露等于别人能给你发"升级包" ----------
+/keystore.properties
+/release.jks

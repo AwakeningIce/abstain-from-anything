@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">NSMH</string>
+
+    <string name="channel_risk_name">时段提醒</string>
+    <string name="channel_risk_desc">在你统计出来的高危时段前半小时提醒一次</string>
+    <string name="reminder_title">这个时间，通常不太安全</string>
+    <string name="reminder_body">不一定要做什么，先把手里的事停三十秒。</string>
+</resources>

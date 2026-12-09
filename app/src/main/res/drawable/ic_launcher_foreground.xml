@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  桌面图标：三根递增的竖条，落在自适应图标的安全区内。
+  刻意不用锁、断链、禁止符号——这个图标出现在锁屏外面，
+  不该让任何人一眼看出它的用途。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillAlpha="0.55"
+        android:fillColor="#9BB3A6"
+        android:pathData="M36,56h9v14h-9z" />
+    <path
+        android:fillAlpha="0.78"
+        android:fillColor="#9BB3A6"
+        android:pathData="M49.5,48h9v22h-9z" />
+    <path
+        android:fillColor="#9BB3A6"
+        android:pathData="M63,38h9v32h-9z" />
+</vector>

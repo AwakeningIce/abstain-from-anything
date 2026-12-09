@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- 深色主题：启动瞬间就应该是黑的，否则每次打开都会闪一下白屏。 -->
+    <style name="Theme.NoSeMoreHealth" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink0</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/ink1</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
