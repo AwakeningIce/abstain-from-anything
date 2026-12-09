@@ -57,7 +57,9 @@ fun RelapseSheet(
     onDismiss: () -> Unit,
     onSubmit: (tags: List<String>, place: String, note: String) -> Unit,
     triggers: List<String> = TRIGGERS,
-    places: List<String> = PLACES
+    places: List<String> = PLACES,
+    /** 日结类目：一天只判一次，文案从「这次」变成「今天」。 */
+    daily: Boolean = false
 ) {
     var tags by remember { mutableStateOf(setOf<String>()) }
     var place by remember { mutableStateOf("") }
@@ -86,13 +88,17 @@ fun RelapseSheet(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    "记录这次",
+                    if (daily) "今天失控了" else "记录这次",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "只写事实，不写评价。这段话比天数有用得多。",
+                    if (daily) {
+                        "一天只判一次。今天记过就改不了，明天重新算。只写事实，不写评价。"
+                    } else {
+                        "只写事实，不写评价。这段话比天数有用得多。"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -137,7 +143,11 @@ fun RelapseSheet(
                     shape = RoundedCornerShape(14.dp),
                     placeholder = {
                         Text(
-                            "比如：躺床上刷手机，本来在等睡意，刷到一个推荐……",
+                            if (daily) {
+                                "比如：十点半躺下，想刷五分钟就睡，再抬头已经一点……"
+                            } else {
+                                "比如：躺床上刷手机，本来在等睡意，刷到一个推荐……"
+                            },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp
                         )

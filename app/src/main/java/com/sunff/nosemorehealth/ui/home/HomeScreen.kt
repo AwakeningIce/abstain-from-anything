@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +63,12 @@ fun HomeScreen(
 
     val stats = ui.stats
     val trusted = ui.chainIntact && !ui.clockTampered
+
+    // 数据还没到：留白，别先渲染「还没有开始的一段」——冷启动那半秒会像数据丢了。
+    if (!ui.ready) {
+        Box(modifier.fillMaxSize())
+        return
+    }
 
     // 一段都没开（第一次装，或者全部结束了）：首页不该显示「0 天」，那看起来像刚破戒。
     if (ui.profile == null) {
@@ -161,18 +169,44 @@ fun HomeScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
         ) {
-            Text("我有点想", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(
+                if (ui.dailyMode) "我现在想做" else "我有点想",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
 
-        TextButton(
-            onClick = { showRelapse = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                "破戒了，记录一次",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp
-            )
+        // 日结类目的一天只有一次判定，记过就把入口关上 —— 一天「失控两次」在语义上不存在，
+        // 让人重复点只会把记录变成情绪宣泄。
+        if (ui.dailyMode) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { showRelapse = true },
+                enabled = !ui.todayRecorded,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            ) {
+                Text(
+                    if (ui.todayRecorded) "今天已经记过了" else "今天失控了，记一次",
+                    fontSize = 13.sp
+                )
+            }
+        } else {
+            TextButton(
+                onClick = { showRelapse = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "破戒了，记录一次",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp
+                )
+            }
         }
 
         Spacer(Modifier.height(24.dp))
@@ -187,7 +221,45 @@ fun HomeScreen(
                 showRelapse = false
             },
             triggers = resolved.triggerTags,
-            places = resolved.places
+            places = resolved.places,
+            daily = ui.dailyMode
+        )
+    }
+
+    // 目标天数到了：只说一次，不给进度条、不庆祝、不倒计时。
+    // 「还有一天就自由了」是这个 app 最想避免的那句话，所以这里把它翻译成「你可以走了」。
+    val profile = ui.profile
+    if (ui.achievementDue && profile != null) {
+        AlertDialog(
+            onDismissRequest = { vm.snoozeAchievement() },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    "你设定的 ${profile.goalDays} 天到了",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Text(
+                    "接下来你可以结束这一段，也可以继续。继续的话天数不会归零，也不会有别的奖励。",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.keepGoing() }) {
+                    Text("继续", color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    vm.snoozeAchievement()
+                    onOpenProfiles()
+                }) {
+                    Text("结束这一段", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         )
     }
 }

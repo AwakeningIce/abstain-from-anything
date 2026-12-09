@@ -1,6 +1,7 @@
 package com.sunff.nosemorehealth.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
 import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.RiskCalc
@@ -206,6 +207,47 @@ class Repo(private val db: AppDatabase) {
             dayKey = if (granularity == Granularity.DAILY) dayKey else null
         )
         val id = relapses.insert(entity)
+        appendIntegrity("relapse", id, HashChain.payloadOf(entity.copy(id = id)))
+        touchLastSeen(now)
+        id
+    }
+
+    /**
+     * 日结类目（戒手机这类）记一次「今天失控了」。
+     *
+     * 一天最多一条，由 `(profileId, dayKey)` 唯一索引兜底；这里先查一次只是为了
+     * 把「已经记过」变成返回值而不是异常。**不覆盖、不合并**：记过的就是记过的。
+     *
+     * 语义上它和事件级破戒是同一种东西，只是粒度是天，所以仍然落 `relapse` 表 ——
+     * 一套记录、一套统计、一条链、一份导出。
+     */
+    suspend fun recordDailyLapse(
+        triggerTags: List<String>,
+        contextTag: String,
+        note: String,
+        occurredAt: Long = System.currentTimeMillis()
+    ): Long? = db.withTransaction {
+        val now = System.currentTimeMillis()
+        val profile = currentProfile()
+        val dayKey = DayCut.dateKeyOf(occurredAt)
+        if (relapses.byDayKey(profile.id, dayKey) != null) return@withTransaction null
+
+        val entity = RelapseEntity(
+            occurredAt = occurredAt,
+            triggerTags = tagsToJson(triggerTags),
+            contextTag = contextTag,
+            note = note,
+            backfilled = false,
+            createdAt = now,
+            profileId = profile.id,
+            granularity = Granularity.DAILY,
+            dayKey = dayKey
+        )
+        val id = try {
+            relapses.insert(entity)
+        } catch (_: SQLiteConstraintException) {
+            return@withTransaction null
+        }
         appendIntegrity("relapse", id, HashChain.payloadOf(entity.copy(id = id)))
         touchLastSeen(now)
         id

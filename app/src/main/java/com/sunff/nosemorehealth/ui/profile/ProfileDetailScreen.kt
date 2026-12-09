@@ -98,7 +98,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
             Text(p.displayName, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(6.dp))
             Text(
-                "${dateOf(p.startedAt)} → ${p.endedAt?.let { dateOf(it) } ?: "现在"} · ${outcomeLabel(p.outcome)}",
+                "${dateOf(p.startedAt)} → ${p.endedAt?.let { dateOf(it) } ?: "现在"} · ${outcomeLabel(p.outcome, p.endedAt != null)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

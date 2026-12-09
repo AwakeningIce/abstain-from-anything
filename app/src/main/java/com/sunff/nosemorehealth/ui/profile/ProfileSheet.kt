@@ -48,9 +48,13 @@ private val DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 fun dateOf(ms: Long): String =
     Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(DATE)
 
-fun outcomeLabel(outcome: String): String = when (outcome) {
-    Outcome.ACTIVE -> "进行中"
-    Outcome.ACHIEVED -> "已达成"
+/**
+ * 结局文案。达成过的档案结束之后仍然显示「已达成（已结束）」——
+ * 它确实到过那一步，只是后来又停了；标成「未成功」是篡改。
+ */
+fun outcomeLabel(outcome: String, ended: Boolean = false): String = when (outcome) {
+    Outcome.ACTIVE -> if (ended) "已结束" else "进行中"
+    Outcome.ACHIEVED -> if (ended) "已达成（已结束）" else "已达成"
     Outcome.ENDED -> "未成功"
     else -> outcome
 }
@@ -212,7 +216,7 @@ fun ProfileSheet(
                                 )
                             }
                             Text(
-                                outcomeLabel(p.outcome),
+                                outcomeLabel(p.outcome, p.endedAt != null),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (p.outcome == Outcome.ACHIEVED) {
                                     MaterialTheme.colorScheme.primary
@@ -435,7 +439,7 @@ fun EndProfileDialog(
         text = {
             Column {
                 Text(
-                    "结束不是删除。这一段会永久留在档案列表里，标为「未成功」，记录和链都还在。",
+                    "结束不是删除。这一段会永久留在档案列表里，没达成的标「未成功」，达成过的仍写「已达成」，记录和链都还在。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -27,9 +27,15 @@ interface ProfileDao {
     @Query("SELECT * FROM profile WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
     fun observeActive(): Flow<ProfileEntity?>
 
-    /** 结束档案。只能结束一次：`endedAt IS NULL` 这个条件就是防重入的锁。 */
+    /**
+     * 结束档案。只能结束一次：`endedAt IS NULL` 这个条件就是防重入的锁。
+     *
+     * 已经达成过的档案，结局不会被改写成「未成功」：达成是既成事实，
+     * 「他到了 90 天然后又结束了」和「他中途放弃了」不是同一件事。
+     */
     @Query(
-        "UPDATE profile SET endedAt = :endedAt, outcome = :outcome, endReason = :reason " +
+        "UPDATE profile SET endedAt = :endedAt, endReason = :reason, " +
+            "outcome = CASE WHEN outcome = 'achieved' THEN 'achieved' ELSE :outcome END " +
             "WHERE id = :id AND endedAt IS NULL"
     )
     suspend fun close(id: Long, endedAt: Long, outcome: String, reason: String?): Int
