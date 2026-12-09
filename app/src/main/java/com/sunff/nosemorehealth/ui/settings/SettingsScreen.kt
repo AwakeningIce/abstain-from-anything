@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sunff.nosemorehealth.BuildConfig
 import com.sunff.nosemorehealth.alarm.ReminderCenter
 import com.sunff.nosemorehealth.data.Exporter
 import com.sunff.nosemorehealth.data.Graph
@@ -420,7 +421,7 @@ fun SettingsScreen(
 
             SectionDivider()
 
-            InfoRow("版本", "1.1（自用版）")
+            InfoRow("版本", BuildConfig.VERSION_NAME)
             InfoRow("账号", "没有账号，也没有服务器")
 
             Spacer(Modifier.height(8.dp))

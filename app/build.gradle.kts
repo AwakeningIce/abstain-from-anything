@@ -56,6 +56,9 @@ android {
     }
     buildFeatures {
         compose = true
+        // 设置页要把版本号显示出来，让用户能跟 Release 标签对上。
+        // 写死在 UI 里迟早会跟 versionName 走散，所以直接读 BuildConfig。
+        buildConfig = true
     }
 }
 
