@@ -6,6 +6,9 @@
 
 用来处理一个不想跟任何人讨论的习惯。不联账号、不上传、不打卡、不排名，也不打算做成产品。
 
+> **不提供预编译安装包。** 仓库只有源码，装到手机上需要自己构建并用自己的密钥签名，
+> 原因和具体版本号见 [自己打包和签名](#自己打包和签名)。
+
 ---
 
 ## 为什么做这个
@@ -100,19 +103,74 @@ app/src/main/java/com/sunff/nosemorehealth/
 
 ---
 
-## 构建
+## 自己打包和签名
+
+**仓库里只有源码，没有预编译的 APK，也没有 Release。** 想装到自己手机上，得自己构建、自己签名。
+这不是没来得及打包，是四条具体的理由：
+
+- **密钥必须是你自己的。** 我手上的 `release.jks` 不会交出去，而拿别人签的包安装是死路：
+  以后任何一次更新，签名对不上就只能卸载重装，数据库跟着一起消失。
+  自己生成一个密钥，才有完整的升级链。
+- **"记录不能改"要求 `debuggable=false`。** 这没法跳。debug 包里一条 `adb run-as` 就能把五张表改干净，
+  前提当场作废。所以也不会发个 debug 包凑数。
+- **`minSdk` 是 37。** 对应 Android 17，现在能装的设备本来就没几台，发二进制意义不大。
+- **纯本地应用，源码比 APK 更值得信。** 版本全部钉死，构建可复现，你可以先把 `data/` 那一层读完再装。
+
+### 构建环境
+
+| 项 | 版本 |
+|---|---|
+| JDK | 21（下表版本即实测通过的组合） |
+| Gradle | 9.6.0（wrapper 自带，无需预装） |
+| Android Gradle Plugin | 9.5.1 |
+| Kotlin / KSP | 2.2.10 / 2.2.10-2.0.2 |
+| compileSdk | **37.1**（`release(37) { minorApiLevel = 1 }`） |
+| minSdk / targetSdk | 37 / 37 |
+| Compose BOM | 2026.12.00（Material3 1.5.0） |
+| Room | 2.8.5（KSP） |
+| versionCode / versionName | 1 / 1.0 |
+
+SDK 组件用 `sdkmanager "platforms;android-37.1"` 装。`compileSdk` 必须是 37.1，不是 37.0——
+Compose 1.13 起在 37.0 上会被 AGP 直接拒绝，报错信息不会告诉你缺的是 minor 版本。
+
+### 步骤
+
+**1. 生成密钥（只做一次）**
 
 ```bash
-# 需要 JDK 21、Android SDK Platform 37.1
-./gradlew :app:assembleDebug
+keytool -genkeypair -v -keystore release.jks -alias nsmh \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+**2. 在项目根目录写 `keystore.properties`**（已在 `.gitignore` 里，不会进版本库）
+
+```properties
+storeFile=release.jks
+storePassword=你的库口令
+keyAlias=nsmh
+keyPassword=你的密钥口令
+```
+
+这个文件缺失时构建**仍然会成功**，但产出的是未签名包，装不上真机。
+故意不做静默回退到 debug 签名——那种"能跑起来"的假成功，代价是整条防作弊承诺。
+
+**3. 构建并验签**
+
+```bash
+./gradlew :app:assembleRelease
+# apksigner 在 build-tools 里，Android Studio 的终端里通常已在 PATH 上
+apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+产物在 `app/build/outputs/apk/release/app-release.apk`，约 **3.2 MB**。
+同版本的 debug 包是 34 MB——差的是 R8 优化，不是功能。
+
+```bash
 ./gradlew :app:testDebugUnitTest    # 22 个单元测试
 ```
 
-`compileSdk` 必须是 37.1：Compose 1.13 起在 37.0 上会直接构建失败。
-
-release 签名读根目录的 `keystore.properties`（不进版本库）。文件缺失时构建仍会成功，
-但产出的是未签名包——故意不静默回退到 debug 签名，因为 `debuggable=true` 意味着
-一条 `adb run-as` 就能改写整个数据库，"记录不能改"这条承诺也就不成立了。
+**`release.jks` 丢了没有补救。** 同一个 `applicationId` 换了密钥就只能卸载重装，
+本地数据一起没。把它和 `keystore.properties` 一起离线备份两份，分开放。
 
 ---
 
