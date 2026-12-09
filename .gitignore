@@ -17,6 +17,7 @@ local.properties
 
 # ---------- 本地工作记录 ----------
 .workbuddy/
+.shots/
 
 # ---------- 签名凭据：泄露等于别人能给你发"升级包" ----------
 /keystore.properties
