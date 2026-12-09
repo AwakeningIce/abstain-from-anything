@@ -103,8 +103,18 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            if (!p.endReason.isNullOrBlank()) {
-                Spacer(Modifier.height(14.dp))
+            // 导入的档案要说清楚它凭什么可信：本机只认得那个链头，认不得逐条内容。
+            if (p.isImported) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "从备份导入 · 源链头 ${p.sourceHead?.take(10) ?: "—"}…\n" +
+                        "这一段的明细不在本机记录链上：本机能对账的只有导入时那个链头。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (!p.endReason.isNullOrBlank()) {                Spacer(Modifier.height(14.dp))
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer

@@ -39,7 +39,15 @@ data class Category(
     val places: List<String>,
     val rescueStep: RescueStep,
     /** 是否已经为这一类写好专属文案与标签细节。 */
-    val detailed: Boolean
+    val detailed: Boolean,
+    /**
+     * 首页顶栏要不要把这个名字藏起来。
+     *
+     * 只有「戒色」标了 true：手机是可能被旁人瞥见的设备，而首页标题就在最上面。
+     * 藏的位置**只限顶栏** —— 档案面板、历史详情仍然写全名，
+     * 因为点进去是有意识的操作，而瞟一眼不是。
+     */
+    val discreet: Boolean = false
 ) {
     fun subTag(id: String?): SubTag? = subTags.firstOrNull { it.id == id }
 
@@ -49,9 +57,16 @@ data class Category(
         return "$name·${sub.name}"
     }
 
+    /** 首页顶栏标题：敏感类目换成中性词，别的照旧。 */
+    fun homeTitleOf(subTagId: String?): String =
+        if (discreet) DISCREET_TITLE else displayNameOf(subTagId)
+
     companion object {
         val GOAL_PRESETS = listOf(30, 90, 180, 365)
         const val DEFAULT_GOAL_DAYS = 90
+
+        /** 顶栏里替代敏感类目名的中性词。不带任何指向，看一眼记不住。 */
+        const val DISCREET_TITLE = "这一段"
     }
 }
 
@@ -72,7 +87,8 @@ object Categories {
         triggerTags = listOf("无聊", "独处", "熬夜", "情绪差", "刷到内容"),
         places = listOf("床上", "厕所", "沙发", "其他"),
         rescueStep = RescueStep.BREATHING,
-        detailed = true
+        detailed = true,
+        discreet = true
     )
 
     val PHONE = Category(
@@ -139,7 +155,22 @@ object Categories {
         return Resolved(c, sub, c.displayNameOf(sub?.id))
     }
 
+    /**
+     * 文案包 id。类目 → 一套文案，不认识的一律走中立包，
+     * 所以加类目不需要同时加 60 条文案（也就不会因为没写文案而崩）。
+     */
+    fun packOf(categoryId: String?): String = when (categoryId) {
+        PORN.id -> QuotePackIds.PORN
+        PHONE.id -> QuotePackIds.PHONE
+        else -> QuotePackIds.NEUTRAL
+    }
+
     data class Resolved(val category: Category, val subTag: SubTag?, val displayName: String) {
+        /** 首页顶栏标题（敏感类目已隐去）。 */
+        val homeTitle: String get() = category.homeTitleOf(subTag?.id)
+
+        val quotePack: String get() = packOf(category.id)
+
         val triggerTags: List<String> get() = when {
             category.id == "phone" && subTag?.id == "shortvideo" -> category.triggerTags
             category.id == "phone" -> listOf("无聊", "睡前", "逃避", "习惯", "被打断")

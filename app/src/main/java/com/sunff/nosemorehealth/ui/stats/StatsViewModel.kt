@@ -4,8 +4,10 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sunff.nosemorehealth.data.Graph
+import com.sunff.nosemorehealth.data.Granularity
 import com.sunff.nosemorehealth.data.RelapseEntity
 import com.sunff.nosemorehealth.data.parseTags
+import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.RiskProfile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,7 +22,12 @@ data class StatsUi(
     /** 新的在前。 */
     val relapses: List<RelapseEntity> = emptyList(),
     val triggers: List<Pair<String, Int>> = emptyList(),
-    val places: List<Pair<String, Int>> = emptyList()
+    val places: List<Pair<String, Int>> = emptyList(),
+    /**
+     * 日结类目（戒手机这类）一天只记一次，记录时刻是"按下按钮的时间"，
+     * 不是"失控发生的时间"——所以时间线不能显示到分钟，小时网格也不能画。
+     */
+    val dailyMode: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,7 +63,9 @@ class StatsViewModel(app: Application) : AndroidViewModel(app) {
                             .map { it.key to it.value },
                         places = places.entries
                             .sortedByDescending { it.value }
-                            .map { it.key to it.value }
+                            .map { it.key to it.value },
+                        dailyMode = Categories.of(p.categoryId, p.subTagId).category.granularity ==
+                            Granularity.DAILY
                     )
                 }
             }

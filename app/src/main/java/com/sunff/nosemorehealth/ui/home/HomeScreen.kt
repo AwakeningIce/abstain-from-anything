@@ -145,7 +145,7 @@ fun HomeScreen(
 
         Spacer(Modifier.height(20.dp))
 
-        stats?.let { DualTrackCard(it) }
+        stats?.let { DualTrackCard(it, ui.dailyMode) }
 
         Spacer(Modifier.height(18.dp))
 
@@ -287,7 +287,9 @@ private fun StatusLine(
 }
 
 @Composable
-private fun DualTrackCard(stats: TrackStats) {
+private fun DualTrackCard(stats: TrackStats, dailyMode: Boolean) {
+    // 日结类目一天最多一条，"次"会让人以为是几次事件，其实是几天。
+    val unit = if (dailyMode) "天" else "次"
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -301,9 +303,9 @@ private fun DualTrackCard(stats: TrackStats) {
         ) {
             Trait("最长", "${stats.longestDays} 天", Modifier.weight(1f))
             VerticalRule()
-            Trait("近 30 天", "${stats.last30Count} 次", Modifier.weight(1f))
+            Trait("近 30 天", "${stats.last30Count} $unit", Modifier.weight(1f))
             VerticalRule()
-            Trait("累计记录", "${stats.totalCount} 次", Modifier.weight(1f))
+            Trait("累计记录", "${stats.totalCount} $unit", Modifier.weight(1f))
         }
     }
 }

@@ -23,8 +23,27 @@ data class AppSettings(
     val fallbackMinutes: List<Int> get() = listOf(alertMinuteOne, alertMinuteTwo).distinct()
 }
 
-class SettingsStore(private val meta: MetaDao) {
+/**
+ * 设置项的存储键。
+ *
+ * 单独抽出来是因为「从备份恢复」要按同样的键把设置搬回来 ——
+ * 导入代码里再抄一遍字面量，抄错一个字母就是"恢复了但闹钟还是默认时间"，
+ * 而这种错不会报错，只会让人以为备份没导进去。
+ */
+internal object SettingKeys {
+    const val ALERTS = "alerts_enabled"
+    const val FROM_DATA = "alerts_from_data"
+    const val MIN_ONE = "alert_minute_one"
+    const val MIN_TWO = "alert_minute_two"
+    const val REMOTE = "quotes_remote"
+    const val URL = "quotes_url"
+    const val ONBOARDED = "onboarded"
+    const val PACK_AT = "quotes_pack_at"
 
+    val ALL = listOf(ALERTS, FROM_DATA, MIN_ONE, MIN_TWO, REMOTE, URL, ONBOARDED, PACK_AT)
+}
+
+class SettingsStore(private val meta: MetaDao) {
     private val state = MutableStateFlow(AppSettings())
     val flow: StateFlow<AppSettings> = state.asStateFlow()
 
@@ -69,13 +88,13 @@ class SettingsStore(private val meta: MetaDao) {
     private suspend fun put(key: String, value: String) = meta.put(MetaEntity(key, value))
 
     private companion object {
-        const val KEY_ALERTS = "alerts_enabled"
-        const val KEY_FROM_DATA = "alerts_from_data"
-        const val KEY_MIN_ONE = "alert_minute_one"
-        const val KEY_MIN_TWO = "alert_minute_two"
-        const val KEY_REMOTE = "quotes_remote"
-        const val KEY_URL = "quotes_url"
-        const val KEY_ONBOARDED = "onboarded"
-        const val KEY_PACK_AT = "quotes_pack_at"
+        const val KEY_ALERTS = SettingKeys.ALERTS
+        const val KEY_FROM_DATA = SettingKeys.FROM_DATA
+        const val KEY_MIN_ONE = SettingKeys.MIN_ONE
+        const val KEY_MIN_TWO = SettingKeys.MIN_TWO
+        const val KEY_REMOTE = SettingKeys.REMOTE
+        const val KEY_URL = SettingKeys.URL
+        const val KEY_ONBOARDED = SettingKeys.ONBOARDED
+        const val KEY_PACK_AT = SettingKeys.PACK_AT
     }
 }

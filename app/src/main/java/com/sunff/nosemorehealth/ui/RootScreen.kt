@@ -33,6 +33,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sunff.nosemorehealth.R
+import com.sunff.nosemorehealth.data.ProfileEntity
+import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.ui.home.HomeScreen
 import com.sunff.nosemorehealth.ui.journal.JournalScreen
 import com.sunff.nosemorehealth.ui.onboarding.OnboardingScreen
@@ -50,6 +52,14 @@ private enum class Tab(val label: String, @DrawableRes val icon: Int) {
     JOURNAL("日志", R.drawable.ic_tab_journal),
     SETTINGS("设置", R.drawable.ic_tab_settings)
 }
+
+/**
+ * 顶栏标题。类目名按 `Category.homeTitleOf` 走：敏感类目显示「这一段」，
+ * 其余照旧。这里不读 `profile.displayName`，否则改一次类目名就得迁移一次数据。
+ */
+private fun homeTitle(profile: ProfileEntity?): String =
+    if (profile == null) "还没有开始"
+    else Categories.of(profile.categoryId, profile.subTagId).homeTitle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,7 +109,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                     }
                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-            }
+            },
+            onImported = { vm.reloadAfterImport() }
         )
         return
     }
@@ -178,7 +189,9 @@ fun RootScreen(rescueTicket: Int = 0) {
                         TextButton(onClick = { profileSheet = true }) {
                             Row {
                                 Text(
-                                    active?.displayName ?: "还没有开始",
+                                    // 敏感类目在顶栏隐去，换成「这一段」——
+                                    // 手机是会被旁人瞥见的东西，而这个标题就在最上面。
+                                    homeTitle(active),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )

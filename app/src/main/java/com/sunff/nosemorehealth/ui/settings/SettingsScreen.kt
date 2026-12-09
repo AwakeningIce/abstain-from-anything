@@ -70,7 +70,6 @@ import com.sunff.nosemorehealth.domain.ReminderPlanner
 import com.sunff.nosemorehealth.domain.RiskWindow
 import com.sunff.nosemorehealth.ui.AppViewModel
 import kotlinx.coroutines.launch
-
 @Composable
 fun SettingsScreen(
     onReplayIntro: () -> Unit,
@@ -294,6 +293,29 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            SectionDivider()
+
+            Text(
+                "从备份恢复",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "只收本应用导出的 JSON，写库之前会先逐条重算记录链；对不上就一条都不写。\n" +
+                    "本机是空的就恢复成当前档案；已经有数据，就只作只读历史导入——现有记录不会被覆盖。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(10.dp))
+            ImportBackupButton(onImported = { vm.reloadAfterImport() })
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "换机时更快的路子：新机上先别走完首次说明，那一页底部就有同一个入口。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
         }
 
         Spacer(Modifier.height(14.dp))
@@ -372,7 +394,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "更新失败不影响使用：内置 90 条一直可用。请求里不带设备信息，也不带任何标识。",
+                    "更新失败不影响使用：内置 ${Quotes.all.size} 条一直可用。请求里不带设备信息，也不带任何标识。",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
@@ -398,7 +420,7 @@ fun SettingsScreen(
 
             SectionDivider()
 
-            InfoRow("版本", "1.0（自用版）")
+            InfoRow("版本", "1.1（自用版）")
             InfoRow("账号", "没有账号，也没有服务器")
 
             Spacer(Modifier.height(8.dp))

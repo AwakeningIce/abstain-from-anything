@@ -140,6 +140,14 @@ fun ProfileSheet(
                             MiniStat("${active.goalDays} 天", "目标")
                             MiniStat(dateOf(active.startedAt).substring(5), "开始")
                         }
+                        if (active.isImported) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "从备份恢复 · 源链头 ${active.sourceHead?.take(8) ?: "—"}…",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Spacer(Modifier.height(12.dp))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Spacer(Modifier.height(8.dp))
@@ -210,7 +218,8 @@ fun ProfileSheet(
                                 Text(p.displayName, style = MaterialTheme.typography.bodyMedium)
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    "${dateOf(p.startedAt)} → ${p.endedAt?.let { dateOf(it) } ?: "现在"}",
+                                    "${dateOf(p.startedAt)} → ${p.endedAt?.let { dateOf(it) } ?: "现在"}" +
+                                        if (p.isImported) " · 导入" else "",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -3,6 +3,8 @@ package com.sunff.nosemorehealth.data
 import android.content.Context
 import com.sunff.nosemorehealth.domain.Quote
 import com.sunff.nosemorehealth.domain.QuoteCategory
+import com.sunff.nosemorehealth.domain.QuotePackIds
+import com.sunff.nosemorehealth.domain.QuoteSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -76,7 +78,11 @@ object QuotePack {
                         out += Quote(
                             id = item.optString("id").ifEmpty { "r${i + 1}" },
                             category = categoryOf(item.optString("category")),
-                            text = text
+                            text = text,
+                            // 不写 pack 就进中立包：对任何类目都可见，不会因为包名写错而一条都用不上。
+                            packs = packsOf(item),
+                            source = item.optString("source").ifEmpty { QuoteSource.ORIGINAL },
+                            from = item.optString("from").ifEmpty { null }
                         )
                     }
                 }
@@ -91,5 +97,20 @@ object QuotePack {
         "low_mood", "mood", "sad" -> QuoteCategory.LOW_MOOD
         "content", "feed", "scroll" -> QuoteCategory.CONTENT
         else -> QuoteCategory.BOREDOM
+    }
+
+    /** 支持 `"pack": "phone"` 与 `"packs": ["phone","neutral"]` 两种写法。 */
+    private fun packsOf(item: JSONObject): Set<String> {
+        val single = item.optString("pack").trim()
+        if (single.isNotEmpty()) return setOf(single)
+
+        val array = item.optJSONArray("packs") ?: return setOf(QuotePackIds.NEUTRAL)
+        val out = buildSet {
+            for (i in 0 until array.length()) {
+                val value = array.optString(i).trim()
+                if (value.isNotEmpty()) add(value)
+            }
+        }
+        return out.ifEmpty { setOf(QuotePackIds.NEUTRAL) }
     }
 }

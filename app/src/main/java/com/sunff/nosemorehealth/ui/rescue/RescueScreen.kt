@@ -158,10 +158,14 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
                 }
             }
 
-            Phase.QUOTE -> QuotePanel(
-                text = vm.quote.text,
-                onRead = { phase = Phase.EXIT }
-            )
+            Phase.QUOTE -> {
+                val q by vm.quote.collectAsState()
+                QuotePanel(
+                    text = q.text,
+                    from = q.from,
+                    onRead = { phase = Phase.EXIT }
+                )
+            }
 
             Phase.EXIT -> ExitPanel(
                 daily = daily,
@@ -606,7 +610,7 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
 }
 
 @Composable
-private fun QuotePanel(text: String, onRead: () -> Unit) {
+private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -627,6 +631,15 @@ private fun QuotePanel(text: String, onRead: () -> Unit) {
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )
+        // 古文标出处：那不是装饰，是「这句话不是我们编的」。
+        if (from != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "—— $from",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Spacer(Modifier.height(40.dp))
         Button(
             onClick = onRead,

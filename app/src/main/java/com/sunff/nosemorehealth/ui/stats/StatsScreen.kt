@@ -53,11 +53,13 @@ fun StatsScreen(modifier: Modifier = Modifier) {
     ) {
         Spacer(Modifier.height(16.dp))
 
-        RiskSummaryCard(ui.profile)
+        RiskSummaryCard(ui.profile, ui.dailyMode)
 
         Spacer(Modifier.height(16.dp))
 
-        HeatTableCard(ui.profile)
+        // 日结类目的「失控了」没记时刻，24 列的小时网格会把"按下按钮的时间"
+        // 画成"发生的时刻"——那是编出来的精度。换成星期分布。
+        if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
 
         Spacer(Modifier.height(16.dp))
 
@@ -65,14 +67,14 @@ fun StatsScreen(modifier: Modifier = Modifier) {
 
         Spacer(Modifier.height(16.dp))
 
-        TimelineCard(ui.relapses)
+        TimelineCard(ui.relapses, ui.dailyMode)
 
         Spacer(Modifier.height(28.dp))
     }
 }
 
 @Composable
-private fun RiskSummaryCard(profile: RiskProfile) {
+private fun RiskSummaryCard(profile: RiskProfile, dailyMode: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -130,6 +132,16 @@ private fun RiskSummaryCard(profile: RiskProfile) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (dailyMode) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "这一类是整天记账，「失控了」按下的时刻不等于发生时刻；" +
+                            "所以时段主要来自「我现在想做」那几次记录。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    )
+                }
             }
         }
     }
@@ -183,6 +195,78 @@ private fun ConfidenceBadge(confidence: Confidence) {
         style = MaterialTheme.typography.labelSmall,
         color = color
     )
+}
+
+@Composable
+private fun WeekdayCard(profile: RiskProfile) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text(
+                "星期分布",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "日结类目只记到「哪一天」，不记时刻 —— 所以这里按星期统计，不画小时。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+            Spacer(Modifier.height(14.dp))
+
+            val totals = (0 until 7).map { day ->
+                (0 until 24).sumOf { hour -> profile.weightAt(day, hour) }
+            }
+            val max = totals.maxOrNull()?.coerceAtLeast(1) ?: 1
+
+            if (totals.all { it == 0 }) {
+                Text(
+                    "还没有权重。按一次「我现在想做」，或者记一次「今天失控了」。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                totals.forEachIndexed { day, weight ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            RiskWindow.WEEKDAY_NAMES[day],
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.width(44.dp)
+                        )
+                        LinearProgressIndicator(
+                            progress = { weight.toFloat() / max },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                            drawStopIndicator = {}
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "$weight",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(24.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -340,7 +424,7 @@ private fun BarGroup(items: List<Pair<String, Int>>) {
 }
 
 @Composable
-private fun TimelineCard(relapses: List<RelapseEntity>) {
+private fun TimelineCard(relapses: List<RelapseEntity>, dailyMode: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -351,13 +435,17 @@ private fun TimelineCard(relapses: List<RelapseEntity>) {
         Column {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 6.dp)) {
                 Text(
-                    "破戒时间线",
+                    if (dailyMode) "失控的日子" else "破戒时间线",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    if (relapses.isEmpty()) "还没有记录。" else "只读。没有编辑和删除入口——这是刻意的。",
+                    when {
+                        relapses.isEmpty() -> "还没有记录。"
+                        dailyMode -> "只读。日结类目一天一条，记的是「哪一天」，不是几点几分。"
+                        else -> "只读。没有编辑和删除入口——这是刻意的。"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
@@ -370,7 +458,7 @@ private fun TimelineCard(relapses: List<RelapseEntity>) {
                         modifier = Modifier.padding(horizontal = 18.dp)
                     )
                 }
-                RelapseRow(row)
+                RelapseRow(row, dailyMode)
             }
 
             if (relapses.size > 30) {
@@ -388,7 +476,7 @@ private fun TimelineCard(relapses: List<RelapseEntity>) {
 }
 
 @Composable
-private fun RelapseRow(row: RelapseEntity) {
+private fun RelapseRow(row: RelapseEntity, dailyMode: Boolean) {
     val zoned = Instant.ofEpochMilli(row.occurredAt).atZone(ZoneId.systemDefault())
     val date = DayCut.localDateOf(DayCut.dayIndexOf(row.occurredAt))
     val weekday = "周" + listOf("一", "二", "三", "四", "五", "六", "日")[date.dayOfWeek.value - 1]
@@ -399,7 +487,9 @@ private fun RelapseRow(row: RelapseEntity) {
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         headlineContent = {
             Text(
-                "${date.monthValue} 月 ${date.dayOfMonth} 日 · $weekday $time",
+                // 日结记录的时刻只代表"按下按钮的时间"，写出来会被当成发生时刻。
+                "${date.monthValue} 月 ${date.dayOfMonth} 日 · $weekday" +
+                    if (dailyMode) "" else " $time",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )

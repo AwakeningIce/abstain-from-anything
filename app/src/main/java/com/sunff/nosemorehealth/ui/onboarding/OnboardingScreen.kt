@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Category
+import com.sunff.nosemorehealth.ui.settings.ImportBackupButton
 import kotlinx.coroutines.launch
 
 /** 用户在第一页选完的东西，结束时交给外面去开档案。 */
@@ -99,7 +100,8 @@ private val DISCLAIMERS = listOf(
 @Composable
 fun OnboardingScreen(
     replay: Boolean,
-    onDone: (OnboardingChoice?) -> Unit
+    onDone: (OnboardingChoice?) -> Unit,
+    onImported: () -> Unit = {}
 ) {
     val pages = if (replay) PAGES.size else PAGES.size + 2
     val pager = rememberPagerState(pageCount = { pages })
@@ -420,6 +422,16 @@ fun OnboardingScreen(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        // 换机的人只有这一个入口：一旦走完引导，库就不是空的，
+        // 「恢复成当前档案」这条路就永远关上了。所以这里必须留一个。
+        if (!replay) {
+            ImportBackupButton(
+                subtle = true,
+                label = "已经有备份？从备份恢复",
+                onImported = onImported
+            )
+        } else {
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }

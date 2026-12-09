@@ -149,6 +149,119 @@ class Repo(private val db: AppDatabase) {
     suspend fun exportJson(): String = Exporter.build(db)
 
     /**
+     * 把一份校验过的快照收进来。
+     *
+     * 两条路，判据只有一条：**库里有没有数据**。
+     *
+     * - 空库 → `RESTORE`：id 原样写回，链原样续上。换机时天数接着算，
+     *   设置也一起回来（否则重配一遍闹钟这件事会让人放弃恢复）。
+     * - 已有数据 → `HISTORY`：全部重新编号、全部封存成只读历史，现有档案一条不动。
+     *   明细不进本机链（见 `HashChain.payloadOfImport` 的理由），只在链上钉一条导入记录。
+     *
+     * 无论哪条路，写完都再算一次链；算不过就抛异常，Room 会把整笔事务回滚。
+     * "导入了一半"比"没导入"更糟 —— 那是一个既不是旧库也不是新库的东西。
+     */
+    suspend fun importSnapshot(snapshot: Snapshot): ImportReport = db.withTransaction {
+        val empty = !hasAnyData()
+
+        val report = if (empty) restoreSnapshot(snapshot) else appendAsHistory(snapshot)
+        if (!isChainIntact()) error("导入后记录链校验没通过，已整笔回滚，库没有变")
+        report
+    }
+
+    /** 库里有没有任何东西。导入走哪条路、界面上说哪套话，都看这个。 */
+    suspend fun hasAnyData(): Boolean =
+        profiles.all().isNotEmpty() ||
+            relapses.all().isNotEmpty() ||
+            urges.all().isNotEmpty() ||
+            journals.all().isNotEmpty() ||
+            integrity.all().isNotEmpty()
+
+    private suspend fun restoreSnapshot(s: Snapshot): ImportReport {
+        val head = s.head
+        // 档案先落，id 原样 —— 档案摘要里含 id，改了 id 这条链就废了。
+        s.profiles.forEach { profiles.insert(it.copy(origin = Origin.IMPORT, sourceHead = head)) }
+        s.relapses.forEach { relapses.insert(it) }
+        s.urges.forEach { urges.insert(it) }
+        s.journals.forEach { journals.insert(it) }
+        s.chain.forEach { integrity.insert(it) }
+
+        SettingKeys.ALL.forEach { key -> s.meta[key]?.let { meta.put(MetaEntity(key, it)) } }
+        s.meta[KEY_FIRST_OPEN]?.let { meta.put(MetaEntity(KEY_FIRST_OPEN, it)) }
+        // 恢复完就是"用过的库"，不该再走一遍首次说明。
+        meta.put(MetaEntity(SettingKeys.ONBOARDED, "true"))
+        // last_seen_at 故意不恢复：那是"这台设备见过的时间"，抄过来会触发自家的回拨检测。
+        val open = s.profiles.filter { it.endedAt == null }.maxByOrNull { it.startedAt }
+        meta.put(MetaEntity(KEY_CURRENT_PROFILE, open?.id?.toString() ?: ""))
+
+        return ImportReport(
+            mode = ImportMode.RESTORE,
+            profiles = s.profiles.size,
+            relapses = s.relapses.size,
+            urges = s.urges.size,
+            journals = s.journals.size,
+            sealedProfiles = 0,
+            head = head
+        )
+    }
+
+    private suspend fun appendAsHistory(s: Snapshot): ImportReport {
+        val head = s.head
+        // 导出那一刻就是这份数据"最后一次为真"的时刻。用现在的时间封存，
+        // 会让一段两年前的档案看起来昨天才结束。
+        val sealAt = if (s.exportedAt > 0L) s.exportedAt else System.currentTimeMillis()
+        var sealed = 0
+
+        val idMap = HashMap<Long, Long>()
+        s.profiles.sortedBy { it.id }.forEach { p ->
+            val openInSource = p.endedAt == null
+            if (openInSource) sealed++
+            val draft = p.copy(
+                id = 0L,
+                endedAt = p.endedAt ?: sealAt,
+                endReason = p.endReason ?: if (openInSource) IMPORT_SEAL_REASON else null,
+                origin = Origin.IMPORT,
+                sourceHead = head
+            )
+            idMap[p.id] = profiles.insert(draft)
+        }
+
+        fun map(profileId: Long): Long =
+            idMap[profileId] ?: error("文件里有一条记录挂在不存在的档案 $profileId 上")
+
+        s.relapses.forEach { relapses.insert(it.copy(id = 0L, profileId = map(it.profileId))) }
+        s.urges.forEach { urges.insert(it.copy(id = 0L, profileId = map(it.profileId))) }
+        s.journals.forEach { journals.insert(it.copy(id = 0L, profileId = map(it.profileId))) }
+
+        appendImportRecord(head)
+
+        return ImportReport(
+            mode = ImportMode.HISTORY,
+            profiles = s.profiles.size,
+            relapses = s.relapses.size,
+            urges = s.urges.size,
+            journals = s.journals.size,
+            sealedProfiles = sealed,
+            head = head
+        )
+    }
+
+    private suspend fun appendImportRecord(sourceHead: String) {
+        val prev = integrity.last()?.hash ?: HashChain.genesis()
+        val at = System.currentTimeMillis()
+        integrity.insert(
+            IntegrityEntity(
+                recordType = ChainTypes.IMPORT + sourceHead,
+                recordId = 0L,
+                prevHash = prev,
+                hash = HashChain.link(prev, HashChain.payloadOfImport(sourceHead, at)),
+                createdAt = at,
+                payloadVersion = PayloadVersion.V2
+            )
+        )
+    }
+
+    /**
      * 高危时段画像。破戒记 3 分，欲望事件记 1 分；
      * 已经破戒的那次不再从 urge 表重复计分，否则同一次事件会被算两遍。
      */
@@ -341,9 +454,14 @@ class Repo(private val db: AppDatabase) {
         for (row in integrity.all()) {
             if (row.prevHash != prev) return false
             val payload = when {
-                row.recordType.startsWith(MIGRATION_PREFIX) -> {
+                row.recordType.startsWith(ChainTypes.MIGRATION) -> {
                     val (from, to) = parseMigration(row.recordType) ?: return false
                     HashChain.payloadOfMigration(from, to, row.createdAt)
+                }
+                row.recordType.startsWith(ChainTypes.IMPORT) -> {
+                    val head = row.recordType.removePrefix(ChainTypes.IMPORT)
+                    if (head.length != 64) return false
+                    HashChain.payloadOfImport(head, row.createdAt)
                 }
                 row.recordType == "profile" ->
                     profiles.byId(row.recordId)?.let { HashChain.payloadOfProfile(it) }
@@ -362,7 +480,7 @@ class Repo(private val db: AppDatabase) {
     }
 
     private fun parseMigration(type: String): Pair<Int, Int>? {
-        val body = type.removePrefix(MIGRATION_PREFIX)
+        val body = type.removePrefix(ChainTypes.MIGRATION)
         val parts = body.split(">")
         if (parts.size != 2) return null
         return parts[0].toIntOrNull()?.let { from -> parts[1].toIntOrNull()?.let { to -> from to to } }
@@ -378,9 +496,30 @@ class Repo(private val db: AppDatabase) {
         private const val KEY_FIRST_OPEN = "first_open_at"
         private const val KEY_LAST_SEEN = "last_seen_at"
         private const val KEY_CURRENT_PROFILE = "current_profile_id"
-        private const val MIGRATION_PREFIX = "migration:"
         const val DEFAULT_GOAL_DAYS = 90
+
+        /** 历史导入时，原本还在进行的那一段被封存的理由。 */
+        const val IMPORT_SEAL_REASON = "从备份导入：这一段在导出时还在进行，按导出时间封存"
     }
+}
+
+/** 导入模式。空库是恢复，已有数据是只读历史 —— 判据只有这一条。 */
+object ImportMode {
+    const val RESTORE = "restore"
+    const val HISTORY = "history"
+}
+
+data class ImportReport(
+    val mode: String,
+    val profiles: Int,
+    val relapses: Int,
+    val urges: Int,
+    val journals: Int,
+    /** 因为库里已有数据、被按导出时间封存的档案数。 */
+    val sealedProfiles: Int,
+    val head: String
+) {
+    val isRestore: Boolean get() = mode == ImportMode.RESTORE
 }
 
 object Graph {

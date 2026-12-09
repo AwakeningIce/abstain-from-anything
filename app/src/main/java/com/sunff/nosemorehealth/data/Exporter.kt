@@ -18,7 +18,7 @@ import java.time.format.DateTimeFormatter
  */
 object Exporter {
 
-    const val SCHEMA = 2
+    const val SCHEMA = 3
 
     private val FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
@@ -75,6 +75,8 @@ object Exporter {
                             put("outcome", p.outcome)
                             put("endReason", p.endReason ?: JSONObject.NULL)
                             put("createdAt", p.createdAt)
+                            put("origin", p.origin)
+                            put("sourceHead", p.sourceHead ?: JSONObject.NULL)
                         }
                     )
                 }
@@ -91,6 +93,8 @@ object Exporter {
                             put("occurredAt", r.occurredAt)
                             put("occurredAtLocal", readable(r.occurredAt))
                             put("triggerTags", JSONArray(parseTags(r.triggerTags)))
+                            // 原样字符串也存一份：导入时按它还原，摘要才不会因为重新拼 JSON 而变。
+                            put("triggerTagsRaw", r.triggerTags)
                             put("contextTag", r.contextTag)
                             put("note", r.note)
                             put("backfilled", r.backfilled)

@@ -9,6 +9,20 @@ object PayloadVersion {
 }
 
 /**
+ * 链里两种"不指向某条记录"的条目。
+ *
+ * 它们的 payload 必须能**只从这一行自身**推出来（类型 + createdAt），
+ * 否则导出到别处、几年后再校验时，会因为缺参数算不出同样的摘要。
+ */
+object ChainTypes {
+    /** `migration:1>2`：schema 版本的接缝。 */
+    const val MIGRATION = "migration:"
+
+    /** `import:<源文件链头>`：导入事件本身。链头跟着类型走，就永远算得出来。 */
+    const val IMPORT = "import:"
+}
+
+/**
  * 哈希链。每条不可变记录写入时，把「上一条的摘要 + 本条内容的摘要」串成新摘要。
  *
  * 能拦住的事：
@@ -78,4 +92,14 @@ object HashChain {
     /** 迁移自身的记录。`from` / `to` 是 schema 版本，`at` 就是这条记录的 createdAt。 */
     fun payloadOfMigration(from: Int, to: Int, at: Long): String =
         "v2|migration|$from|$to|$at"
+
+    /**
+     * 导入事件。记的是"我在这台设备上，把那个链头为 X 的文件收下来了"。
+     *
+     * 导入的**明细**不进本机链：那些记录是别人设备上的写入，重映射 id 之后
+     * 摘要必然不同，照抄等于替自己没看见的东西背书。所以只钉住源链头，
+     * 承认它来自外部 —— 诚实的做法比看起来严密的做法重要。
+     */
+    fun payloadOfImport(sourceHead: String, at: Long): String =
+        "v2|import|$sourceHead|$at"
 }

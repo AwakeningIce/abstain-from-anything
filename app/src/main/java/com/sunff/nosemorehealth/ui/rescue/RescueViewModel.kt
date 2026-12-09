@@ -8,6 +8,7 @@ import com.sunff.nosemorehealth.data.Graph
 import com.sunff.nosemorehealth.data.Granularity
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Quote
+import com.sunff.nosemorehealth.domain.QuotePackIds
 import com.sunff.nosemorehealth.domain.Quotes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +25,14 @@ class RescueViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = Graph.repo(app)
 
-    val quote: Quote = Quotes.pickForHour(LocalTime.now().hour)
+    /**
+     * 救援页那条文案。先给一条中立包的，等类目读出来再换成对应包 ——
+     * 挑包必须等档案到位，否则「戒手机」的人会拿到戒色的句子。
+     */
+    private val _quote = MutableStateFlow(
+        Quotes.pickForHour(LocalTime.now().hour, QuotePackIds.NEUTRAL)
+    )
+    val quote: StateFlow<Quote> = _quote.asStateFlow()
 
     /**
      * 当前档案的类目参数。救援页的**外壳**（计时 + 不许跳过 + 一条文案 + 三个出口）统一，
@@ -40,11 +48,13 @@ class RescueViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val profile = repo.profileFlow.first()
-            _resolved.value = if (profile == null) {
+            val resolved = if (profile == null) {
                 Categories.of("porn", null)
             } else {
                 Categories.of(profile.categoryId, profile.subTagId)
             }
+            _resolved.value = resolved
+            _quote.value = Quotes.pickForHour(LocalTime.now().hour, resolved.quotePack)
         }
     }
 
@@ -57,7 +67,7 @@ class RescueViewModel(app: Application) : AndroidViewModel(app) {
                 outcome = outcome,
                 flowDurationMs = durationMs,
                 typedLine = typedLine.trim(),
-                quoteId = quote.id
+                quoteId = _quote.value.id
             )
             // 新样本会改变高危时段，排程必须跟着重算。
             ReminderCenter.refreshAsync(getApplication())
@@ -77,7 +87,7 @@ class RescueViewModel(app: Application) : AndroidViewModel(app) {
         val daily = _resolved.value?.category?.granularity == Granularity.DAILY
         viewModelScope.launch {
             val now = System.currentTimeMillis()
-            repo.recordUrge(now, OUTCOME_RELAPSED, durationMs, typedLine.trim(), quote.id)
+            repo.recordUrge(now, OUTCOME_RELAPSED, durationMs, typedLine.trim(), _quote.value.id)
             if (daily) {
                 repo.recordDailyLapse(tags, place, note)
             } else {

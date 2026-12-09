@@ -110,6 +110,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun completeOnboarding() = update { it.copy(onboarded = true) }
 
     /**
+     * 导入之后必须走这一条：设置是被直接写进 meta 的，不重新 load 一遍，
+     * 界面会停在旧状态（最典型的是"恢复完成，但还在首次说明页"）。
+     */
+    fun reloadAfterImport() {
+        viewModelScope.launch {
+            repo.settings.load()
+            ReminderCenter.refreshAsync(getApplication())
+            refresh()
+        }
+    }
+
+    /**
      * 开一段新档案。返回 false 表示已经有进行中的档案 —— 必须先结束当前那段。
      * 不自动替用户结束，因为「为什么结束」是必须由人写的一条数据。
      */

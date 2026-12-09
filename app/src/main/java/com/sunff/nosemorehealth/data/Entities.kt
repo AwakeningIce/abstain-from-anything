@@ -18,6 +18,12 @@ object Outcome {
     const val ENDED = "ended_unsuccessful"
 }
 
+/** 档案来源。导入的档案在界面上标出来，并且永远是只读的。 */
+object Origin {
+    const val LOCAL = "local"
+    const val IMPORT = "import"
+}
+
 /**
  * 一段「开戒」。换类目 = 结束一段、开始一段，旧档案封存可查。
  *
@@ -37,9 +43,20 @@ data class ProfileEntity(
     val endedAt: Long? = null,
     @ColumnInfo(defaultValue = "active") val outcome: String = Outcome.ACTIVE,
     val endReason: String? = null,
-    val createdAt: Long
+    val createdAt: Long,
+    /**
+     * 这一段是本机开始，还是从备份导入。
+     *
+     * 不进哈希链：它是"数据从哪来"的旁注，不是用户声称的事实；
+     * 而链只覆盖开档瞬间定型的字段，加进来会让所有历史档案重算失败。
+     */
+    @ColumnInfo(defaultValue = "local") val origin: String = Origin.LOCAL,
+    /** 导入时源文件的链头。只用于在详情页上对账，不参与任何校验。 */
+    val sourceHead: String? = null
 ) {
     val isOpen: Boolean get() = endedAt == null
+
+    val isImported: Boolean get() = origin == Origin.IMPORT
 }
 
 /**

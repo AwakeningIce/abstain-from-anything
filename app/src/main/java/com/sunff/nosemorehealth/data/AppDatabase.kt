@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         IntegrityEntity::class,
         MetaEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -38,7 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "nsmh.db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
                 .also { instance = it }
         }
@@ -133,6 +133,29 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL(
             "INSERT OR REPLACE INTO `meta` (key, value) VALUES ('current_profile_id', ?)",
             arrayOf<Any>(profileId.toString())
+        )
+    }
+}
+
+/**
+ * v2 → v3：档案多两个"从哪来"的旁注。
+ *
+ * 只加列，不动任何已有值；`origin` 默认 `local`，所以所有现存档案都还是本机的。
+ * 照例在链上留一条 `migration:2>3` —— 迁移是一次程序改写，改了就该有痕。
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `profile` ADD COLUMN `origin` TEXT NOT NULL DEFAULT 'local'")
+        db.execSQL("ALTER TABLE `profile` ADD COLUMN `sourceHead` TEXT")
+
+        val now = System.currentTimeMillis()
+        val prev = db.scalarString("SELECT hash FROM integrity ORDER BY id DESC LIMIT 1")
+            ?: HashChain.genesis()
+        val hash = HashChain.link(prev, HashChain.payloadOfMigration(2, 3, now))
+        db.execSQL(
+            "INSERT INTO `integrity` (recordType, recordId, prevHash, hash, createdAt, payloadVersion) " +
+                "VALUES ('${ChainTypes.MIGRATION}2>3', 0, ?, ?, ?, 2)",
+            arrayOf<Any>(prev, hash, now)
         )
     }
 }
