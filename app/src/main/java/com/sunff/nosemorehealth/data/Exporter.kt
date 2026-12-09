@@ -18,7 +18,7 @@ import java.time.format.DateTimeFormatter
  */
 object Exporter {
 
-    const val SCHEMA = 1
+    const val SCHEMA = 2
 
     private val FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
@@ -28,6 +28,7 @@ object Exporter {
     }
 
     suspend fun build(db: AppDatabase): String {
+        val profiles = db.profileDao().all()
         val relapses = db.relapseDao().all()
         val urges = db.urgeDao().all()
         val journals = db.journalDao().all()
@@ -49,10 +50,34 @@ object Exporter {
         root.put(
             "counts",
             JSONObject().apply {
+                put("profile", profiles.size)
                 put("relapse", relapses.size)
                 put("urge", urges.size)
                 put("journal", journals.size)
                 put("integrity", chain.size)
+            }
+        )
+
+        root.put(
+            "profile",
+            JSONArray().apply {
+                profiles.forEach { p ->
+                    put(
+                        JSONObject().apply {
+                            put("id", p.id)
+                            put("categoryId", p.categoryId)
+                            put("subTagId", p.subTagId ?: JSONObject.NULL)
+                            put("displayName", p.displayName)
+                            put("goalDays", p.goalDays)
+                            put("startedAt", p.startedAt)
+                            put("startedAtLocal", readable(p.startedAt))
+                            put("endedAt", p.endedAt ?: JSONObject.NULL)
+                            put("outcome", p.outcome)
+                            put("endReason", p.endReason ?: JSONObject.NULL)
+                            put("createdAt", p.createdAt)
+                        }
+                    )
+                }
             }
         )
 
@@ -70,6 +95,9 @@ object Exporter {
                             put("note", r.note)
                             put("backfilled", r.backfilled)
                             put("createdAt", r.createdAt)
+                            put("profileId", r.profileId)
+                            put("granularity", r.granularity)
+                            put("dayKey", r.dayKey ?: JSONObject.NULL)
                         }
                     )
                 }
@@ -89,6 +117,7 @@ object Exporter {
                             put("flowDurationMs", u.flowDurationMs)
                             put("typedLine", u.typedLine)
                             put("quoteId", u.quoteId ?: JSONObject.NULL)
+                            put("profileId", u.profileId)
                         }
                     )
                 }
@@ -108,6 +137,7 @@ object Exporter {
                             put("sealed", j.sealed)
                             put("backfilled", j.backfilled)
                             put("quotesRead", j.quotesRead)
+                            put("profileId", j.profileId)
                         }
                     )
                 }
@@ -128,6 +158,7 @@ object Exporter {
                             put("prevHash", c.prevHash)
                             put("hash", c.hash)
                             put("createdAt", c.createdAt)
+                            put("payloadVersion", c.payloadVersion)
                         }
                     )
                 }

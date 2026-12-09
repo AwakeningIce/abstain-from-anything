@@ -7,6 +7,39 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+interface ProfileDao {
+    @Insert
+    suspend fun insert(entity: ProfileEntity): Long
+
+    @Query("SELECT * FROM profile ORDER BY startedAt ASC")
+    suspend fun all(): List<ProfileEntity>
+
+    @Query("SELECT * FROM profile ORDER BY startedAt ASC")
+    fun observeAll(): Flow<List<ProfileEntity>>
+
+    @Query("SELECT * FROM profile WHERE id = :id LIMIT 1")
+    suspend fun byId(id: Long): ProfileEntity?
+
+    /** 进行中的档案。模型上最多一个，历史上可能因为迁移遗留而为空。 */
+    @Query("SELECT * FROM profile WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    suspend fun active(): ProfileEntity?
+
+    @Query("SELECT * FROM profile WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    fun observeActive(): Flow<ProfileEntity?>
+
+    /** 结束档案。只能结束一次：`endedAt IS NULL` 这个条件就是防重入的锁。 */
+    @Query(
+        "UPDATE profile SET endedAt = :endedAt, outcome = :outcome, endReason = :reason " +
+            "WHERE id = :id AND endedAt IS NULL"
+    )
+    suspend fun close(id: Long, endedAt: Long, outcome: String, reason: String?): Int
+
+    /** 达标只改结局标记，不影响 `endedAt` —— 达成后仍然继续累积。 */
+    @Query("UPDATE profile SET outcome = :outcome WHERE id = :id AND endedAt IS NULL")
+    suspend fun markAchieved(id: Long, outcome: String): Int
+}
+
+@Dao
 interface RelapseDao {
     @Insert
     suspend fun insert(entity: RelapseEntity): Long
@@ -17,8 +50,33 @@ interface RelapseDao {
     @Query("SELECT * FROM relapse ORDER BY occurredAt ASC")
     suspend fun all(): List<RelapseEntity>
 
+    @Query("SELECT * FROM relapse WHERE profileId = :profileId ORDER BY occurredAt ASC")
+    suspend fun allOf(profileId: Long): List<RelapseEntity>
+
+    @Query("SELECT * FROM relapse WHERE profileId = :profileId ORDER BY occurredAt ASC")
+    fun observeOf(profileId: Long): Flow<List<RelapseEntity>>
+
     @Query("SELECT * FROM relapse WHERE id = :id LIMIT 1")
     suspend fun byId(id: Long): RelapseEntity?
+
+    @Query("SELECT * FROM relapse WHERE profileId = :profileId AND dayKey = :dayKey LIMIT 1")
+    suspend fun byDayKey(profileId: Long, dayKey: String): RelapseEntity?
+}
+
+/** 按类目取事件，用于跨档案累积时段先验（统计仍然只看当前档案）。 */
+@Dao
+interface CategoryEventDao {
+    @Query(
+        "SELECT r.* FROM relapse r JOIN profile p ON p.id = r.profileId " +
+            "WHERE p.categoryId = :categoryId ORDER BY r.occurredAt ASC"
+    )
+    suspend fun relapsesOfCategory(categoryId: String): List<RelapseEntity>
+
+    @Query(
+        "SELECT u.* FROM urge u JOIN profile p ON p.id = u.profileId " +
+            "WHERE p.categoryId = :categoryId ORDER BY u.occurredAt ASC"
+    )
+    suspend fun urgesOfCategory(categoryId: String): List<UrgeEntity>
 }
 
 @Dao
@@ -31,6 +89,9 @@ interface UrgeDao {
 
     @Query("SELECT * FROM urge ORDER BY occurredAt ASC")
     fun observeAll(): Flow<List<UrgeEntity>>
+
+    @Query("SELECT * FROM urge WHERE profileId = :profileId ORDER BY occurredAt ASC")
+    suspend fun allOf(profileId: Long): List<UrgeEntity>
 
     @Query("SELECT * FROM urge WHERE id = :id LIMIT 1")
     suspend fun byId(id: Long): UrgeEntity?
@@ -46,6 +107,12 @@ interface JournalDao {
 
     @Query("SELECT * FROM journal ORDER BY dayIndex ASC")
     suspend fun all(): List<JournalEntity>
+
+    @Query("SELECT * FROM journal WHERE profileId = :profileId ORDER BY dayIndex ASC")
+    suspend fun allOf(profileId: Long): List<JournalEntity>
+
+    @Query("SELECT * FROM journal WHERE profileId = :profileId ORDER BY dayIndex ASC")
+    fun observeOf(profileId: Long): Flow<List<JournalEntity>>
 
     @Query("SELECT * FROM journal WHERE id = :id LIMIT 1")
     suspend fun byId(id: Long): JournalEntity?

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.DayCell
 import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.DayState
@@ -51,6 +52,7 @@ import com.sunff.nosemorehealth.ui.theme.Scar
 fun HomeScreen(
     onRescue: () -> Unit,
     onOpenJournal: () -> Unit,
+    onOpenProfiles: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val vm: HomeViewModel = viewModel()
@@ -59,6 +61,43 @@ fun HomeScreen(
 
     val stats = ui.stats
     val trusted = ui.chainIntact && !ui.clockTampered
+
+    // 一段都没开（第一次装，或者全部结束了）：首页不该显示「0 天」，那看起来像刚破戒。
+    if (ui.profile == null) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp)
+        ) {
+            Spacer(Modifier.height(28.dp))
+            Text(
+                "还没有开始的一段",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "选一类要戒的东西。记录只在本机，开了之后只能往后加，不能改也不能删。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(22.dp))
+            Button(
+                onClick = onOpenProfiles,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Text("选一类开始", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        return
+    }
 
     Column(
         modifier = modifier
@@ -140,12 +179,15 @@ fun HomeScreen(
     }
 
     if (showRelapse) {
+        val resolved = Categories.of(ui.profile?.categoryId, ui.profile?.subTagId)
         RelapseSheet(
             onDismiss = { showRelapse = false },
             onSubmit = { tags, context, note ->
                 vm.recordRelapse(tags, context, note)
                 showRelapse = false
-            }
+            },
+            triggers = resolved.triggerTags,
+            places = resolved.places
         )
     }
 }

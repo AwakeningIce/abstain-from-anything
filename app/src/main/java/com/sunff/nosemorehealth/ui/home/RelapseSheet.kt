@@ -55,7 +55,9 @@ const val NOTE_MIN_CHARS = 30
 @Composable
 fun RelapseSheet(
     onDismiss: () -> Unit,
-    onSubmit: (tags: List<String>, place: String, note: String) -> Unit
+    onSubmit: (tags: List<String>, place: String, note: String) -> Unit,
+    triggers: List<String> = TRIGGERS,
+    places: List<String> = PLACES
 ) {
     var tags by remember { mutableStateOf(setOf<String>()) }
     var place by remember { mutableStateOf("") }
@@ -98,7 +100,7 @@ fun RelapseSheet(
                 Spacer(Modifier.height(18.dp))
                 FieldLabel("当时是什么状态（可多选）")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TRIGGERS.forEach { trigger ->
+                    triggers.forEach { trigger ->
                         FilterChip(
                             selected = trigger in tags,
                             onClick = {
@@ -114,7 +116,7 @@ fun RelapseSheet(
                 Spacer(Modifier.height(16.dp))
                 FieldLabel("在哪")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PLACES.forEach { item ->
+                    places.forEach { item ->
                         FilterChip(
                             selected = item == place,
                             onClick = { place = item },

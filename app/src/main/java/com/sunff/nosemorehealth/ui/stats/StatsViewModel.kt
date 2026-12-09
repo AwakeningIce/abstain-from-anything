@@ -7,9 +7,12 @@ import com.sunff.nosemorehealth.data.Graph
 import com.sunff.nosemorehealth.data.RelapseEntity
 import com.sunff.nosemorehealth.data.parseTags
 import com.sunff.nosemorehealth.domain.RiskProfile
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 data class StatsUi(
@@ -20,30 +23,42 @@ data class StatsUi(
     val places: List<Pair<String, Int>> = emptyList()
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = Graph.repo(app)
 
+    /**
+     * 两套口径并存，各有各的道理：
+     * - 破戒列表 / 标签 / 地点：只看**当前档案**（这是成绩单，换一段就该重新数）
+     * - 时段画像：看**同类目全部档案**（这是预警的原料，样本多一点才准）
+     */
     val ui: StateFlow<StatsUi> =
-        combine(repo.relapseFlow, repo.urgeFlow) { relapses, urges ->
-            val triggers = mutableMapOf<String, Int>()
-            relapses.forEach { row ->
-                parseTags(row.triggerTags).forEach { tag ->
-                    // 同一条记录里同一个标签只算一次，多选重复不该放大权重。
-                    triggers[tag] = (triggers[tag] ?: 0) + 1
+        repo.profileFlow.flatMapLatest { p ->
+            if (p == null) {
+                flowOf(StatsUi())
+            } else {
+                combine(repo.relapsesOf(p.id), repo.urgeFlow) { relapses, _ ->
+                    val triggers = mutableMapOf<String, Int>()
+                    relapses.forEach { row ->
+                        parseTags(row.triggerTags).forEach { tag ->
+                            // 同一条记录里同一个标签只算一次，多选重复不该放大权重。
+                            triggers[tag] = (triggers[tag] ?: 0) + 1
+                        }
+                    }
+                    val places = relapses.groupingBy { it.contextTag }.eachCount()
+
+                    StatsUi(
+                        profile = repo.riskProfileOfCategory(p.categoryId),
+                        relapses = relapses.sortedByDescending { it.occurredAt },
+                        triggers = triggers.entries
+                            .sortedByDescending { it.value }
+                            .map { it.key to it.value },
+                        places = places.entries
+                            .sortedByDescending { it.value }
+                            .map { it.key to it.value }
+                    )
                 }
             }
-            val places = relapses.groupingBy { it.contextTag }.eachCount()
-
-            StatsUi(
-                profile = repo.riskOf(relapses, urges),
-                relapses = relapses.sortedByDescending { it.occurredAt },
-                triggers = triggers.entries
-                    .sortedByDescending { it.value }
-                    .map { it.key to it.value },
-                places = places.entries
-                    .sortedByDescending { it.value }
-                    .map { it.key to it.value }
-            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsUi())
 }

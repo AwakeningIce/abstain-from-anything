@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.sunff.nosemorehealth.MainActivity
 import com.sunff.nosemorehealth.R
@@ -15,6 +16,7 @@ import com.sunff.nosemorehealth.domain.Confidence
 import com.sunff.nosemorehealth.domain.ReminderPlanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -51,8 +53,16 @@ object ReminderCenter {
         manager.createNotificationChannel(channel)
     }
 
-    fun canScheduleExact(context: Context): Boolean =
-        context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: false
+    /**
+     * 精确闹钟权限。
+     *
+     * `canScheduleExactAlarms()` 是 API 31 才有的方法，而 minSdk 是 26 —— 直接调用在
+     * Android 8~10 上会 NoSuchMethodError。31 之前根本没有这个限制，所以一律返回 true。
+     */
+    fun canScheduleExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: false
+    }
 
     fun notificationsAllowed(context: Context): Boolean =
         context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: false
@@ -64,7 +74,14 @@ object ReminderCenter {
         cancelAll(context)
         if (!settings.alertsEnabled) return
 
-        val profile = repo.riskProfile()
+        // 画像按当前档案的**类目**取：换一段不必重新冷启动，但戒色的高危时段
+        // 不该传染给戒酒。没有进行中的档案时退回全库（等同于旧行为）。
+        val active = repo.profileFlow.first()
+        val profile = if (active != null) {
+            repo.riskProfileOfCategory(active.categoryId)
+        } else {
+            repo.riskProfile()
+        }
         val windows = if (settings.alertsFromData && profile.confidence != Confidence.LOW) {
             profile.windows
         } else {

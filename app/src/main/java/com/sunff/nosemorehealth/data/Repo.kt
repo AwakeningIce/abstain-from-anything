@@ -2,27 +2,41 @@ package com.sunff.nosemorehealth.data
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.RiskCalc
 import com.sunff.nosemorehealth.domain.RiskProfile
 import com.sunff.nosemorehealth.domain.RiskSample
+import com.sunff.nosemorehealth.domain.TrackCalc
+import com.sunff.nosemorehealth.domain.TrackStats
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 
 /**
  * 数据访问的唯一入口。
  * 对外的写操作只有三个：记破戒、记欲望、写日志 —— 并且都没有对应的撤销方法。
+ *
+ * v2 起所有记录都挂在一条「档案」上：换类目不是切换视图，而是结束一段、开始一段。
  */
 class Repo(private val db: AppDatabase) {
 
+    private val profiles = db.profileDao()
     private val relapses = db.relapseDao()
     private val urges = db.urgeDao()
     private val journals = db.journalDao()
     private val integrity = db.integrityDao()
     private val meta = db.metaDao()
+    private val categoryEvents = db.categoryEventDao()
 
     val relapseFlow: Flow<List<RelapseEntity>> = relapses.observeAll()
     val journalFlow: Flow<List<JournalEntity>> = journals.observeAll()
     val urgeFlow: Flow<List<UrgeEntity>> = urges.observeAll()
+    val profileFlow: Flow<ProfileEntity?> = profiles.observeActive()
+    val profilesFlow: Flow<List<ProfileEntity>> = profiles.observeAll()
+
+    /** 只要当前这一段档案的数据。换过类目之后，旧档案的记录不能漏进首页和统计。 */
+    fun relapsesOf(profileId: Long): Flow<List<RelapseEntity>> = relapses.observeOf(profileId)
+
+    fun journalsOf(profileId: Long): Flow<List<JournalEntity>> = journals.observeOf(profileId)
 
     /** 设置项也走这张库，附带的后果是：设置不会随系统备份离开这台设备。 */
     val settings = SettingsStore(meta)
@@ -35,6 +49,101 @@ class Repo(private val db: AppDatabase) {
 
     suspend fun journalAll(): List<JournalEntity> = journals.all()
 
+    suspend fun profileAll(): List<ProfileEntity> = profiles.all()
+
+    suspend fun profileById(id: Long): ProfileEntity? = profiles.byId(id)
+
+    /**
+     * 当前档案。没有就开一条「戒色」——保证任何写入都有归属，
+     * 也让 M1 阶段（还没有选类目界面）的行为与 v1 完全一致。
+     */
+    suspend fun currentProfile(): ProfileEntity = db.withTransaction {
+        profiles.active()?.let { return@withTransaction it }
+
+        val now = System.currentTimeMillis()
+        val draft = ProfileEntity(
+            categoryId = "porn",
+            subTagId = null,
+            displayName = "戒色",
+            goalDays = DEFAULT_GOAL_DAYS,
+            startedAt = firstOpenAt(),
+            createdAt = now
+        )
+        val id = profiles.insert(draft)
+        val saved = draft.copy(id = id)
+        appendIntegrity("profile", id, HashChain.payloadOfProfile(saved))
+        meta.put(MetaEntity(KEY_CURRENT_PROFILE, id.toString()))
+        saved
+    }
+
+    suspend fun currentProfileId(): Long = currentProfile().id
+
+    /**
+     * 结束档案。必须写理由（哪怕一句），且只能结束一次 —— `endedAt IS NULL` 是那道锁。
+     * 结束后档案永久留在列表里，显示"未成功"：放弃本身也是一条该被记下的数据。
+     */
+    suspend fun endProfile(
+        profileId: Long,
+        reason: String,
+        outcome: String = Outcome.ENDED,
+        endedAt: Long = System.currentTimeMillis()
+    ): Boolean {
+        val changed = profiles.close(profileId, endedAt, outcome, reason.trim().ifBlank { null })
+        if (changed > 0) meta.put(MetaEntity(KEY_CURRENT_PROFILE, ""))
+        return changed > 0
+    }
+
+    /** 达标只留一个标记，不结束档案 —— 达成后仍然继续累积。 */
+    suspend fun markAchieved(profileId: Long): Boolean =
+        profiles.markAchieved(profileId, Outcome.ACHIEVED) > 0
+
+    /**
+     * 开一段新档案。已有进行中的档案时返回 null —— 不自动替用户结束上一段，
+     * 因为结束必须带理由，那是「我放弃了」这条数据本身。
+     *
+     * 开档本身也进链：`startedAt` / `goalDays` 定型后不可改，改了就等于凭空多出天数
+     * 或把 90 天换成 30 天。
+     */
+    suspend fun startProfile(
+        categoryId: String,
+        subTagId: String?,
+        displayName: String,
+        goalDays: Int,
+        startedAt: Long = System.currentTimeMillis()
+    ): ProfileEntity? = db.withTransaction {
+        if (profiles.active() != null) return@withTransaction null
+
+        val draft = ProfileEntity(
+            categoryId = categoryId,
+            subTagId = subTagId,
+            displayName = displayName,
+            goalDays = goalDays,
+            startedAt = startedAt,
+            createdAt = System.currentTimeMillis()
+        )
+        val id = profiles.insert(draft)
+        val saved = draft.copy(id = id)
+        appendIntegrity("profile", id, HashChain.payloadOfProfile(saved))
+        meta.put(MetaEntity(KEY_CURRENT_PROFILE, id.toString()))
+        saved
+    }
+
+    /**
+     * 单个档案的统计。已结束的档案以 `endedAt` 为「今天」，
+     * 否则热力图会一直往右长，看起来像那段还在继续。
+     */
+    suspend fun statsOf(profile: ProfileEntity, today: Long = DayCut.todayIndex()): TrackStats {
+        val startDay = DayCut.dayIndexOf(profile.startedAt)
+        val endDay = profile.endedAt?.let { DayCut.dayIndexOf(it) } ?: today
+        return TrackCalc.compute(
+            relapseDayIndexes = relapses.allOf(profile.id).map { DayCut.dayIndexOf(it.occurredAt) },
+            firstOpenDay = startDay,
+            journalDayIndexes = journals.allOf(profile.id).map { it.dayIndex }.toSet(),
+            today = endDay,
+            journalEnabled = true
+        )
+    }
+
     /** 导出明文快照。只读，不改库。 */
     suspend fun exportJson(): String = Exporter.build(db)
 
@@ -43,6 +152,13 @@ class Repo(private val db: AppDatabase) {
      * 已经破戒的那次不再从 urge 表重复计分，否则同一次事件会被算两遍。
      */
     suspend fun riskProfile(): RiskProfile = riskOf(relapses.all(), urges.all())
+
+    /**
+     * 按类目取画像：同一类目下所有档案的事件都参与（换档案不必重新冷启动），
+     * 但统计页仍然只看当前档案。参考 `RiskCalc` 的置信度门槛。
+     */
+    suspend fun riskProfileOfCategory(categoryId: String): RiskProfile =
+        riskOf(categoryEvents.relapsesOfCategory(categoryId), categoryEvents.urgesOfCategory(categoryId))
 
     /** 纯计算版本：已经拿到列表时不必再查一次库。 */
     fun riskOf(relapseRows: List<RelapseEntity>, urgeRows: List<UrgeEntity>): RiskProfile {
@@ -63,21 +179,31 @@ class Repo(private val db: AppDatabase) {
         return now
     }
 
+    /**
+     * 记一次破戒。`granularity = daily` 时必须给 `dayKey`（切日后的 yyyy-MM-dd），
+     * 否则唯一索引拦不住同一天记第二次。
+     */
     suspend fun recordRelapse(
         occurredAt: Long,
         triggerTags: List<String>,
         contextTag: String,
         note: String,
-        backfilled: Boolean = false
+        backfilled: Boolean = false,
+        granularity: String = Granularity.EVENT,
+        dayKey: String? = null
     ): Long = db.withTransaction {
         val now = System.currentTimeMillis()
+        val profileId = currentProfile().id
         val entity = RelapseEntity(
             occurredAt = occurredAt,
             triggerTags = tagsToJson(triggerTags),
             contextTag = contextTag,
             note = note,
             backfilled = backfilled,
-            createdAt = now
+            createdAt = now,
+            profileId = profileId,
+            granularity = granularity,
+            dayKey = if (granularity == Granularity.DAILY) dayKey else null
         )
         val id = relapses.insert(entity)
         appendIntegrity("relapse", id, HashChain.payloadOf(entity.copy(id = id)))
@@ -99,7 +225,8 @@ class Repo(private val db: AppDatabase) {
             flowDurationMs = flowDurationMs,
             typedLine = typedLine,
             quoteId = quoteId,
-            createdAt = now
+            createdAt = now,
+            profileId = currentProfile().id
         )
         val id = urges.insert(entity)
         appendIntegrity("urge", id, HashChain.payloadOf(entity.copy(id = id)))
@@ -122,7 +249,8 @@ class Repo(private val db: AppDatabase) {
             sealed = true,
             backfilled = backfilled,
             quotesRead = quotesRead,
-            createdAt = now
+            createdAt = now,
+            profileId = currentProfile().id
         )
         val id = journals.insert(entity)
         appendIntegrity("journal", id, HashChain.payloadOf(entity.copy(id = id)))
@@ -138,7 +266,8 @@ class Repo(private val db: AppDatabase) {
                 recordId = recordId,
                 prevHash = prev,
                 hash = HashChain.link(prev, payload),
-                createdAt = System.currentTimeMillis()
+                createdAt = System.currentTimeMillis(),
+                payloadVersion = PayloadVersion.V2
             )
         )
     }
@@ -160,22 +289,41 @@ class Repo(private val db: AppDatabase) {
     }
 
     /**
-     * 校验链：逐条取回原记录，用当前字段重算摘要，与存下的摘要比对。
+     * 校验链：逐条取回原记录，按**它自己写入时的格式版本**重算摘要，再与存下的摘要比对。
+     *
+     * v1 的老记录在迁移后被补了 `profileId = 1` 等默认值，如果统一用 v2 规则重算，
+     * 一条本来完好的历史链会"看起来断了"——所以版本分派不是洁癖，是迁移能不能验收的前提。
      */
     suspend fun isChainIntact(): Boolean {
         var prev = HashChain.genesis()
         for (row in integrity.all()) {
             if (row.prevHash != prev) return false
-            val payload = when (row.recordType) {
-                "relapse" -> relapses.byId(row.recordId)?.let { HashChain.payloadOf(it) }
-                "urge" -> urges.byId(row.recordId)?.let { HashChain.payloadOf(it) }
-                "journal" -> journals.byId(row.recordId)?.let { HashChain.payloadOf(it) }
+            val payload = when {
+                row.recordType.startsWith(MIGRATION_PREFIX) -> {
+                    val (from, to) = parseMigration(row.recordType) ?: return false
+                    HashChain.payloadOfMigration(from, to, row.createdAt)
+                }
+                row.recordType == "profile" ->
+                    profiles.byId(row.recordId)?.let { HashChain.payloadOfProfile(it) }
+                row.recordType == "relapse" ->
+                    relapses.byId(row.recordId)?.let { HashChain.payloadOf(it, row.payloadVersion) }
+                row.recordType == "urge" ->
+                    urges.byId(row.recordId)?.let { HashChain.payloadOf(it, row.payloadVersion) }
+                row.recordType == "journal" ->
+                    journals.byId(row.recordId)?.let { HashChain.payloadOf(it, row.payloadVersion) }
                 else -> null
             } ?: return false
             if (HashChain.link(prev, payload) != row.hash) return false
             prev = row.hash
         }
         return true
+    }
+
+    private fun parseMigration(type: String): Pair<Int, Int>? {
+        val body = type.removePrefix(MIGRATION_PREFIX)
+        val parts = body.split(">")
+        if (parts.size != 2) return null
+        return parts[0].toIntOrNull()?.let { from -> parts[1].toIntOrNull()?.let { to -> from to to } }
     }
 
     private fun tagsToJson(tags: List<String>): String {
@@ -187,6 +335,9 @@ class Repo(private val db: AppDatabase) {
     companion object {
         private const val KEY_FIRST_OPEN = "first_open_at"
         private const val KEY_LAST_SEEN = "last_seen_at"
+        private const val KEY_CURRENT_PROFILE = "current_profile_id"
+        private const val MIGRATION_PREFIX = "migration:"
+        const val DEFAULT_GOAL_DAYS = 90
     }
 }
 

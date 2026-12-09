@@ -9,27 +9,47 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sunff.nosemorehealth.domain.Categories
+import com.sunff.nosemorehealth.domain.Category
 import kotlinx.coroutines.launch
+
+/** 用户在第一页选完的东西，结束时交给外面去开档案。 */
+data class OnboardingChoice(
+    val categoryId: String,
+    val subTagId: String?,
+    val displayName: String,
+    val goalDays: Int
+)
 
 private data class Page(val kicker: String, val title: String, val body: String)
 
@@ -57,11 +77,52 @@ private val PAGES = listOf(
     )
 )
 
+/** 三条必须滑到底才能继续的声明。承诺越重，越要在开始前说清。 */
+private val DISCLAIMERS = listOf(
+    "数据只在这台手机上。卸载、刷机、换手机都会永久丢失——它能导出成一份明文 JSON，" +
+        "但没有任何云端备份。这是纯本地的代价，不是 bug。" to
+        "除此之外，它不联网、不登录、不上传，除可选的文案包外没有一次网络请求。",
+    "记录写入后不可修改、不可删除。数据库层面就没有 UPDATE / DELETE 这两个方法，" +
+        "档案也只能「结束」，不能「删除」。" to
+        "这是设计，不是权限没做全。你以后会想删掉某一段，那时候请记得这句话是你自己点过头的。",
+    "「成功」只是让你可以选择结束。达成之后接着攒，天数不会重算；" +
+        "没达成就想换也可以，但要写一句为什么，那一段会永久标着「未成功」。" to
+        "这个 app 不庆祝达标，也不显示进度条——终点一旦可见，人就会开始倒数。"
+)
+
+/**
+ * 首次引导。
+ *
+ * `replay = true` 是「重看一遍首次说明」，走同一套页面但不创建档案，
+ * 也不允许改类目 —— 声明可以复读，已经开出去的一段不能被引导页悄悄换掉。
+ */
 @Composable
-fun OnboardingScreen(onDone: () -> Unit) {
-    val pager = rememberPagerState(pageCount = { PAGES.size })
+fun OnboardingScreen(
+    replay: Boolean,
+    onDone: (OnboardingChoice?) -> Unit
+) {
+    val pages = if (replay) PAGES.size else PAGES.size + 2
+    val pager = rememberPagerState(pageCount = { pages })
     val scope = rememberCoroutineScope()
-    val last = pager.currentPage == PAGES.lastIndex
+
+    var categoryId by rememberSaveable { mutableStateOf(Categories.PORN.id) }
+    var subTagId by rememberSaveable { mutableStateOf<String?>(null) }
+    var goalText by rememberSaveable { mutableStateOf(Category.DEFAULT_GOAL_DAYS.toString()) }
+
+    val cat = Categories.byId(categoryId)
+    val goal = goalText.toIntOrNull() ?: 0
+    val chosen = !cat.requiresSubTag || cat.subTag(subTagId) != null
+
+    val pickPage = if (replay) -1 else PAGES.size
+    val declarePage = if (replay) -1 else PAGES.size + 1
+    val last = pager.currentPage == pages - 1
+
+    val declScroll = rememberScrollState()
+    val scrolledToEnd by remember {
+        derivedStateOf {
+            declScroll.maxValue == 0 || declScroll.value >= declScroll.maxValue - 8
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -76,28 +137,218 @@ fun OnboardingScreen(onDone: () -> Unit) {
         HorizontalPager(
             state = pager,
             modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
+            userScrollEnabled = true,
+            verticalAlignment = Alignment.Top
         ) { index ->
-            val page = PAGES[index]
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    page.kicker,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = 3.sp
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    page.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    page.body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            when (index) {
+                in PAGES.indices -> {
+                    val page = PAGES[index]
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 48.dp)
+                    ) {
+                        Text(
+                            page.kicker,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = 3.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            page.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        Text(
+                            page.body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                pickPage -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 40.dp)
+                    ) {
+                        Text(
+                            "先选一类",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = 3.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "这次要戒什么",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "一次只戒一类。想换的时候结束这一段的记录会留着，新的一段从第 0 天算。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(18.dp))
+
+                        if (replay) {
+                            Text(
+                                "类目在「首页标题 ▾」里改，这里只是复读说明。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Categories.ALL.take(3).forEach { c ->
+                                    FilterChip(
+                                        selected = categoryId == c.id,
+                                        onClick = {
+                                            categoryId = c.id
+                                            subTagId = null
+                                        },
+                                        label = { Text(c.name) }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Categories.ALL.drop(3).forEach { c ->
+                                    FilterChip(
+                                        selected = categoryId == c.id,
+                                        onClick = {
+                                            categoryId = c.id
+                                            subTagId = null
+                                        },
+                                        label = { Text(c.name) }
+                                    )
+                                }
+                            }
+
+                            if (cat.requiresSubTag) {
+                                Spacer(Modifier.height(14.dp))
+                                Text(
+                                    "具体是哪个",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    cat.subTags.take(2).forEach { s ->
+                                        FilterChip(
+                                            selected = subTagId == s.id,
+                                            onClick = { subTagId = s.id },
+                                            label = { Text(s.name) }
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    cat.subTags.drop(2).forEach { s ->
+                                        FilterChip(
+                                            selected = subTagId == s.id,
+                                            onClick = { subTagId = s.id },
+                                            label = { Text(s.name) }
+                                        )
+                                    }
+                                }
+                                if (!chosen) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        "「${cat.name}」本身没有判定标准，得选到具体哪一类。",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(18.dp))
+                            Text(
+                                "多少天算戒住",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Category.GOAL_PRESETS.forEach { preset ->
+                                    FilterChip(
+                                        selected = goalText == preset.toString(),
+                                        onClick = { goalText = preset.toString() },
+                                        label = { Text("$preset") }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "开档后这个数不能改小。达成那天它只提示一次，不庆祝。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                declarePage -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(declScroll)
+                            .padding(top = 40.dp)
+                    ) {
+                        Text(
+                            "三件事",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = 3.sp
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "开始之前，先确认",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(Modifier.height(18.dp))
+
+                        DISCLAIMERS.forEachIndexed { i, (main, note) ->
+                            Text(
+                                "0${i + 1}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                letterSpacing = 2.sp
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                main,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            if (i < DISCLAIMERS.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Spacer(Modifier.height(16.dp))
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "这三条不是免责声明，是这个工具成立的前提。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(40.dp))
+                    }
+                }
             }
         }
 
@@ -105,7 +356,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
         ) {
-            PAGES.indices.forEach { index ->
+            repeat(pages) { index ->
                 val active = pager.currentPage == index
                 Box(
                     Modifier
@@ -122,10 +373,25 @@ fun OnboardingScreen(onDone: () -> Unit) {
 
         Spacer(Modifier.height(26.dp))
 
+        val blockedByChoice = pager.currentPage == pickPage && !chosen && !replay
+        val blockedByScroll = last && !replay && !scrolledToEnd
+
         Button(
             onClick = {
-                if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                if (last) {
+                    onDone(
+                        if (replay) null else OnboardingChoice(
+                            categoryId = cat.id,
+                            subTagId = cat.subTag(subTagId)?.id,
+                            displayName = cat.displayNameOf(subTagId),
+                            goalDays = goal
+                        )
+                    )
+                } else {
+                    scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                }
             },
+            enabled = !blockedByChoice && !blockedByScroll,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -134,15 +400,24 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
         ) {
-            Text(
-                if (last) "开始" else "继续",
-                fontWeight = FontWeight.Medium,
-                fontSize = 15.sp
-            )
+            val label = when {
+                last && blockedByScroll -> "滑到底再继续"
+                last -> "开始"
+                blockedByChoice -> "先选到具体哪一类"
+                else -> "继续"
+            }
+            Text(label, fontWeight = FontWeight.Medium, fontSize = 15.sp)
         }
 
-        TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
-            Text("跳过", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        if (last) {
+            Spacer(Modifier.height(6.dp))
+        } else {
+            TextButton(
+                onClick = { onDone(null) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("跳过", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
         }
 
         Spacer(Modifier.height(8.dp))

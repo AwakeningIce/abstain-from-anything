@@ -1,13 +1,58 @@
 package com.sunff.nosemorehealth.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
+
+/** 计量粒度：一次行为，还是一天一次结算。 */
+object Granularity {
+    const val EVENT = "event"
+    const val DAILY = "daily"
+}
+
+/** 档案结局。`achieved` 只表示达到过目标，不表示结束 —— 达成后仍可继续累积。 */
+object Outcome {
+    const val ACTIVE = "active"
+    const val ACHIEVED = "achieved"
+    const val ENDED = "ended_unsuccessful"
+}
+
+/**
+ * 一段「开戒」。换类目 = 结束一段、开始一段，旧档案封存可查。
+ *
+ * `outcome` / `endedAt` / `endReason` 是会变的（结束时要写），因此**不进哈希链**；
+ * 进链的只有开档那一刻就定型、之后再也不能动的字段（见 `HashChain.payloadOfProfile`）。
+ * 否则结束档案这一步会把整条链弄断。
+ */
+@Entity(tableName = "profile")
+data class ProfileEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val categoryId: String,
+    val subTagId: String?,
+    val displayName: String,
+    /** 目标天数。开档时定，之后不可改 —— 能改就等于能把 90 天改成 30 天通关。 */
+    val goalDays: Int,
+    val startedAt: Long,
+    val endedAt: Long? = null,
+    @ColumnInfo(defaultValue = "active") val outcome: String = Outcome.ACTIVE,
+    val endReason: String? = null,
+    val createdAt: Long
+) {
+    val isOpen: Boolean get() = endedAt == null
+}
 
 /**
  * 破戒记录。只允许 INSERT —— DAO 里没有 @Update / @Delete，
  * 这是 A 级防作弊的落地方式：不是"藏起来不给点"，是根本没有这条通道。
+ *
+ * `dayKey` 只在日结粒度下有值（`yyyy-MM-dd`），配合 `(profileId, dayKey)` 唯一索引
+ * 保证"一天最多记一条"。事件级记录该列为 null，而 SQLite 的唯一索引允许多个 NULL。
  */
-@Entity(tableName = "relapse")
+@Entity(
+    tableName = "relapse",
+    indices = [Index(value = ["profileId", "dayKey"], unique = true)]
+)
 data class RelapseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val occurredAt: Long,
@@ -15,7 +60,10 @@ data class RelapseEntity(
     val contextTag: String,
     val note: String,
     val backfilled: Boolean,
-    val createdAt: Long
+    val createdAt: Long,
+    @ColumnInfo(defaultValue = "1") val profileId: Long = 1L,
+    @ColumnInfo(defaultValue = "event") val granularity: String = Granularity.EVENT,
+    val dayKey: String? = null
 )
 
 /** 欲望事件：来自「我有点想」按钮，是预警统计的数据来源。 */
@@ -27,7 +75,8 @@ data class UrgeEntity(
     val flowDurationMs: Long,
     val typedLine: String,
     val quoteId: String?,
-    val createdAt: Long
+    val createdAt: Long,
+    @ColumnInfo(defaultValue = "1") val profileId: Long = 1L
 )
 
 /** 每日日志。写完即 sealed，不可再编辑。 */
@@ -40,10 +89,17 @@ data class JournalEntity(
     val sealed: Boolean,
     val backfilled: Boolean,
     val quotesRead: Int,
-    val createdAt: Long
+    val createdAt: Long,
+    @ColumnInfo(defaultValue = "1") val profileId: Long = 1L
 )
 
-/** 哈希链：每条数据写入时串一个摘要，删中间一条或改一个字段都会断链。 */
+/**
+ * 哈希链：每条数据写入时串一个摘要，删中间一条或改一个字段都会断链。
+ *
+ * `payloadVersion` 决定校验时用哪种 payload 格式：v1 是加 profileId 之前的格式，
+ * v2 是之后的。迁移时写一条 `migration:1>2` 记录把两段钉在一起，
+ * 所以老记录不会被"重算"，新记录也不会被老规则误判。
+ */
 @Entity(tableName = "integrity")
 data class IntegrityEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -51,7 +107,8 @@ data class IntegrityEntity(
     val recordId: Long,
     val prevHash: String,
     val hash: String,
-    val createdAt: Long
+    val createdAt: Long,
+    @ColumnInfo(defaultValue = "1") val payloadVersion: Int = 1
 )
 
 /** 非用户数据（首次启动时间、最后可见时间），允许覆盖。 */
