@@ -19,6 +19,9 @@ local.properties
 .workbuddy/
 .shots/
 
+# ---------- 方案草稿：含个人取舍的推演过程，只留本地 ----------
+/PLAN.md
+
 # ---------- 签名凭据：泄露等于别人能给你发"升级包" ----------
 /keystore.properties
 /release.jks
