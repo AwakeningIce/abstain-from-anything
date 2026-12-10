@@ -6,10 +6,14 @@ junitVersion = "1.1.5"
 espressoCore = "3.5.1"
 lifecycle = "2.11.1"
 activityCompose = "1.13.0"
-kotlin = "2.2.10"
+kotlin = "2.5.0"
 composeBom = "2026.12.00"
 room = "2.8.5"
-ksp = "2.2.10-2.0.2"
+# KSP 从 2.3.0 起版本号与 Kotlin 脱钩，2.3.15 只声明「KGP 2.2.10+」这个下限。
+ksp = "2.3.15"
+# miuix 0.9.5 没上 Maven Central，是本机 miuix/ 源码 publishToMavenLocal 灌进来的。
+# 版本串里的 16612b4c 是注入时的 git 短哈希，改 miuix 源码后这个串会变，这里要跟着改。
+miuix = "0.9.5-16612b4c-SNAPSHOT"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -31,6 +35,10 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+
+# miuix 只需要声明 ui：它 api 依赖了 core 与 squircle，implementation 依赖了 icons-symbol，
+# 那三个会顺着 POM 一起进来，不用在这里重复写。
+miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "miuix" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

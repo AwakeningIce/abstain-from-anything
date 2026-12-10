@@ -21,6 +21,12 @@ local.properties
 
 # ---------- 方案草稿：含个人取舍的推演过程，只留本地 ----------
 /PLAN.md
+/PLAN-MIUIX.md
+
+# ---------- miuix 源码：本地 vendor 一份 3.4 万行第三方代码，靠 mavenLocal 消费 ----------
+# 不 vendor 进库的理由见 PLAN-MIUIX.md：进库就等于我们维护这个 fork。
+# 代价是别人 clone 后编不出来，README「构建」一节会写明。
+/miuix/
 
 # ---------- 签名凭据：泄露等于别人能给你发"升级包" ----------
 /keystore.properties

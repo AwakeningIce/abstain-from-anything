@@ -17,7 +17,8 @@ android {
     namespace = "com.sunff.nosemorehealth"
     compileSdk {
         // Compose 1.13 起要求至少编译在 API 37.1 上，只是 37.0 会被 AGP 直接拒绝。
-        version = release(37) { minorApiLevel = 1 }
+        // 37.2 是因为 miuix 0.9.5 的 AAR 就编在 37.2，消费方低于它会直接被 AGP 拒绝。
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
@@ -25,7 +26,9 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 4
-        versionName = "1.1.2"
+        // miuix 迁移期间的所有包都是 beta：versionCode 恒为 4（不占正式版的号），
+        // versionName 递增 beta-1…beta-N。全部迁移完成、真正发版时才改成 1.5.0 / 5。
+        versionName = "beta-1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -66,6 +69,10 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
+    // miuix：本地 mavenLocal 的 0.9.5-SNAPSHOT，坐标与来源见 gradle/libs.versions.toml 的注释。
+    // P0 阶段只把它挂上依赖、不写一行 UI —— 目的是让「工具链 + 依赖解析」先单独过一遍，
+    // 出问题时可确定是工具链的问题，不是某屏迁移写坏了。
+    implementation(libs.miuix.ui)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
