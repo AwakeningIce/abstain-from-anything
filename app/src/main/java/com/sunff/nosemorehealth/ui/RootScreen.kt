@@ -279,7 +279,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                         onOpenProfiles = { profileSheet = true }
                     )
 
-                    Tab.STATS -> StatsScreen()
+                    Tab.STATS -> StatsScreen(backdrop = backdrop)
                     Tab.JOURNAL -> JournalScreen()
                     Tab.SETTINGS -> SettingsScreen(
                         onReplayIntro = { introOpen = true },
