@@ -223,18 +223,22 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
         )
     }
 
-    if (showRelapse) {
-        RelapseSheet(
-            onDismiss = { showRelapse = false },
-            onSubmit = { tags, place, note ->
-                showRelapse = false
-                vm.relapseAndFinish(tags, place, note, elapsed(), typed) { onClose() }
-            },
-            triggers = resolved?.triggerTags ?: emptyList(),
-            places = resolved?.places ?: emptyList(),
-            daily = daily
-        )
-    }
+    // 破戒表单已经是 miuix 玻璃面板，需要「最近的一个 miuix Scaffold」当浮层宿主。
+    // 救援页的宿主由 RootScreen 补上（它在这里的上一层套了一个透明空壳）。
+    RelapseSheet(
+        show = showRelapse,
+        // 救援页背景是它自己的整屏内容，不在 RootScreen 的记录层里，所以玻璃采不到东西；
+        // 给 null 走不透明兜底，比给一个错的 backdrop 磨出一片糊更好。
+        backdrop = null,
+        onDismiss = { showRelapse = false },
+        onSubmit = { tags, place, note ->
+            showRelapse = false
+            vm.relapseAndFinish(tags, place, note, elapsed(), typed) { onClose() }
+        },
+        triggers = resolved?.triggerTags ?: emptyList(),
+        places = resolved?.places ?: emptyList(),
+        daily = daily
+    )
 }
 
 @Composable

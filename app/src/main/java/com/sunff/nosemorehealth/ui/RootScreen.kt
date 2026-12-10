@@ -132,13 +132,21 @@ fun RootScreen(rescueTicket: Int = 0) {
     }
 
     if (rescue) {
-        RescueScreen(
-            sessionKey = rescueSession,
-            onClose = {
-                rescue = false
-                vm.refresh()
-            }
-        )
+        // 救援页是从这里提前 return 出去的独立全屏，外面没有浮层宿主；
+        // 而它里面的破戒表单已经是 miuix 玻璃面板，需要一个 miuix Scaffold 才画得出来。
+        // 补一个只为托管的空壳：透明底、零 insets，布局上等于不存在。
+        MiuixScaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { _ ->
+            RescueScreen(
+                sessionKey = rescueSession,
+                onClose = {
+                    rescue = false
+                    vm.refresh()
+                }
+            )
+        }
         return
     }
 
@@ -238,7 +246,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                                     rescue = true
                                 },
                                 onOpenJournal = { tab = Tab.JOURNAL },
-                                onOpenProfiles = { profileSheet = true }
+                                onOpenProfiles = { profileSheet = true },
+                                backdrop = backdrop
                             )
 
                             Tab.STATS -> StatsScreen(backdrop = backdrop)

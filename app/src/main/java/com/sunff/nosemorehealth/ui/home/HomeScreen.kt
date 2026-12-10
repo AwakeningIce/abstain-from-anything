@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,16 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,12 +39,28 @@ import com.sunff.nosemorehealth.domain.DayState
 import com.sunff.nosemorehealth.domain.TrackStats
 import com.sunff.nosemorehealth.ui.HomeViewModel
 import com.sunff.nosemorehealth.ui.theme.Scar
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/**
+ * 首页。`backdrop` 只给这个屏里的两个浮层用（破戒表单、达标提示），
+ * 页面本身不挂记录层 —— 那是 `RootScreen` 的活，记录层铺的是整屏。
+ */
 @Composable
 fun HomeScreen(
     onRescue: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenProfiles: () -> Unit,
+    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier
 ) {
     val vm: HomeViewModel = viewModel()
@@ -77,31 +83,25 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(horizontal = 22.dp)
         ) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(26.dp))
             Text(
                 "还没有开始的一段",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground
+                style = MiuixTheme.textStyles.title3,
+                color = MiuixTheme.colorScheme.onBackground
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 "选一类要戒的东西。记录只在本机，开了之后只能往后加，不能改也不能删。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onBackgroundVariant
             )
             Spacer(Modifier.height(22.dp))
             Button(
                 onClick = onOpenProfiles,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary()
             ) {
-                Text("选一类开始", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text("选一类开始", style = MiuixTheme.textStyles.button)
             }
         }
         return
@@ -113,26 +113,34 @@ fun HomeScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
     ) {
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(18.dp))
 
         Text(
             text = "当前周期",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
             letterSpacing = 3.sp
         )
 
+        // 天数用 56sp，比 miuix 最大的 title1（32sp）还大一号 —— 这一屏只有一个数，
+        // 它得占住视线。字重保持常规：数字本来就比中文粗，再加重会显得像警示。
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = "${stats?.currentDays ?: 0}",
-                style = MaterialTheme.typography.displayLarge,
-                color = if (trusted) MaterialTheme.colorScheme.onBackground else Scar
+                style = MiuixTheme.textStyles.title1,
+                fontSize = 56.sp,
+                lineHeight = 62.sp,
+                color = if (trusted) {
+                    MiuixTheme.colorScheme.onBackground
+                } else {
+                    Scar
+                }
             )
             Text(
                 text = "天",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 18.dp, start = 8.dp)
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier.padding(start = 8.dp, bottom = 14.dp)
             )
         }
 
@@ -143,11 +151,11 @@ fun HomeScreen(
             hasRelapse = ui.lastRelapseAt != null
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
 
         stats?.let { DualTrackCard(it, ui.dailyMode) }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
 
         if (stats != null && stats.cells.isNotEmpty()) {
             HeatmapCard(
@@ -156,23 +164,16 @@ fun HomeScreen(
             )
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(22.dp))
 
         Button(
             onClick = onRescue,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColorsPrimary()
         ) {
             Text(
                 if (ui.dailyMode) "我现在想做" else "我有点想",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium
+                style = MiuixTheme.textStyles.button
             )
         }
 
@@ -180,87 +181,85 @@ fun HomeScreen(
         // 让人重复点只会把记录变成情绪宣泄。
         if (ui.dailyMode) {
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(
+            Button(
                 onClick = { showRelapse = true },
                 enabled = !ui.todayRecorded,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                modifier = Modifier.fillMaxWidth(),
+                // 默认就是 secondaryVariant（中性灰），在这个页面上正好是「次要动作」。
+                colors = ButtonDefaults.buttonColors()
             ) {
                 Text(
                     if (ui.todayRecorded) "今天已经记过了" else "今天失控了，记一次",
-                    fontSize = 13.sp
+                    style = MiuixTheme.textStyles.button
                 )
             }
         } else {
+            Spacer(Modifier.height(4.dp))
             TextButton(
+                text = "破戒了，记录一次",
                 onClick = { showRelapse = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    "破戒了，记录一次",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MiuixTheme.textStyles.footnote1,
+                // 底色给透明：TextButton 默认填 secondaryVariant，连点两次会出现两个灰药丸。
+                colors = ButtonDefaults.textButtonColors(
+                    color = Color.Transparent,
+                    disabledColor = Color.Transparent,
+                    textColor = MiuixTheme.colorScheme.onBackgroundVariant
                 )
-            }
+            )
         }
 
         Spacer(Modifier.height(24.dp))
     }
 
-    if (showRelapse) {
-        val resolved = Categories.of(ui.profile?.categoryId, ui.profile?.subTagId)
-        RelapseSheet(
-            onDismiss = { showRelapse = false },
-            onSubmit = { tags, context, note ->
-                vm.recordRelapse(tags, context, note)
-                showRelapse = false
-            },
-            triggers = resolved.triggerTags,
-            places = resolved.places,
-            daily = ui.dailyMode
-        )
-    }
+    val profile = ui.profile
+    val resolved = Categories.of(profile?.categoryId, profile?.subTagId)
+
+    // 常驻 + show 开关：收起动画要它一直在场才播得出来（P7 的教训）。
+    RelapseSheet(
+        show = showRelapse,
+        backdrop = backdrop,
+        onDismiss = { showRelapse = false },
+        onSubmit = { tags, context, note ->
+            vm.recordRelapse(tags, context, note)
+            showRelapse = false
+        },
+        triggers = resolved.triggerTags,
+        places = resolved.places,
+        daily = ui.dailyMode
+    )
 
     // 目标天数到了：只说一次，不给进度条、不庆祝、不倒计时。
     // 「还有一天就自由了」是这个 app 最想避免的那句话，所以这里把它翻译成「你可以走了」。
-    val profile = ui.profile
-    if (ui.achievementDue && profile != null) {
-        AlertDialog(
-            onDismissRequest = { vm.snoozeAchievement() },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = {
-                Text(
-                    "你设定的 ${profile.goalDays} 天到了",
-                    style = MaterialTheme.typography.titleMedium
-                )
-            },
-            text = {
-                Text(
-                    "接下来你可以结束这一段，也可以继续。继续的话天数不会归零，也不会有别的奖励。",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.keepGoing() }) {
-                    Text("继续", color = MaterialTheme.colorScheme.primary)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
+    GlassDialog(
+        show = ui.achievementDue && profile != null,
+        onDismissRequest = { vm.snoozeAchievement() },
+        backdrop = backdrop,
+        title = "你设定的 ${profile?.goalDays ?: 0} 天到了",
+        summary = "接下来你可以结束这一段，也可以继续。继续的话天数不会归零，也不会有别的奖励。"
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            GlassDialogButton(
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Normal,
+                onClick = {
                     vm.snoozeAchievement()
                     onOpenProfiles()
-                }) {
-                    Text("结束这一段", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            ) {
+                Text("结束这一段", style = MiuixTheme.textStyles.button)
             }
-        )
+            GlassDialogButton(
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Primary,
+                onClick = { vm.keepGoing() }
+            ) {
+                Text("继续", style = MiuixTheme.textStyles.button)
+            }
+        }
     }
 }
 
@@ -280,8 +279,8 @@ private fun StatusLine(
     }
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (warn) Scar else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MiuixTheme.textStyles.footnote2,
+        color = if (warn) Scar else MiuixTheme.colorScheme.onBackgroundVariant,
         modifier = Modifier.padding(top = 2.dp)
     )
 }
@@ -290,15 +289,12 @@ private fun StatusLine(
 private fun DualTrackCard(stats: TrackStats, dailyMode: Boolean) {
     // 日结类目一天最多一条，"次"会让人以为是几次事件，其实是几天。
     val unit = if (dailyMode) "天" else "次"
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+        insideMargin = PaddingValues(vertical = 16.dp)
     ) {
         Row(
-            modifier = Modifier.padding(vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Trait("最长", "${stats.longestDays} 天", Modifier.weight(1f))
@@ -316,7 +312,7 @@ private fun VerticalRule() {
         Modifier
             .width(1.dp)
             .height(26.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant)
+            .background(MiuixTheme.colorScheme.dividerLine)
     )
 }
 
@@ -325,59 +321,57 @@ private fun Trait(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             value,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MiuixTheme.textStyles.body1,
+            color = MiuixTheme.colorScheme.onSurfaceContainer
         )
         Spacer(Modifier.height(2.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
         )
     }
 }
 
 @Composable
 private fun HeatmapCard(stats: TrackStats, onTodayClick: () -> Unit) {
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+        insideMargin = PaddingValues(18.dp)
     ) {
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "最近 8 周",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "点今天那格写日志",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "最近 8 周",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "点今天那格写日志",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.7f)
+            )
+        }
 
-            Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.dp))
 
-            Heatmap(stats.cells, onTodayClick = onTodayClick)
+        Heatmap(stats.cells, onTodayClick = onTodayClick)
 
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(12.dp))
-            Legend()
+        Spacer(Modifier.height(14.dp))
+        HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
+        Spacer(Modifier.height(12.dp))
+        Legend()
 
-            if (stats.totalCount == 0 && stats.currentDays == 0) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "刚装上，格子会一天一天长出来。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        if (stats.totalCount == 0 && stats.currentDays == 0) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "刚装上，格子会一天一天长出来。",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+            )
         }
     }
 }
@@ -409,11 +403,12 @@ private fun Heatmap(cells: List<DayCell>, onTodayClick: () -> Unit) {
                         val shape = RoundedCornerShape(5.dp)
                         val fill = when (cellData?.state) {
                             DayState.CLEAN, DayState.RELAPSE, DayState.UNCONFIRMED ->
-                                Modifier.background(cellColor(cellData))
+                                Modifier.background(cellColor(cellData.state))
 
+                            // 还没到的那天：只描边不填色，免得读成「空白的一天」。
                             else -> Modifier.border(
                                 width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                color = MiuixTheme.colorScheme.dividerLine,
                                 shape = shape
                             )
                         }
@@ -437,22 +432,26 @@ private fun Heatmap(cells: List<DayCell>, onTodayClick: () -> Unit) {
     }
 }
 
+/**
+ * 卡片里的格子配色。「度过」用 primary 的 55% —— 和 P5 详情页保持同一套，
+ * 两处的热力图读起来是同一个东西。
+ */
 @Composable
-private fun cellColor(cell: DayCell?): Color = when (cell?.state) {
-    DayState.CLEAN -> Color(0xFF3E5A4C)
+private fun cellColor(state: DayState?): Color = when (state) {
+    DayState.CLEAN -> MiuixTheme.colorScheme.primary.copy(alpha = 0.55f)
     DayState.RELAPSE -> Scar
-    DayState.UNCONFIRMED -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    DayState.UNCONFIRMED -> MiuixTheme.colorScheme.outline.copy(alpha = 0.55f)
     else -> Color.Transparent
 }
 
 @Composable
 private fun Legend() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        LegendDot(Color(0xFF3E5A4C), "度过")
+        LegendDot(cellColor(DayState.CLEAN), "度过")
         Spacer(Modifier.width(14.dp))
         LegendDot(Scar, "破戒")
         Spacer(Modifier.width(14.dp))
-        LegendDot(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), "未确认")
+        LegendDot(cellColor(DayState.UNCONFIRMED), "未确认")
     }
 }
 
@@ -468,8 +467,8 @@ private fun LegendDot(color: Color, label: String) {
         Spacer(Modifier.width(5.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
         )
     }
 }

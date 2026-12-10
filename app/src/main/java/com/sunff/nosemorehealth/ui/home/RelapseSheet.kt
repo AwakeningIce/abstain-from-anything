@@ -4,56 +4,61 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val TRIGGERS = listOf("无聊", "独处", "熬夜", "情绪差", "刷到内容")
 private val PLACES = listOf("床上", "厕所", "沙发", "其他")
 
 const val NOTE_MIN_CHARS = 30
 
+/** 面板内容统一 16dp 横向边距，与其它页面一致。 */
+private val SheetInside = DpSize(16.dp, 0.dp)
+
 /**
- * 破戒记录表单。用官方 ModalBottomSheet 承载，而不是自绘 Dialog：
- * 输入法弹起、系统边距、返回键这类事情交给组件库，比手写可靠。
+ * 破戒记录表单，承载在 `GlassBottomSheet` 上。
+ *
+ * `show` 由调用方持有、这里始终留在组合树里 —— 收起动画要它一直在场才播得出来。
+ * 每次重新打开时把三个字段清空：面板关掉再开会留着上一次写了一半的字，
+ * 会让人以为自己刚才提交过了。
  *
  * 硬规则没变：触发源、地点必须选，正文至少 30 字，否则「记下」点不动。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RelapseSheet(
+    show: Boolean,
+    backdrop: Backdrop?,
     onDismiss: () -> Unit,
     onSubmit: (tags: List<String>, place: String, note: String) -> Unit,
     triggers: List<String> = TRIGGERS,
@@ -61,186 +66,173 @@ fun RelapseSheet(
     /** 日结类目：一天只判一次，文案从「这次」变成「今天」。 */
     daily: Boolean = false
 ) {
-    var tags by remember { mutableStateOf(setOf<String>()) }
-    var place by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var tags by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var place by rememberSaveable { mutableStateOf("") }
+    val note = rememberTextFieldState("")
 
-    val length = note.trim().length
+    // 面板是常驻的，状态会跨开关存活。每次打开清一遍，等于「新的一张表」。
+    LaunchedEffect(show) {
+        if (show) {
+            tags = emptySet()
+            place = ""
+            note.setTextAndPlaceCursorAtEnd("")
+        }
+    }
+
+    val length = note.text.trim().length
     val valid = tags.isNotEmpty() && place.isNotEmpty() && length >= NOTE_MIN_CHARS
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    GlassBottomSheet(
+        show = show,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 22.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    if (daily) "今天失控了" else "记录这次",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (daily) {
-                        "一天只判一次。今天记过就改不了，明天重新算。只写事实，不写评价。"
-                    } else {
-                        "只写事实，不写评价。这段话比天数有用得多。"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(Modifier.height(18.dp))
-                FieldLabel("当时是什么状态（可多选）")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    triggers.forEach { trigger ->
-                        FilterChip(
-                            selected = trigger in tags,
-                            onClick = {
-                                tags = if (trigger in tags) tags - trigger else tags + trigger
-                            },
-                            label = { Text(trigger, fontSize = 13.sp) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = chipColors()
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                FieldLabel("在哪")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    places.forEach { item ->
-                        FilterChip(
-                            selected = item == place,
-                            onClick = { place = item },
-                            label = { Text(item, fontSize = 13.sp) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = chipColors()
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                FieldLabel("发生了什么（至少 $NOTE_MIN_CHARS 字）")
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3,
-                    shape = RoundedCornerShape(14.dp),
-                    placeholder = {
-                        Text(
-                            if (daily) {
-                                "比如：十点半躺下，想刷五分钟就睡，再抬头已经一点……"
-                            } else {
-                                "比如：躺床上刷手机，本来在等睡意，刷到一个推荐……"
-                            },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp
-                        )
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                    )
-                )
-                Text(
-                    "$length / $NOTE_MIN_CHARS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (length >= NOTE_MIN_CHARS) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
+        backdrop = backdrop,
+        title = if (daily) "今天失控了" else "记录这次",
+        insideMargin = SheetInside,
+        endAction = {
+            GlassIconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
+                    contentDescription = "关闭",
+                    tint = MiuixTheme.colorScheme.onBackground
                 )
             }
+        }
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = padding.calculateTopPadding())
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                if (daily) {
+                    "一天只判一次。今天记过就改不了，明天重新算。只写事实，不写评价。"
+                } else {
+                    "只写事实，不写评价。这段话比天数有用得多。"
+                },
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onBackgroundVariant
+            )
 
-            Row(
+            Spacer(Modifier.height(16.dp))
+            FieldLabel("当时是什么状态（可多选）")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                triggers.forEach { trigger ->
+                    TagChip(
+                        label = trigger,
+                        selected = trigger in tags,
+                        onClick = {
+                            tags = if (trigger in tags) tags - trigger else tags + trigger
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            FieldLabel("在哪")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                places.forEach { item ->
+                    TagChip(
+                        label = item,
+                        selected = item == place,
+                        onClick = { place = item }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            FieldLabel("发生了什么（至少 $NOTE_MIN_CHARS 字）")
+            GlassTextField(
+                state = note,
+                modifier = Modifier.fillMaxWidth(),
+                // 例子放占位符里，字段名已经写在上面那行小字上了 —— 两处都写会重复。
+                label = if (daily) {
+                    "比如：十点半躺下，想刷五分钟就睡，再抬头已经一点……"
+                } else {
+                    "比如：躺床上刷手机，本来在等睡意，刷到一个推荐……"
+                },
+                useLabelAsPlaceholder = true,
+                textStyle = MiuixTheme.textStyles.body2,
+                lineLimits = TextFieldLineLimits.MultiLine(
+                    minHeightInLines = 3,
+                    maxHeightInLines = 6
+                )
+            )
+            Text(
+                "$length / $NOTE_MIN_CHARS",
+                style = MiuixTheme.textStyles.footnote2,
+                color = if (length >= NOTE_MIN_CHARS) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.onBackgroundVariant
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(top = 6.dp)
+            )
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TextButton(onClick = onDismiss) {
-                    Text(
-                        "算了",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
                 Button(
-                    onClick = { onSubmit(tags.toList(), place, note.trim()) },
-                    enabled = valid,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors()
                 ) {
-                    Text("记下", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("算了", style = MiuixTheme.textStyles.button)
+                }
+                Button(
+                    onClick = { onSubmit(tags.toList(), place, note.text.toString().trim()) },
+                    enabled = valid,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary()
+                ) {
+                    Text("记下", style = MiuixTheme.textStyles.button)
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            // 28dp 而不是 16dp：表单高度正好撑到屏幕下沿，按钮离手势条太近会误触。
+            Spacer(Modifier.height(28.dp))
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * 标签。miuix 没有 FilterChip，用最小号的 Button 拼一个：
+ * 未选中是中性灰（secondaryVariant），选中是 primary 实心 —— 一眼能分出选了什么。
+ */
 @Composable
-private fun chipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-    selectedLabelColor = MaterialTheme.colorScheme.onSurface
-)
+private fun TagChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        cornerRadius = 10.dp,
+        minWidth = 44.dp,
+        minHeight = 34.dp,
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        colors = if (selected) {
+            ButtonDefaults.buttonColors(
+                color = MiuixTheme.colorScheme.primary,
+                contentColor = MiuixTheme.colorScheme.onPrimary
+            )
+        } else {
+            ButtonDefaults.buttonColors(
+                color = MiuixTheme.colorScheme.secondaryVariant,
+                contentColor = MiuixTheme.colorScheme.onSecondaryVariant
+            )
+        }
+    ) {
+        Text(label, style = MiuixTheme.textStyles.footnote1)
+    }
+}
 
 @Composable
 private fun FieldLabel(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onBackgroundVariant,
         modifier = Modifier.padding(bottom = 8.dp)
-    )
-}
-
-/** 通用提示弹窗。用系统 AlertDialog，深色主题下自动跟随配色。 */
-@Composable
-fun NoticeDialog(title: String, body: String, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        titleContentColor = MaterialTheme.colorScheme.onSurface,
-        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        text = { Text(body, style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("知道了", color = MaterialTheme.colorScheme.primary)
-            }
-        }
     )
 }
