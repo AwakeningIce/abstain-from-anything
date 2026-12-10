@@ -31,8 +31,8 @@ class MainActivity : ComponentActivity() {
          * 刷成深色，深色图标压在 Ink0 上就是彻底看不见时间和电量。
          *
          * 所以显式固定成 dark()：深色背景 → 浅色图标，与主题无关。
-         * 导航栏顺手给 Ink1，三键导航的按钮也不会跟内容糊在一起
-         * （手势导航下那块本来就被 NavigationBar 的容器色占满，无差别）。
+         * 导航栏给纯黑：手势条和底下的大背景连成一片，三键导航的按钮也能看清
+         * （状态栏是透明的，露出来的就是同一个纯黑底）。
          */
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_RESCUE = "open_rescue"
 
-        /** 与 ui/theme/Color.kt 的 Ink1 同值；这里不能用 Compose 的 Color，故写字面量。 */
-        private val NAV_BAR_SCRIM = 0xFF171A18.toInt()
+        /** 与 ui/theme/Color.kt 的 Ink0 同值；这里不能用 Compose 的 Color，故写字面量。 */
+        private val NAV_BAR_SCRIM = 0xFF000000.toInt()
     }
 }

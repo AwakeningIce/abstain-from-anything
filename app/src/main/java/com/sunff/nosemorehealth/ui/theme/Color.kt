@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 // 深色底 + 低饱和墨绿。刻意避开红色警示：
 // 破戒用中性暗灰，让"如实记录"在视觉上不带惩罚性。
-val Ink0 = Color(0xFF0E100F)      // 背景
+val Ink0 = Color(0xFF000000)      // 背景（OLED 纯黑：这些像素真的不发光）
 val Ink1 = Color(0xFF171A18)      // 卡片
 val Ink2 = Color(0xFF212623)      // 次级容器
 val Ink3 = Color(0xFF2A302C)      // 最高层容器 / 选中底
