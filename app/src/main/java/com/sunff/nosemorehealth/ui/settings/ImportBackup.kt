@@ -4,18 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,6 +29,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 「从备份恢复」整套流程：选文件 → 校验 → 说清楚会发生什么 → 才写库。
@@ -42,12 +45,16 @@ import java.io.InputStream
  * 首次说明页（刚换机、库是空的）。**换机这件事恰恰只能从引导页发起** ——
  * 那是 app 唯一还没逼你开新档案的时刻；一旦走完引导，库就不再是空的了，
  * 「恢复成当前档案」这条路也就永远关上了。
+ *
+ * `backdrop` 只影响三个对话框磨的是谁：传 null 时对话框是不透明底，
+ * 在引导页那样没有记录层的独立全屏里就靠这个兜底。
  */
 @Composable
 fun ImportBackupButton(
     modifier: Modifier = Modifier,
     label: String = "从备份恢复（JSON）",
     subtle: Boolean = false,
+    backdrop: Backdrop? = null,
     onImported: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -91,182 +98,189 @@ fun ImportBackupButton(
     }
 
     if (subtle) {
-        TextButton(onClick = { open() }, modifier = modifier.fillMaxWidth()) {
-            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        }
-    } else {
-        OutlinedButton(
+        TextButton(
+            text = label,
             onClick = { open() },
-            enabled = !busy,
-            modifier = modifier,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.primary
+            modifier = modifier.fillMaxWidth(),
+            textStyle = MiuixTheme.textStyles.footnote2,
+            // 透明底：默认填 secondaryVariant，在引导页会多出一个灰药丸（P8 的教训）。
+            colors = ButtonDefaults.textButtonColors(
+                color = Color.Transparent,
+                disabledColor = Color.Transparent,
+                textColor = MiuixTheme.colorScheme.onSurfaceSecondary
             )
-        ) {
-            Text(if (busy) "读取中…" else label, fontSize = 13.sp)
+        )
+    } else {
+        // 默认形态是「箭头行」而不是按钮：这个动作在设置页的卡片里，
+        // 而卡片内任何次要色填充都和卡片底色同值（详见 ActionRow 的注释）。
+        ActionRow(
+            title = if (busy) "读取中…" else label,
+            modifier = modifier,
+            enabled = !busy,
+            onClick = { open() }
+        )
+    }
+
+    val plan = pending
+    GlassDialog(
+        show = plan != null,
+        onDismissRequest = { pending = null },
+        backdrop = backdrop,
+        title = if (plan?.hasLocalData == true) "作为只读历史导入" else "恢复这份备份",
+        summary = plan?.snapshot?.countLabel
+    ) {
+        if (plan != null) {
+            ConfirmBody(
+                plan = plan,
+                onDismiss = { pending = null },
+                onConfirm = {
+                    pending = null
+                    busy = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { Graph.repo(context).importSnapshot(plan.snapshot) }
+                        }
+                        busy = false
+                        // 先让人把「导入完成」看完再走：从引导页恢复时，
+                        // 一旦触发 reload，这个按钮所在的整页就会被替换掉，弹窗也跟着没了。
+                        result.onSuccess { report = it }.onFailure {
+                            failure = "没有导入：${it.message ?: "未知原因"}"
+                        }
+                    }
+                }
+            )
         }
     }
 
-    pending?.let { plan ->
-        ConfirmDialog(
-            plan = plan,
-            onDismiss = { pending = null },
-            onConfirm = {
-                pending = null
-                busy = true
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        runCatching { Graph.repo(context).importSnapshot(plan.snapshot) }
+    GlassDialog(
+        show = report != null,
+        onDismissRequest = {
+            report = null
+            onImported()
+        },
+        backdrop = backdrop,
+        title = "导入完成",
+        summary = report?.let {
+            "档案 ${it.profiles} 段 · 破戒 ${it.relapses} 条 · " +
+                "欲望 ${it.urges} 条 · 日志 ${it.journals} 篇"
+        }
+    ) {
+        val r = report
+        if (r != null) {
+            Column(Modifier.fillMaxWidth()) {
+                DialogNote(
+                    if (r.isRestore) {
+                        "已经是当前档案，天数接着算。首页往下滑能看到原来的热力图。"
+                    } else {
+                        "作为只读历史导入完成" +
+                            if (r.sealedProfiles > 0) {
+                                "；其中 ${r.sealedProfiles} 段原本还在进行，已按导出时间封存。" +
+                                    "想继续戒，从「开始新的」另开一段。"
+                            } else {
+                                "。现有档案没有动。"
+                            }
                     }
-                    busy = false
-                    // 先让人把「导入完成」看完再走：从引导页恢复时，
-                    // 一旦触发 reload，这个按钮所在的整页就会被替换掉，弹窗也跟着没了。
-                    result.onSuccess { report = it }.onFailure {
-                        failure = "没有导入：${it.message ?: "未知原因"}"
-                    }
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "记录链：完整（链头 ${r.head.take(8)}…）",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(16.dp))
+                GlassDialogButton(
+                    onClick = {
+                        report = null
+                        onImported()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    role = GlassDialogButtonRole.Primary
+                ) {
+                    Text("好", style = MiuixTheme.textStyles.button)
                 }
             }
-        )
+        }
     }
 
-    report?.let { r ->
-        ResultDialog(
-            report = r,
-            onDismiss = {
-                report = null
-                onImported()
+    GlassDialog(
+        show = failure != null,
+        onDismissRequest = { failure = null },
+        backdrop = backdrop,
+        title = "这个备份没有导入",
+        summary = failure
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            DialogNote(
+                "库没有任何变化。链校验不通过通常意味着文件被改过、被截断，" +
+                    "或者不是这个 app 导出的。"
+            )
+            Spacer(Modifier.height(16.dp))
+            GlassDialogButton(
+                onClick = { failure = null },
+                modifier = Modifier.fillMaxWidth(),
+                role = GlassDialogButtonRole.Normal
+            ) {
+                Text("知道了", style = MiuixTheme.textStyles.button)
             }
-        )
-    }
-
-    failure?.let { reason ->
-        AlertDialog(
-            onDismissRequest = { failure = null },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("这个备份没有导入", style = MaterialTheme.typography.titleMedium) },
-            text = {
-                Column {
-                    Text(reason, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "库没有任何变化。链校验不通过通常意味着文件被改过、被截断，或者不是这个 app 导出的。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { failure = null }) { Text("知道了") }
-            }
-        )
+        }
     }
 }
 
 private data class Pending(val snapshot: Snapshot, val hasLocalData: Boolean)
 
 @Composable
-private fun ConfirmDialog(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun ConfirmBody(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val s = plan.snapshot
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = {
-            Text(
-                if (plan.hasLocalData) "作为只读历史导入" else "恢复这份备份",
-                style = MaterialTheme.typography.titleMedium
-            )
-        },
-        text = {
-            Column {
-                Text(s.countLabel, style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "记录链 ${s.chain.size} 条，校验通过（链头 ${s.head.take(8)}…）",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    if (plan.hasLocalData) {
-                        "本机已经有数据，所以这一段会以「只读历史」的身份进来：\n" +
-                            "· 现有档案和记录一条都不会动\n" +
-                            "· 导入的那一段按导出时间封存，不能继续累加\n" +
-                            "· 想接着戒，另外开一段新的"
-                    } else {
-                        "本机是空的，所以会恢复成当前档案：\n" +
-                            "· 天数接着原来算，记录原样搬回来\n" +
-                            "· 预警时间等设置一起恢复\n" +
-                            "· 这一段会标上「导入」，链头留在档案详情里"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "文件是完整明文，导入后它就变成了这台设备上的数据 —— 原来那份记得删掉。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "记录链 ${s.chain.size} 条，校验通过（链头 ${s.head.take(8)}…）",
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.primary
+        )
+        Spacer(Modifier.height(10.dp))
+        DialogNote(
+            if (plan.hasLocalData) {
+                "本机已经有数据，所以这一段会以「只读历史」的身份进来：\n" +
+                    "· 现有档案和记录一条都不会动\n" +
+                    "· 导入的那一段按导出时间封存，不能继续累加\n" +
+                    "· 想接着戒，另外开一段新的"
+            } else {
+                "本机是空的，所以会恢复成当前档案：\n" +
+                    "· 天数接着原来算，记录原样搬回来\n" +
+                    "· 预警时间等设置一起恢复\n" +
+                    "· 这一段会标上「导入」，链头留在档案详情里"
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text("导入") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        )
+        Spacer(Modifier.height(10.dp))
+        DialogNote("文件是完整明文，导入后它就变成了这台设备上的数据 —— 原来那份记得删掉。")
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassDialogButton(
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Normal
+            ) {
+                Text("取消", style = MiuixTheme.textStyles.button)
+            }
+            GlassDialogButton(
+                onClick = onConfirm,
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Primary
+            ) {
+                Text("导入", style = MiuixTheme.textStyles.button)
             }
         }
-    )
+    }
 }
 
+/** 对话框里的说明文字。比正文小一号，行高单独放到 19sp —— 这几段都是有换行的清单。 */
 @Composable
-private fun ResultDialog(report: ImportReport, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text("导入完成", style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Column {
-                Text(
-                    "档案 ${report.profiles} 段 · 破戒 ${report.relapses} 条 · " +
-                        "欲望 ${report.urges} 条 · 日志 ${report.journals} 篇",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    if (report.isRestore) {
-                        "已经是当前档案，天数接着算。首页往下滑能看到原来的热力图。"
-                    } else {
-                        "作为只读历史导入完成" +
-                            if (report.sealedProfiles > 0) {
-                                "；其中 ${report.sealedProfiles} 段原本还在进行，已按导出时间封存。" +
-                                    "想继续戒，从「开始新的」另开一段。"
-                            } else {
-                                "。现有档案没有动。"
-                            }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "记录链：完整（链头 ${report.head.take(8)}…）",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) { Text("好") }
-        }
+private fun DialogNote(text: String) {
+    Text(
+        text,
+        style = MiuixTheme.textStyles.footnote2,
+        lineHeight = 19.sp,
+        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
     )
 }
 

@@ -256,7 +256,10 @@ fun RootScreen(rescueTicket: Int = 0) {
                                 onReplayIntro = { introOpen = true },
                                 onRequestNotificationPermission = {
                                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
+                                },
+                                // 设置页里的时间面板和三个导入对话框都是玻璃的，
+                                // backdrop 得从这一层传下去：它们磨的是整屏记录层。
+                                backdrop = backdrop
                             )
                         }
                     }
