@@ -42,6 +42,10 @@ miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "
 # glass 同理：它 api 依赖 blur + material + ui，implementation 依赖 icons-symbol，
 # 只需声明这一个。注意 blur 把 minSdk 顶到 33，这是引它的必要代价。
 miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass", version.ref = "miuix" }
+# icons-symbol 必须单独写一条。它在 miuix-glass 的 android 变体里是 runtime 作用域
+# （POM 里写的是 compile，但 .module 的 androidApiElements 只列了 blur/material/ui），
+# 所以不写这一条的话，MiuixIcons 在编译期是找不到的，而 APK 里其实一直有它。
+miuix-icons-symbol = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol", version.ref = "miuix" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

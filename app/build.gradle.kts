@@ -79,6 +79,9 @@ dependencies {
     // miuix-glass：浮层与底部导航的玻璃材质。带上 blur + material，minSdk 因此是 33。
     // 同样只挂依赖不写 UI —— 先证明「玻璃这条链能不能编过」，再动界面。
     implementation(libs.miuix.glass)
+    // miuix 自带的那套系统图标（MiuixIcons.Symbol.*，MIUI 的字形）。glass 只在 runtime
+    // 作用域带它进来，编译期得自己声明一次 —— 否则顶栏返回箭头那种地方编不过。
+    implementation(libs.miuix.icons.symbol)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
