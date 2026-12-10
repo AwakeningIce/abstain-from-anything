@@ -1,68 +1,67 @@
 package com.sunff.nosemorehealth.ui.theme
 
-import android.os.Build
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
 
 /**
  * 这个 app 只有深色一种观感：高危时段在睡前，浅色屏刺眼。
  *
- * 底色是**纯黑**（#000000，OLED 上像素直接不发光），卡片与容器靠灰阶分层。
- * 强调色优先用系统壁纸取色（Android 12+ 的 Material You），
- * 取不到时退回下面这套低饱和墨绿。
+ * ## 两套主题共存（迁移期）
+ *
+ * `MiuixTheme` 在外、`MaterialTheme` 在内，后者的配色**从前者派生**（见 [toMaterial3]）。
+ * 好处是：还没迁移的屏继续读 `MaterialTheme.colorScheme`，已经迁移的屏读
+ * `MiuixTheme.colorScheme`，两者颜色同源 —— 不会一屏墨绿一屏 Monet。
+ * 迁移完成后这个嵌套可以拆掉，`MaterialTheme` 整层删除。
+ *
+ * ## 取色
+ *
+ * 用 [ColorSchemeMode.MonetDark]：固定深色（不看系统浅色设置），但强调色跟壁纸走。
+ * miuix 在 Android 13+ 会先读 `theme_customization_overlay_packages` ——
+ * 小米的 HyperOS 往这里写调色板 —— 读不到才退回系统 `system_accent*`。
+ * 所以它在小米机器上比我们直接调 `dynamicDarkColorScheme` 更贴合系统观感。
+ *
+ * 深色里 miuix 的 `surface` 本身就是纯黑，所以页面底仍然是 OLED 不发光的黑；
+ * 变的只有强调色（原来是我们自己从壁纸取的，现在交给 miuix）。
+ *
+ * ## 关于纯黑
+ *
+ * v1.1.2 那句"像素不发光"在这一版仍然成立（页面底 = `surface` = 黑），
+ * 但**不再由这里保证**，而是 miuix 配色的既定结果。
+ * P12 会加一个"不发光开关"（纯黑 ↔ 柔和深灰），届时用
+ * `MiuixTheme(colors = controller.currentColors().copy(...))` 做，不用改这一层。
  */
-private val FallbackColors = darkColorScheme(
-    primary = Mist,
-    onPrimary = Ink0,
-    primaryContainer = Ink3,
-    onPrimaryContainer = Mist,
-    inversePrimary = MistDim,
-    secondary = Fade,
-    onSecondary = Ink0,
-    secondaryContainer = Ink2,
-    onSecondaryContainer = Paper,
-    tertiary = MistDim,
-    onTertiary = Ink0,
-    tertiaryContainer = Ink2,
-    onTertiaryContainer = Mist,
-    background = Ink0,
-    onBackground = Paper,
-    surface = Ink0,
-    onSurface = Paper,
-    surfaceVariant = Ink2,
-    onSurfaceVariant = Fade,
-    surfaceContainerLowest = Ink0,
-    surfaceContainerLow = Ink1,
-    surfaceContainer = Ink1,
-    surfaceContainerHigh = Ink2,
-    surfaceContainerHighest = Ink3,
-    surfaceDim = Ink0,
-    surfaceBright = Ink2,
-    inverseSurface = Paper,
-    inverseOnSurface = Ink0,
-    outline = MistDim,
-    outlineVariant = Ink2,
-    error = Scar,
-    onError = Paper,
-    errorContainer = Ink2,
-    onErrorContainer = Paper,
-    scrim = Ink0
-)
+@Composable
+fun NoSeMoreHealthTheme(content: @Composable () -> Unit) {
+    // remember 一次就够：ThemeController 内部是 mutableState，壁纸变了由
+    // currentColors() 重组带回，不需要重建 controller。
+    val controller = remember { ThemeController(colorSchemeMode = ColorSchemeMode.MonetDark) }
+
+    MiuixTheme(controller = controller) {
+        MaterialTheme(
+            colorScheme = MiuixTheme.colorScheme.toMaterial3(),
+            typography = Typography,
+            content = content
+        )
+    }
+}
 
 /**
- * 把任何一套深色方案压到 OLED 黑上。
+ * 把一套深色方案压到 OLED 黑上。
  *
- * 只动"面"这四个：background / surface / surfaceContainerLowest / surfaceDim。
- * 卡片用的 surfaceContainer* 系列**故意不压黑** —— 全压成 #000 之后，
- * 卡片和页面背景就分不出来，界面会塌成一块黑板。
+ * **当前未使用。** 保留是因为 P12 的"不发光开关"要用同一套判据：只压"面"、不压卡片，
+ * 否则卡片和页面底就分不出来，界面会塌成一块黑板。
  *
- * scrim 也压黑：遮罩用纯黑，比半透明深灰更干净。
+ * 注意 P12 的实现对象不是这里的 M3 [ColorScheme]，而是 miuix 的 `Colors`——
+ * 那时这个函数要么改成 `Colors.copy(...)` 的等价写法，要么直接删除。
+ * 留着它是为了不丢掉"哪四个槽该压"这条判断。
  */
+@Suppress("unused")
 private fun ColorScheme.onOled(): ColorScheme = copy(
     background = Color.Black,
     surface = Color.Black,
@@ -70,27 +69,3 @@ private fun ColorScheme.onOled(): ColorScheme = copy(
     surfaceDim = Color.Black,
     scrim = Color.Black
 )
-
-/**
- * 取色规则：
- *
- * - Android 12（API 31）以上：跟着系统壁纸取色。换壁纸，按钮和高亮跟着换。
- * - 更低版本：用 [FallbackColors]（墨绿）。minSdk 是 26，这条兜底不是可选项。
- *
- * 两种来源都会过一遍 [onOled]，所以不管壁纸是什么颜色，底色恒为纯黑。
- */
-@Composable
-fun NoSeMoreHealthTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val base = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        dynamicDarkColorScheme(context)
-    } else {
-        FallbackColors
-    }
-
-    MaterialTheme(
-        colorScheme = base.onOled(),
-        typography = Typography,
-        content = content
-    )
-}
