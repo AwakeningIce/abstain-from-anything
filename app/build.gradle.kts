@@ -23,7 +23,10 @@ android {
 
     defaultConfig {
         applicationId = "com.sunff.nosemorehealth"
-        minSdk = 26
+        // 26 → 33：miuix-blur 的 AAR 里写死 minSdkVersion=33（它的 Android 实现直接调
+        // RenderEffect API 31 与 createRuntimeShaderEffect API 33，没有任何低版本分支），
+        // miuix-glass api 依赖 blur，所以引 Glass 就必须放弃 Android 8.0–12L。
+        minSdk = 33
         targetSdk = 37
         versionCode = 4
         // miuix 迁移期间的所有包都是 beta：versionCode 恒为 4（不占正式版的号），
@@ -73,6 +76,9 @@ dependencies {
     // P0 阶段只把它挂上依赖、不写一行 UI —— 目的是让「工具链 + 依赖解析」先单独过一遍，
     // 出问题时可确定是工具链的问题，不是某屏迁移写坏了。
     implementation(libs.miuix.ui)
+    // miuix-glass：浮层与底部导航的玻璃材质。带上 blur + material，minSdk 因此是 33。
+    // 同样只挂依赖不写 UI —— 先证明「玻璃这条链能不能编过」，再动界面。
+    implementation(libs.miuix.glass)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
