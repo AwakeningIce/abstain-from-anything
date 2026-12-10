@@ -13,11 +13,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,18 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +56,18 @@ import com.sunff.nosemorehealth.domain.ALTERNATIVES
 import com.sunff.nosemorehealth.domain.RescueStep
 import com.sunff.nosemorehealth.ui.home.RelapseSheet
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 private enum class Phase { MIDDLE, QUOTE, EXIT, ALTERNATIVES }
@@ -75,6 +79,21 @@ private const val DELAY_MINUTES = 10
 
 /** 赌类要写清楚的两个数：多少钱、输了会怎样。 */
 private const val COST_LINE_MIN_CHARS = 8
+
+/**
+ * 倒计时用的数字样式。
+ *
+ * `tnum`（tabular numbers）不是装饰：默认的比例数字里 1 比 0 窄，秒数每跳一下就重新
+ * 排版一次，居中显示时整行会左右抖。等宽之后只有字形在变，位置不动。
+ */
+private val CountdownStyle = TextStyle(
+    fontSize = 44.sp,
+    fontWeight = FontWeight.Light,
+    fontFeatureSettings = "tnum"
+)
+
+/** 主按钮的固定高度。这一屏的按钮要能被「看不清东西的手」一次点中。 */
+private val PrimaryButtonHeight = 52.dp
 
 /**
  * 救援流程：**中段动作（按类目）** → 一条文案 → 三个出口。
@@ -110,9 +129,11 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MiuixTheme.colorScheme.surface)
             .statusBarsPadding()
             .navigationBarsPadding()
+            // 中段要能一边计时一边打字；键盘弹起来时把内容顶上去，别让输入框被压在下面。
+            .imePadding()
             .padding(horizontal = 24.dp)
     ) {
         when (phase) {
@@ -192,35 +213,43 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
     }
 
     if (confirmQuit) {
-        AlertDialog(
+        GlassDialog(
+            show = true,
             onDismissRequest = { confirmQuit = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = { Text("现在就退出？", style = MaterialTheme.typography.titleMedium) },
-            text = {
-                Text(
-                    if (phase == Phase.MIDDLE && resolved?.category?.rescueStep == RescueStep.DELAY_10) {
-                        "锁屏或者切到别的应用不算，回来接着计时。点下面这个才算记成「我放弃」。"
-                    } else {
-                        "这次会被记成「我放弃」，不是「忍住了」。"
+            // 救援页是独立全屏，外面没有记录层；给 null 走不透明底。
+            backdrop = null,
+            title = "现在就退出？",
+            summary = if (phase == Phase.MIDDLE && resolved?.category?.rescueStep == RescueStep.DELAY_10) {
+                "锁屏或者切到别的应用不算，回来接着计时。点下面这个才算记成「我放弃」。"
+            } else {
+                "这次会被记成「我放弃」，不是「忍住了」。"
+            }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 「继续」放右边并做成主按钮：这一屏要推的是回去，不是放弃。
+                GlassDialogButton(
+                    onClick = {
+                        confirmQuit = false
+                        vm.finish(OUTCOME_GAVE_UP, elapsed(), typed)
+                        onClose()
                     },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmQuit = false
-                    vm.finish(OUTCOME_GAVE_UP, elapsed(), typed)
-                    onClose()
-                }) { Text("算我放弃", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmQuit = false }) {
-                    Text("继续", color = MaterialTheme.colorScheme.primary)
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Normal
+                ) {
+                    Text("算我放弃", style = MiuixTheme.textStyles.button)
+                }
+                GlassDialogButton(
+                    onClick = { confirmQuit = false },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary
+                ) {
+                    Text("继续", style = MiuixTheme.textStyles.button)
                 }
             }
-        )
+        }
     }
 
     // 破戒表单已经是 miuix 玻璃面板，需要「最近的一个 miuix Scaffold」当浮层宿主。
@@ -238,6 +267,77 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
         triggers = resolved?.triggerTags ?: emptyList(),
         places = resolved?.places ?: emptyList(),
         daily = daily
+    )
+}
+
+/**
+ * 中段顶部那句「现在不是做决定的时候」。
+ *
+ * 字距是刻意放开的：这一屏的所有小标题都靠字距和灰度退到背景里，
+ * 让屏幕中央那个圆（或者那串数字）独占注意力。
+ */
+@Composable
+private fun Kicker(text: String, letterSpacing: Int = 2) {
+    Text(
+        text,
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceSecondary,
+        letterSpacing = letterSpacing.sp
+    )
+}
+
+/** 会一边计时一边往回缩的那根细线。3dp 是刻意的：它是进度提示，不是主角。 */
+@Composable
+private fun DrainingBar(progress: Float, fraction: Float, modifier: Modifier = Modifier) {
+    LinearProgressIndicator(
+        progress = { progress.coerceIn(0f, 1f) },
+        modifier = modifier
+            .fillMaxWidth(fraction)
+            .height(3.dp)
+            .clip(RoundedCornerShape(2.dp)),
+        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+            foregroundColor = MiuixTheme.colorScheme.primary,
+            backgroundColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.6f)
+        ),
+        height = 3.dp
+    )
+}
+
+/**
+ * 纯文字链接。
+ *
+ * 必须显式给 `Color.Transparent`：`TextButton` 的默认容器是 `secondaryVariant`，
+ * 不覆盖的话页面底部会多出几个灰药丸，跟主按钮抢视线。
+ */
+@Composable
+private fun QuietLink(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = MiuixTheme.colorScheme.onSurfaceSecondary,
+    fontSize: Int = 13
+) {
+    TextButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.textButtonColors(
+            color = Color.Transparent,
+            textColor = color
+        ),
+        textStyle = MiuixTheme.textStyles.footnote1.copy(fontSize = fontSize.sp)
+    )
+}
+
+/** 「我放弃」。不用主色、不用按钮形态，但一直看得见 —— 不给出口等于骗人。 */
+@Composable
+private fun GiveUpLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    QuietLink(
+        text = "我放弃",
+        onClick = onClick,
+        modifier = modifier,
+        color = MiuixTheme.colorScheme.disabledOnSurface,
+        fontSize = 12
     )
 }
 
@@ -283,28 +383,24 @@ private fun BreathePanel(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(56.dp))
-        Text(
-            "现在不是做决定的时候",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 2.sp
-        )
+        Kicker("现在不是做决定的时候")
 
         Spacer(Modifier.height(40.dp))
 
+        // 圆不换成卡片：它要「呼吸」，要跟着缩放，玻璃卡片在这件事上没有优势。
         Box(
             modifier = Modifier
                 .size(210.dp)
                 .scale(scale)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.09f))
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f), CircleShape),
+                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.09f))
+                .border(1.dp, MiuixTheme.colorScheme.primary.copy(alpha = 0.42f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = if (cycle < 0.5f) "吸气" else "呼气",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.primary,
                 letterSpacing = 4.sp
             )
         }
@@ -313,59 +409,32 @@ private fun BreathePanel(
 
         Text(
             "$remaining 秒",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary
         )
         Spacer(Modifier.height(10.dp))
-        LinearProgressIndicator(
-            progress = { remaining / BREATHE_SECONDS.toFloat() },
-            modifier = Modifier
-                .fillMaxWidth(0.6f)
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            drawStopIndicator = {}
-        )
+        DrainingBar(progress = remaining / BREATHE_SECONDS.toFloat(), fraction = 0.6f)
 
         Spacer(Modifier.height(36.dp))
 
         Text(
             "这一分钟，写一句也行",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        GlassTextField(
             value = typed,
             onValueChange = onTypedChange,
             modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            shape = RoundedCornerShape(14.dp),
-            placeholder = {
-                Text(
-                    "我现在想的是……",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
-            )
+            label = "我现在想的是……",
+            useLabelAsPlaceholder = true,
+            minLines = 2
         )
 
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = onGiveUp) {
-            Text(
-                "我放弃",
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                fontSize = 12.sp
-            )
-        }
+        GiveUpLink(onGiveUp)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -408,83 +477,51 @@ private fun DelayPanel(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(56.dp))
-        Text(
-            "先放十分钟",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 2.sp
-        )
+        Kicker("先放十分钟")
         Spacer(Modifier.height(10.dp))
         Text(
             "手已经伸过去了，那就先别动十分钟。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary,
             textAlign = TextAlign.Center
         )
 
         Spacer(Modifier.height(34.dp))
         Text(
             String.format(Locale.US, "%02d:%02d", minutes, seconds),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onBackground
+            style = CountdownStyle,
+            color = MiuixTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(14.dp))
-        LinearProgressIndicator(
-            progress = { (shown.toFloat() / total).coerceIn(0f, 1f) },
-            modifier = Modifier
-                .fillMaxWidth(0.7f)
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            drawStopIndicator = {}
-        )
+        DrainingBar(progress = shown.toFloat() / total, fraction = 0.7f)
 
         Spacer(Modifier.height(28.dp))
         Text(
             "锁屏或者切到别的应用都行，计时不会停。十分钟后回来看还想不想。",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary.copy(alpha = 0.8f),
             textAlign = TextAlign.Center
         )
 
         Spacer(Modifier.height(28.dp))
         Text(
             "现在特别想看什么",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        GlassTextField(
             value = typed,
             onValueChange = onTypedChange,
             modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            shape = RoundedCornerShape(14.dp),
-            placeholder = {
-                Text(
-                    "写下来，十分钟后自己看一眼",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
-            )
+            label = "写下来，十分钟后自己看一眼",
+            useLabelAsPlaceholder = true,
+            minLines = 2
         )
 
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = onGiveUp) {
-            Text(
-                "我放弃",
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                fontSize = 12.sp
-            )
-        }
+        GiveUpLink(onGiveUp)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -510,74 +547,45 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
             .verticalScroll(rememberScrollState())
     ) {
         Spacer(Modifier.height(56.dp))
-        Text(
-            "先算一笔账",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 2.sp
-        )
+        Kicker("先算一笔账")
         Spacer(Modifier.height(10.dp))
         Text(
             "在下注之前，把这两个数写清楚。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary
         )
 
         Spacer(Modifier.height(26.dp))
         Text(
             "这次准备输多少（元）",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        GlassTextField(
             value = amount,
             onValueChange = { input -> amount = input.filter { it.isDigit() }.take(7) },
             modifier = Modifier.fillMaxWidth(),
+            label = "写你真实打算押的数",
+            useLabelAsPlaceholder = true,
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            placeholder = {
-                Text(
-                    "写你真实打算押的数",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
-            )
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
 
         Spacer(Modifier.height(20.dp))
         Text(
             "如果全输了，接下来一周会怎样（至少 $COST_LINE_MIN_CHARS 字）",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        GlassTextField(
             value = consequence,
             onValueChange = { consequence = it },
             modifier = Modifier.fillMaxWidth(),
-            minLines = 3,
-            shape = RoundedCornerShape(14.dp),
-            placeholder = {
-                Text(
-                    "比如：房租交不上，得跟人开口借，然后下一次还想追回来",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
-            )
+            label = "比如：房租交不上，得跟人开口借，然后下一次还想追回来",
+            useLabelAsPlaceholder = true,
+            minLines = 3
         )
 
         Spacer(Modifier.height(26.dp))
@@ -586,29 +594,25 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
                 onDone("准备输 ${amountValue ?: 0} 元。如果全输：${consequence.trim()}")
             },
             enabled = valid,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+            minHeight = PrimaryButtonHeight,
+            // 这个按钮在没填完时**换了文案**（"先把两个框填了"），那句话本身就是提示，
+            // 所以禁用态得读得清。miuix 默认的禁用配色实测是填充 (56,57,61)、文字 (101,101,106)，
+            // 对比度约 2:1 —— 提示等于没说。改成中性灰底 + 50% 白字（约 3.4:1）。
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                color = MiuixTheme.colorScheme.primary,
+                contentColor = MiuixTheme.colorScheme.onPrimary,
+                disabledColor = MiuixTheme.colorScheme.secondaryVariant,
+                disabledContentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
         ) {
             Text(
                 if (valid) "我算完了" else "先把两个框填了",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+                style = MiuixTheme.textStyles.button
             )
         }
 
-        TextButton(onClick = onGiveUp, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                "我放弃",
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                fontSize = 12.sp
-            )
-        }
+        GiveUpLink(onGiveUp, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -622,17 +626,14 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            "读一条",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 3.sp
-        )
+        Kicker("读一条", letterSpacing = 3)
         Spacer(Modifier.height(24.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
+            style = MiuixTheme.textStyles.title2,
+            color = MiuixTheme.colorScheme.onSurface,
+            // 中文长句在 24sp 上按默认行高会挤成一块；放到 36sp 才读得下去。
+            lineHeight = 36.sp,
             textAlign = TextAlign.Center
         )
         // 古文标出处：那不是装饰，是「这句话不是我们编的」。
@@ -640,23 +641,18 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Text(
                 "—— $from",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceSecondary
             )
         }
         Spacer(Modifier.height(40.dp))
         Button(
             onClick = onRead,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            modifier = Modifier.fillMaxWidth(),
+            minHeight = PrimaryButtonHeight,
+            colors = ButtonDefaults.buttonColorsPrimary()
         ) {
-            Text("读完了", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("读完了", style = MiuixTheme.textStyles.button)
         }
         Spacer(Modifier.height(36.dp))
     }
@@ -674,58 +670,43 @@ private fun ExitPanel(
         Spacer(Modifier.weight(1f))
         Text(
             "刚才那阵过去了",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
+            style = MiuixTheme.textStyles.title2,
+            color = MiuixTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(8.dp))
         Text(
             "现在做什么都行，除了刚才那件事。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary
         )
         Spacer(Modifier.weight(1f))
 
         Button(
             onClick = onResisted,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            modifier = Modifier.fillMaxWidth(),
+            minHeight = PrimaryButtonHeight,
+            colors = ButtonDefaults.buttonColorsPrimary()
         ) {
-            Text("忍住了", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("忍住了", style = MiuixTheme.textStyles.button)
         }
         Spacer(Modifier.height(10.dp))
-        FilledTonalButton(
+        // 次要动作就用 miuix 的默认按钮：`secondaryVariant` 填底、浅字，
+        // 在纯黑页面上比卡片里明显得多（P10 那个「按钮消失」的问题只发生在卡片内）。
+        Button(
             onClick = onAlternatives,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.primary
-            )
+            modifier = Modifier.fillMaxWidth(),
+            minHeight = 46.dp
         ) {
-            Text("看看替代清单", fontSize = 14.sp)
+            Text("看看替代清单", style = MiuixTheme.textStyles.button)
         }
-        TextButton(onClick = onRelapse, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                if (daily) "今天还是失控了" else "我要记录破戒",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp
-            )
-        }
-        TextButton(onClick = onGiveUp, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                "我放弃",
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                fontSize = 11.sp
-            )
-        }
+        Spacer(Modifier.height(6.dp))
+        QuietLink(
+            text = if (daily) "今天还是失控了" else "我要记录破戒",
+            onClick = onRelapse,
+            modifier = Modifier.fillMaxWidth(),
+            fontSize = 14
+        )
+        GiveUpLink(onGiveUp, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(14.dp))
     }
 }
@@ -740,51 +721,41 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
         Spacer(Modifier.height(64.dp))
         Text(
             "挑一件，现在就做",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground
+            style = MiuixTheme.textStyles.title2,
+            color = MiuixTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(20.dp))
 
         ALTERNATIVES.forEach { item ->
-            Card(
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 5.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
+                    .padding(vertical = 4.dp),
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        item,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                Text(
+                    item,
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.onSurface
+                )
             }
         }
 
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = onResisted,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            modifier = Modifier.fillMaxWidth(),
+            minHeight = PrimaryButtonHeight,
+            colors = ButtonDefaults.buttonColorsPrimary()
         ) {
-            Text("忍住了", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("忍住了", style = MiuixTheme.textStyles.button)
         }
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text("返回", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        }
+        QuietLink(
+            text = "返回",
+            onClick = onBack,
+            modifier = Modifier.fillMaxWidth(),
+            fontSize = 12
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
