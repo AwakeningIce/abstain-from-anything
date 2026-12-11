@@ -108,12 +108,15 @@
   }
   .lead{max-width:34em;font-size:16.5px;color:var(--muted);margin:0}
   .no-lock{
-    max-width:36em;margin-top:20px;padding:14px 18px;border-radius:13px;
-    border:1px solid var(--hope-line);border-left:3px solid var(--hope);
-    background:linear-gradient(100deg,rgba(240,196,120,.17),rgba(126,180,157,.07));
+    max-width:37em;margin-top:22px;padding:20px 24px;border-radius:18px;
+    background:rgba(255,255,255,.56);
+    border:1px solid rgba(255,255,255,.75);
+    box-shadow:0 14px 40px rgba(52,68,58,.09),inset 0 1px 0 rgba(255,255,255,.7);
+    backdrop-filter:blur(20px) saturate(160%);
+    -webkit-backdrop-filter:blur(20px) saturate(160%);
   }
-  .no-lock b{display:block;font-size:13px;color:var(--hope);margin-bottom:3px}
-  .no-lock span{font-size:12.5px;color:var(--muted);line-height:1.7}
+  .no-lock b{font-size:14px;font-weight:600;color:var(--text)}
+  .no-lock span{font-size:13px;color:var(--muted);line-height:1.8}
   .category-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}
   .category-line span{
     font-size:11.5px;padding:5px 11px;border-radius:999px;
@@ -366,10 +369,7 @@
         <span class="kicker"><span class="dot"></span>v1.5.0 · 纯本地 Android 习惯记录器</span>
         <h1>戒任何，<br><span>别骗自己。</span></h1>
         <p class="lead">给一件你不太想跟别人说的习惯用。装上就能记，不用注册，数据都待在你手机里。花哨东西做得少，规矩倒有一条，刻在数据层：写下的记录，以后改不了。</p>
-        <div class="no-lock reveal">
-          <b>它不锁手机</b>
-          <span>锁机能挡住眼前一次冲动，练不出你自己的克制。真被锁得难受，人一烦就卸载，连记录一起扔了。克制得由你自己长出来，它管的是把账记清楚，选择权留给你。</span>
-        </div>
+        <div class="no-lock reveal"><b>它不锁手机。</b> <span>锁机能挡住眼前一次冲动，练不出你自己的克制。真被锁得难受，人一烦就卸载，连记录一起扔了。克制得由你自己长出来，它管的是把账记清楚，选择权留给你。</span></div>
         <div class="category-line" aria-label="可记录的习惯类目">
           <span class="category-label">戒什么</span>
           <span>戒手机</span><span>戒酒</span><span>戒赌</span><span>戒色</span><span>自定义</span>
