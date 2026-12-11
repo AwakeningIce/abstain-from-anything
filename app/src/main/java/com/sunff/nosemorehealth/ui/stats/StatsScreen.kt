@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sunff.nosemorehealth.data.RelapseEntity
@@ -59,13 +61,22 @@ private val CardInside = PaddingValues(18.dp)
  *   传 null 时 tab 退化成不带模糊的胶囊（描边与投影仍在）。
  */
 @Composable
-fun StatsScreen(modifier: Modifier = Modifier, backdrop: Backdrop? = null) {
+fun StatsScreen(
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null,
+    scrollState: ScrollState = rememberScrollState(),
+    topPadding: Dp = 0.dp
+) {
     val vm: StatsViewModel = viewModel()
     val ui by vm.ui.collectAsState()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(modifier.fillMaxSize()) {
+        // 顶栏那份留白加在最前面（不在滚动里）：这一屏的 tab 行是钉住的，
+        // 内容在它下面那个独立的滚动区里滚，没有东西会从顶栏底下穿过去。
+        Spacer(Modifier.height(topPadding))
+
         // tab 行钉在页面顶上，自己占一行；内容在它下面的独立滚动区里滚。
         //
         // 试过让它浮在滚动内容上（内容从胶囊底下穿过），不行：`GlassTabRow` 的玻璃只覆盖
@@ -91,7 +102,7 @@ fun StatsScreen(modifier: Modifier = Modifier, backdrop: Backdrop? = null) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(16.dp))

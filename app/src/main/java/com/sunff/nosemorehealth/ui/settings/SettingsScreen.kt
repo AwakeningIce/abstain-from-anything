@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -93,6 +95,8 @@ fun SettingsScreen(
     onReplayIntro: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     backdrop: Backdrop? = null,
+    scrollState: ScrollState = rememberScrollState(),
+    topPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val vm: AppViewModel = viewModel()
@@ -153,9 +157,12 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = PagePadding)
     ) {
+        // 顶栏那份留白进滚动内侧：往下滚时「预警」这张卡会从玻璃顶栏底下穿过去。
+        Spacer(Modifier.height(topPadding))
+
         // ---------- 预警 ----------
         SmallTitle("预警", insideMargin = SectionTitle)
 

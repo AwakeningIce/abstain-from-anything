@@ -4,37 +4,38 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sunff.nosemorehealth.R
@@ -50,12 +51,15 @@ import com.sunff.nosemorehealth.ui.profile.StartProfileSheet
 import com.sunff.nosemorehealth.ui.rescue.RescueScreen
 import com.sunff.nosemorehealth.ui.settings.SettingsScreen
 import com.sunff.nosemorehealth.ui.stats.StatsScreen
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class Tab(val label: String, @DrawableRes val icon: Int) {
     HOME("首页", R.drawable.ic_tab_home),
@@ -72,7 +76,88 @@ private fun homeTitle(profile: ProfileEntity?): String =
     if (profile == null) "还没有开始"
     else Categories.of(profile.categoryId, profile.subTagId).homeTitle
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * 顶栏文字的左边距。
+ *
+ * miuix 的 navigationIcon 槽自带 12dp 外边距，而标题（`TitlePadding`）是 26dp。
+ * 想跟另外三页的标题对齐，就得把差的这 14dp 自己补上。
+ */
+private val BarTextInset = 14.dp
+
+/**
+ * 玻璃导航栏离屏幕底边有多远。
+ *
+ * 这条规则不是我们定的，是 `GlassNavigationBar` 自己算的
+ * （`GlassNavigationBar.kt` 里的 `bottomPaddingProvider`）：手势条 ≤16dp 时固定留 20dp，
+ * ≥28dp 时正好等于手势条，中间那档多垫 12dp。
+ *
+ * 为什么不能简单地写 `54.dp + navigationBars`：手势条 24dp 时那个公式给 36dp，
+ * 只按手势条算只有 24dp —— 差出来的 12dp 正好是内容从玻璃胶囊底下露出的那一条。
+ * 小屏（1080x1500）上「我有点想」按钮就被压住这么多。
+ *
+ * 抄一遍规则很难看，但两边必须一致：真要改，就去把导航栏的
+ * `defaultWindowInsetsPadding` 关掉、两边共用这一个函数。
+ */
+@Composable
+private fun glassBarBottomGap(): Dp {
+    val systemBottom = WindowInsets.navigationBars
+        .asPaddingValues()
+        .calculateBottomPadding()
+    return when {
+        systemBottom <= 16.dp -> 20.dp
+        systemBottom >= 28.dp -> systemBottom
+        else -> 12.dp + systemBottom
+    }
+}
+
+/**
+ * 自己画的顶栏标题。
+ *
+ * `GlassTopAppBar` 的 title 只收 String，而首页的标题得能点（后面挂着档案面板）。
+ * 用 `navigationIcon` 槽装它：那是顶栏内部唯一一个左对齐、又能接住点击的位置。
+ *
+ * 字号与配色跟 miuix 顶栏自己画标题时一样（`title3` / Medium / `onSurface`），
+ * 这样和另外三个页签看不出接缝。
+ */
+@Composable
+private fun BarTitle(text: String, onClick: (() -> Unit)?) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .then(
+                if (onClick != null) {
+                    // 不给涟漪：只在文字上按一下，铺一层灰色反而像按坏了一个按钮。
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .padding(start = BarTextInset, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.title3,
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onSurface
+        )
+        if (onClick != null) {
+            Spacer(Modifier.width(6.dp))
+            // ▾ 是「这里能换」的唯一提示。类目名本身在敏感类目下已经换成「这一段」了。
+            Text(
+                text = "▾",
+                style = MiuixTheme.textStyles.title3,
+                color = MiuixTheme.colorScheme.onSurfaceVariantActions
+            )
+        }
+    }
+}
+
 @Composable
 fun RootScreen(rescueTicket: Int = 0) {
     val vm: AppViewModel = viewModel()
@@ -161,8 +246,22 @@ fun RootScreen(rescueTicket: Int = 0) {
     // 这块记录层同时也是三个浮层（档案面板、开档面板、结束对话框）的取景来源：
     // 玻璃面板磨的就是它，所以面板必须画在它**外面**，不能落在被记录的那一层里。
     val backdrop = rememberLayerBackdrop(
-        backgroundColor = MaterialTheme.colorScheme.background
+        backgroundColor = MiuixTheme.colorScheme.surface
     )
+
+    // 每一页各留一份滚动位置：切 tab 回来还是原来那一屏，不用重新往下翻。
+    // 顶栏要知道「内容是不是已经滚下去了」—— 那个判断只能从 ScrollState 读出来，
+    // 所以四个 state 都提到这一层。
+    val homeScroll = rememberScrollState()
+    val statsScroll = rememberScrollState()
+    val journalScroll = rememberScrollState()
+    val settingsScroll = rememberScrollState()
+    val currentScroll = when (tab) {
+        Tab.HOME -> homeScroll
+        Tab.STATS -> statsScroll
+        Tab.JOURNAL -> journalScroll
+        Tab.SETTINGS -> settingsScroll
+    }
 
     // 图标是 24dp 的 vector drawable，GlassNavigationItem 要 ImageVector，就地转。
     //
@@ -190,37 +289,42 @@ fun RootScreen(rescueTicket: Int = 0) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
+            MiuixScaffold(
+                containerColor = MiuixTheme.colorScheme.surface,
                 topBar = {
-                    CenterAlignedTopAppBar(
-                        title = {
-                            if (tab == Tab.HOME) {
-                                TextButton(onClick = { profileSheet = true }) {
-                                    Row {
-                                        Text(
-                                            // 敏感类目在顶栏隐去，换成「这一段」——
-                                            // 手机是会被旁人瞥见的东西，而这个标题就在最上面。
-                                            homeTitle(active),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onBackground
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            "▾",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                    GlassTopAppBar(
+                        // 标题字符串留空，改从左边的 navigationIcon 槽里自己画。
+                        //
+                        // 为什么不用 `title`：`GlassTopAppBar` 的 title 只收 String，
+                        // 而首页的标题是**可以点的**（换一段 / 结束这一段都在这后面）。
+                        // 试过把整个顶栏包一层 clickable（contentModifier）—— 不生效：
+                        // 顶栏自己在 Layout 上挂了 `detectTapGestures` 用来吞掉空白处的点击，
+                        // 那个节点在 modifier 链里更靠内，事件先到它手里，外面的 clickable
+                        // 永远等不到 up。navigationIcon 槽是顶栏的子节点，点得到。
+                        //
+                        // 顺带把四个页签的标题都改成左对齐：既然要自己画，就统一了。
+                        // miuix 的 title 在放得下时是居中的（`canCenter`），四个页签
+                        // 一半左一半右比全左更难看。
+                        title = "",
+                        // 内容从顶栏底下穿过去（内边距塞进了每屏自己的滚动里），
+                        // 所以这条判断决定了磨砂带什么时候浮现。
+                        isContentScrolled = currentScroll.canScrollBackward,
+                        backdrop = backdrop,
+                        // 这一屏是应用外壳，不做展开大标题：首页顶上已经有一个 56sp 的天数，
+                        // 再压一个 40sp 的大标题上去，屏幕上三分之一全是字。
+                        expandable = false,
+                        progressiveBlur = true,
+                        navigationIcon = {
+                            BarTitle(
+                                text = if (tab == Tab.HOME) homeTitle(active) else tab.label,
+                                // 只有首页的标题能点（点开档案面板）。
+                                onClick = if (tab == Tab.HOME) {
+                                    { profileSheet = true }
+                                } else {
+                                    null
                                 }
-                            } else {
-                                Text(tab.label, style = MaterialTheme.typography.titleLarge)
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background,
-                            titleContentColor = MaterialTheme.colorScheme.onBackground
-                        )
+                            )
+                        }
                     )
                 },
                 bottomBar = {
@@ -229,8 +333,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(GlassNavigationBarDefaults.Height)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .height(GlassNavigationBarDefaults.Height + glassBarBottomGap())
                     )
                 }
             ) { inner ->
@@ -238,7 +341,14 @@ fun RootScreen(rescueTicket: Int = 0) {
                 // 玻璃的采样按屏幕坐标取；记录层要是被顶栏和内边距让出一截，磨到的
                 // 就不是面板正下方那块，而是它上面一截，看起来像「玻璃没生效」。
                 Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                    Box(Modifier.fillMaxSize().padding(inner)) {
+                    // 顶部内边距**不**在这里加：四屏各有各的滚动容器，顶栏那份留白
+                    // 由它们塞进滚动内容里，内容才可能从顶栏底下穿过去。
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(bottom = inner.calculateBottomPadding())
+                    ) {
+                        val topPadding = inner.calculateTopPadding()
                         when (tab) {
                             Tab.HOME -> HomeScreen(
                                 onRescue = {
@@ -247,11 +357,22 @@ fun RootScreen(rescueTicket: Int = 0) {
                                 },
                                 onOpenJournal = { tab = Tab.JOURNAL },
                                 onOpenProfiles = { profileSheet = true },
-                                backdrop = backdrop
+                                backdrop = backdrop,
+                                scrollState = homeScroll,
+                                topPadding = topPadding
                             )
 
-                            Tab.STATS -> StatsScreen(backdrop = backdrop)
-                            Tab.JOURNAL -> JournalScreen()
+                            Tab.STATS -> StatsScreen(
+                                backdrop = backdrop,
+                                scrollState = statsScroll,
+                                topPadding = topPadding
+                            )
+
+                            Tab.JOURNAL -> JournalScreen(
+                                scrollState = journalScroll,
+                                topPadding = topPadding
+                            )
+
                             Tab.SETTINGS -> SettingsScreen(
                                 onReplayIntro = { introOpen = true },
                                 onRequestNotificationPermission = {
@@ -259,7 +380,9 @@ fun RootScreen(rescueTicket: Int = 0) {
                                 },
                                 // 设置页里的时间面板和三个导入对话框都是玻璃的，
                                 // backdrop 得从这一层传下去：它们磨的是整屏记录层。
-                                backdrop = backdrop
+                                backdrop = backdrop,
+                                scrollState = settingsScroll,
+                                topPadding = topPadding
                             )
                         }
                     }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,6 +56,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 首页。`backdrop` 只给这个屏里的两个浮层用（破戒表单、达标提示），
  * 页面本身不挂记录层 —— 那是 `RootScreen` 的活，记录层铺的是整屏。
+ *
+ * @param scrollState 由 `RootScreen` 持有：顶栏要知道内容滚没滚下去。
+ * @param topPadding 顶栏高度。塞进滚动内容的第一行，内容才会从顶栏底下穿过去。
  */
 @Composable
 fun HomeScreen(
@@ -61,6 +66,8 @@ fun HomeScreen(
     onOpenJournal: () -> Unit,
     onOpenProfiles: () -> Unit,
     backdrop: Backdrop? = null,
+    scrollState: ScrollState = rememberScrollState(),
+    topPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val vm: HomeViewModel = viewModel()
@@ -81,6 +88,7 @@ fun HomeScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
+                .padding(top = topPadding)
                 .padding(horizontal = 22.dp)
         ) {
             Spacer(Modifier.height(26.dp))
@@ -110,10 +118,11 @@ fun HomeScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 22.dp)
     ) {
-        Spacer(Modifier.height(18.dp))
+        // 顶栏那份留白放在滚动内侧：往下滚时它跟着走，内容就从玻璃顶栏底下穿过去。
+        Spacer(Modifier.height(topPadding + 18.dp))
 
         Text(
             text = "当前周期",

@@ -1,5 +1,6 @@
 package com.sunff.nosemorehealth.ui.journal
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sunff.nosemorehealth.data.JournalEntity
@@ -52,7 +54,11 @@ private const val NOTE_MIN_CHARS = 10
 private val CardInside = PaddingValues(18.dp)
 
 @Composable
-fun JournalScreen(modifier: Modifier = Modifier) {
+fun JournalScreen(
+    modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+    topPadding: Dp = 0.dp
+) {
     val vm: JournalViewModel = viewModel()
     val ui by vm.ui.collectAsState()
 
@@ -61,10 +67,11 @@ fun JournalScreen(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(8.dp))
+        // 顶栏那份留白进滚动内侧：内容从玻璃顶栏底下穿过去（同首页）。
+        Spacer(Modifier.height(topPadding + 8.dp))
 
         Text(
             text = if (ui.unconfirmed > 0) {
