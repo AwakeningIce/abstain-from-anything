@@ -65,7 +65,8 @@ fun StatsScreen(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
-    topPadding: Dp = 0.dp
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp
 ) {
     val vm: StatsViewModel = viewModel()
     val ui by vm.ui.collectAsState()
@@ -133,7 +134,7 @@ fun StatsScreen(
                 else -> TimelineCard(ui.relapses, ui.dailyMode)
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(28.dp + bottomPadding))
         }
     }
 }

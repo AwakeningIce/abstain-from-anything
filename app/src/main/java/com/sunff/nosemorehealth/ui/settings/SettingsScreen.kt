@@ -97,6 +97,7 @@ fun SettingsScreen(
     backdrop: Backdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
     topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val vm: AppViewModel = viewModel()
@@ -499,8 +500,9 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(8.dp))
-        Spacer(Modifier.navigationBarsPadding())
-        Spacer(Modifier.height(16.dp))
+        // 屏内的 navigationBarsPadding 撤了：底栏那一段（胶囊 + 手势条）已经由
+        // RootScreen 算进 bottomPadding，两个叠加会多出一整条空白。
+        Spacer(Modifier.height(bottomPadding + 16.dp))
     }
 
     // 时间面板常驻 + show 开关：收起动画要它一直在场才播得出来（P7 的教训）。

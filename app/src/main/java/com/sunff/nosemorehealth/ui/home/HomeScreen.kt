@@ -68,6 +68,9 @@ fun HomeScreen(
     backdrop: Backdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
     topPadding: Dp = 0.dp,
+    // 底栏占的高度。加在滚动内容末尾：内容整屏铺到最底（这样玻璃胶囊背后才有东西可磨），
+    // 末尾留出这一段，最后一张卡才会停在胶囊上方。
+    bottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val vm: HomeViewModel = viewModel()
@@ -218,7 +221,7 @@ fun HomeScreen(
             )
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(24.dp + bottomPadding))
     }
 
     val profile = ui.profile

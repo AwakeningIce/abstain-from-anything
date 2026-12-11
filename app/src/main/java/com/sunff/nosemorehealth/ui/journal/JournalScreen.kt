@@ -57,7 +57,8 @@ private val CardInside = PaddingValues(18.dp)
 fun JournalScreen(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
-    topPadding: Dp = 0.dp
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp
 ) {
     val vm: JournalViewModel = viewModel()
     val ui by vm.ui.collectAsState()
@@ -168,7 +169,7 @@ fun JournalScreen(
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(28.dp + bottomPadding))
     }
 }
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sunff.nosemorehealth.data.ProfileEntity
@@ -88,6 +89,18 @@ private enum class Tab(
 private fun homeTitle(profile: ProfileEntity?): String =
     if (profile == null) "还没有开始"
     else Categories.of(profile.categoryId, profile.subTagId).homeTitle
+
+/**
+ * 胶囊高度。
+ *
+ * 对着小爱音箱的浮层底栏量的：胶囊高度约等于屏宽的 1/7，54dp 那个尺寸会显得扁
+ * （图标、文字挤在一起，选中块贴着上下边）。58dp 是这一档。
+ *
+ * 组件内部的 `ContentPaddingVertical` 6dp / `IndicatorPaddingVertical` 3dp 是按 54dp
+ * 配平的，拔高到 58dp 后内容仍然居中，只是上下各多留 2dp 呼吸 —— 这一点跟
+ * 「把 25dp 图标和 11dp 文字撑满」是两件事，别混。
+ */
+private val NavBarHeight = 58.dp
 
 /**
  * 玻璃导航栏离屏幕底边有多远。
@@ -202,9 +215,10 @@ fun RootScreen(rescueTicket: Int = 0) {
     //
     // 这块记录层同时也是三个浮层（档案面板、开档面板、结束对话框）的取景来源：
     // 玻璃面板磨的就是它，所以面板必须画在它**外面**，不能落在被记录的那一层里。
-    val backdrop = rememberLayerBackdrop(
-        backgroundColor = MiuixTheme.colorScheme.surface
-    )
+    // 和官方示例一致：不传 backgroundColor。传了它，玻璃在没有内容可采的区域
+    // 会把整片兜底色磨进去 —— 磨出来的就是那块纯色本身，胶囊看着像实心块。
+    // 不传时空白处是透明的，玻璃采到的才是"背后真的有什么"，该透的地方透。
+    val backdrop = rememberLayerBackdrop()
 
     // 每一页各留一份滚动位置：切 tab 回来还是原来那一屏，不用重新往下翻。
     // 顶栏要知道「内容是不是已经滚下去了」—— 那个判断只能从 ScrollState 读出来，
@@ -305,31 +319,30 @@ fun RootScreen(rescueTicket: Int = 0) {
                         }
                     )
                 },
-                bottomBar = {
-                    // 透明占位。作用只有一个：让 Scaffold 的 innerPadding 把底部让出来，
-                    // 内容不至于被玻璃胶囊压住。真正画出来的导航栏是外层那个浮层。
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(GlassNavigationBarDefaults.Height + glassBarBottomGap())
-                    )
-                }
             ) { inner ->
                 // 记录层铺满整屏 —— 注意是**整屏**，不是 `padding(inner)` 之后那一块。
                 // 玻璃的采样按屏幕坐标取；记录层要是被顶栏和内边距让出一截，磨到的
                 // 就不是面板正下方那块，而是它上面一截，看起来像「玻璃没生效」。
                 Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                    // 顶部内边距**不**在这里加：四屏各有各的滚动容器，顶栏那份留白
+                    // 顶部留白**不**在这里加：四屏各有各的滚动容器，顶栏那份留白
                     // 由它们塞进滚动内容里，内容才可能从顶栏底下穿过去。
+                    //
+                    // 底部同理，而且更关键：内容必须**铺到屏幕最底**，滚起来才会从
+                    // 玻璃胶囊底下经过 —— 玻璃采样的就是它背后的那一层，内容只到胶囊
+                    // 上方就停住，胶囊下面永远是一片背景色，磨出来只能是实心色块，
+                    // 看起来就是「玻璃没了，只剩描边」。所以不留 innerPadding（bottomBar
+                    // 槽也一起删了），留白改成各屏滚动内容末尾自己的 `bottomPadding`。
                     Box(
                         Modifier
                             .fillMaxSize()
                             // 折叠顶栏靠这条连接：一次滚动的第一段位移被它吃掉，
                             // 换成顶栏的折叠进度，剩下的才落到内容上。
                             .nestedScroll(currentBehavior.nestedScrollConnection)
-                            .padding(bottom = inner.calculateBottomPadding())
                     ) {
                         val topPadding = inner.calculateTopPadding()
+                        // 底栏占的高度：胶囊 + 它离屏幕底边的那段。各屏把它加在滚动
+                        // 内容末尾，最后一张卡才会停在胶囊上方，而不是被压住。
+                        val bottomPadding = NavBarHeight + glassBarBottomGap()
                         when (tab) {
                             Tab.HOME -> HomeScreen(
                                 onRescue = {
@@ -340,18 +353,21 @@ fun RootScreen(rescueTicket: Int = 0) {
                                 onOpenProfiles = { profileSheet = true },
                                 backdrop = backdrop,
                                 scrollState = homeScroll,
-                                topPadding = topPadding
+                                topPadding = topPadding,
+                                bottomPadding = bottomPadding
                             )
 
                             Tab.STATS -> StatsScreen(
                                 backdrop = backdrop,
                                 scrollState = statsScroll,
-                                topPadding = topPadding
+                                topPadding = topPadding,
+                                bottomPadding = bottomPadding
                             )
 
                             Tab.JOURNAL -> JournalScreen(
                                 scrollState = journalScroll,
-                                topPadding = topPadding
+                                topPadding = topPadding,
+                                bottomPadding = bottomPadding
                             )
 
                             Tab.SETTINGS -> SettingsScreen(
@@ -363,7 +379,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                                 // backdrop 得从这一层传下去：它们磨的是整屏记录层。
                                 backdrop = backdrop,
                                 scrollState = settingsScroll,
-                                topPadding = topPadding
+                                topPadding = topPadding,
+                                bottomPadding = bottomPadding
                             )
                         }
                     }
@@ -375,11 +392,16 @@ fun RootScreen(rescueTicket: Int = 0) {
                 selectedIndex = tab.ordinal,
                 onSelect = { tab = Tab.entries[it] },
                 backdrop = backdrop,
-                // 高度、边距、图标尺寸、内外间距全部走组件默认：
-                // `Height` 54dp / `IconSize` 25dp / `IndicatorPaddingVertical` 3dp /
-                // `ContentPaddingVertical` 6dp 是一套配平过的比例，单独改其中任何一个
-                // （比如把胶囊拔高 4dp）剩余空间就会被内容吃满，文字顶到胶囊底边。
-                modifier = Modifier.align(Alignment.BottomCenter)
+                height = NavBarHeight,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    // 内容改成整屏铺开之后，底栏和内容是重叠的。显式抬一层：
+                    // 组件的 visible 动画在 graphicsLayer 里做缩放/模糊，不保证
+                    // 兄弟节点的绘制顺序不被这层影响。
+                    .zIndex(1f)
+                    // 两侧留出跟卡片一样的一圈：MIUI/HyperOS 的浮层底栏是「屏宽减两指」，
+                    // miuix 的官方示例同样先套 `padding(horizontal = 24.dp)` 再放。
+                    .padding(horizontal = 24.dp)
             )
 
             // ---- 三个浮层 ----
