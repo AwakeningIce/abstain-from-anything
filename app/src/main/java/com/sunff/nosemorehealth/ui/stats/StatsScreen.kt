@@ -78,21 +78,20 @@ fun StatsScreen(
     // 指示块、描边、弹簧动画都还在，不会因为空指针崩。
     val emptyBackdrop = rememberLayerBackdrop()
 
-    Column(modifier.fillMaxSize()) {
-        // 顶栏那份留白加在最前面（不在滚动里）：这一屏的 tab 行是钉住的，
-        // 内容在它下面那个独立的滚动区里滚，没有东西会从顶栏底下穿过去。
-        Spacer(Modifier.height(topPadding))
+    // 整页一个滚动容器 —— 跟首页、设置页同一套骨架：顶栏留白塞进滚动内容第一行，
+    // 于是往下拖时内容真的从玻璃顶栏底下穿过去，磨砂带才有东西可磨、大标题才会
+    // 跟着折叠。上一版把「画像 / 记录」钉在顶栏下面、内容塞进它下面另一个滚动区，
+    // 结果这一屏怎么拖都碰不到顶栏：带子永远不出现、大标题折不动，滑动手感和
+    // 另外三屏完全两样。
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 16.dp)
+    ) {
+        Spacer(Modifier.height(topPadding + 10.dp))
 
-        // tab 行钉在页面顶上，自己占一行；内容在它下面的独立滚动区里滚。
-        //
-        // 试过让它浮在滚动内容上（内容从轨道底下穿过），不行：玻璃只覆盖轨道本身，
-        // 两侧的缝里，底下的文字是**清楚地**露出来的 —— 玻璃没模糊，因为采样的是
-        // "它自己所在的那一层"，正录着，采不到。要在漂浮态下好看，得给它垫一条
-        // 通栏玻璃带（`GlassTopAppBar` 的 bottomContent 就是这么做的）。
-        //
-        // 这一屏不做那条带：顶栏已经有一条「统计」了，再加一条浮带，屏幕上三分之一全是壳。
-        // 固定成一行之后，没有任何东西从它下面过，模糊是名义上的 —— 留的是分段轨道、
-        // 内缩指示块、描边、投影和切换时的弹簧动画，这几样是这套控件真正看得见的部分。
+        // 分段条跟着内容一起滚。
         //
         // 用的是分段款而不是普通的 `GlassTabRow`：两个互斥选项，语义上就是「二选一」，
         // 分段控件的指示块内缩在轨道里、带 8dp 的段间距，读起来是"当前选了哪个"，
@@ -102,40 +101,30 @@ fun StatsScreen(
             selectedIndex = tab,
             onSelect = { tab = it },
             backdrop = backdrop ?: emptyBackdrop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 10.dp)
+            modifier = Modifier.fillMaxWidth()
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp)
-        ) {
-            Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.dp))
 
-            when (tab) {
-                0 -> {
-                    RiskSummaryCard(ui.profile, ui.dailyMode)
+        when (tab) {
+            0 -> {
+                RiskSummaryCard(ui.profile, ui.dailyMode)
 
-                    Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(16.dp))
 
-                    // 日结类目的「失控了」没记时刻，24 列的小时网格会把"按下按钮的时间"
-                    // 画成"发生的时刻"——那是编出来的精度。换成星期分布。
-                    if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
+                // 日结类目的「失控了」没记时刻，24 列的小时网格会把"按下按钮的时间"
+                // 画成"发生的时刻"——那是编出来的精度。换成星期分布。
+                if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
 
-                    Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(16.dp))
 
-                    FactorCard(ui.triggers, ui.places)
-                }
-
-                else -> TimelineCard(ui.relapses, ui.dailyMode)
+                FactorCard(ui.triggers, ui.places)
             }
 
-            Spacer(Modifier.height(28.dp + bottomPadding))
+            else -> TimelineCard(ui.relapses, ui.dailyMode)
         }
+
+        Spacer(Modifier.height(28.dp + bottomPadding))
     }
 }
 
