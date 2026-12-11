@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.ScrollState
@@ -98,6 +99,13 @@ fun SettingsScreen(
     scrollState: ScrollState = rememberScrollState(),
     topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
+    // 滚动内容的最小高度。由 `RootScreen` 传视口高度 + 1dp 进来。
+    //
+    // 为什么需要：`verticalScroll` 的滚动余量是「内容高 − 视口高」。内容不足一屏时
+    // 余量是 0，拖动整段被丢弃 —— 页面看着是死的（不滚、也不回弹），
+    // 和内容较长的设置页完全是两种手感。补 1dp 余量之后拖动会被交给 overscroll，
+    // 短页面也能像长页面那样有拉伸回弹。
+    minContentHeight: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val vm: AppViewModel = viewModel()
@@ -159,6 +167,7 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
+            .heightIn(min = minContentHeight)
             .padding(horizontal = PagePadding)
     ) {
         // 顶栏那份留白进滚动内侧：往下滚时「预警」这张卡会从玻璃顶栏底下穿过去。

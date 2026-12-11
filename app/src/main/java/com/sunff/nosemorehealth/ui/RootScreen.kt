@@ -3,7 +3,16 @@ package com.sunff.nosemorehealth.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
@@ -338,7 +348,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                     // 上方就停住，胶囊下面永远是一片背景色，磨出来只能是实心色块，
                     // 看起来就是「玻璃没了，只剩描边」。所以不留 innerPadding（bottomBar
                     // 槽也一起删了），留白改成各屏滚动内容末尾自己的 `bottomPadding`。
-                    Box(
+                    BoxWithConstraints(
                         Modifier
                             .fillMaxSize()
                             // 折叠顶栏靠这条连接：一次滚动的第一段位移被它吃掉，
@@ -349,45 +359,93 @@ fun RootScreen(rescueTicket: Int = 0) {
                         // 底栏占的高度：胶囊 + 它离屏幕底边的那段。各屏把它加在滚动
                         // 内容末尾，最后一张卡才会停在胶囊上方，而不是被压住。
                         val bottomPadding = NavBarHeight + glassBarBottomGap()
-                        when (tab) {
-                            Tab.HOME -> HomeScreen(
-                                onRescue = {
-                                    rescueSession += 1
-                                    rescue = true
-                                },
-                                onOpenJournal = { tab = Tab.JOURNAL },
-                                onOpenProfiles = { profileSheet = true },
-                                backdrop = backdrop,
-                                scrollState = homeScroll,
-                                topPadding = topPadding,
-                                bottomPadding = bottomPadding
-                            )
 
-                            Tab.STATS -> StatsScreen(
-                                backdrop = backdrop,
-                                scrollState = statsScroll,
-                                topPadding = topPadding,
-                                bottomPadding = bottomPadding
-                            )
+                        // 滚动内容的最小高度 = 视口 + 1dp。
+                        //
+                        // `verticalScroll` 的滚动余量是「内容高 − 视口高」。数据少的时候
+                        // （新装、日志空着、统计只有几个样本）内容不足一屏，余量就是 0，
+                        // Compose 会把整段拖动直接丢掉：页面不滚、也不回弹，手感是死的。
+                        // 同一台机器上只有设置页（内容长、有余量）才像样，差别就在这。
+                        //
+                        // 补 1dp 余量就够把拖动交还给 overscroll：短页面也能拉伸回弹，
+                        // 1dp 本身滚不出来，视觉上等于没有。
+                        val minContentHeight = maxHeight + 24.dp
 
-                            Tab.JOURNAL -> JournalScreen(
-                                scrollState = journalScroll,
-                                topPadding = topPadding,
-                                bottomPadding = bottomPadding
-                            )
+                        // 切页用的滑动转场。
+                        //
+                        // miuix 组件库里没有「平级页签切换」的转场原件：`miuix-nav` 那套
+                        // `NavTransitions` 是给返回栈（push/pop）设计的，页签是同级兄弟，
+                        // 用栈表达不出来「从左往右切」的方向感。所以这里按它 `MiuixDefault`
+                        // 的比例自己搭一条：新页整幅从行进方向滑入，旧页反方向退四分之一幅，
+                        // 叠一层短淡入淡出。两者共用一条 320ms 的减速曲线，不会互相追尾。
+                        AnimatedContent(
+                            targetState = tab,
+                            transitionSpec = {
+                                val forward = targetState.ordinal > initialState.ordinal
+                                val dir = if (forward) 1 else -1
+                                (
+                                    slideInHorizontally(
+                                        animationSpec = tween(320, easing = FastOutSlowInEasing)
+                                    ) { width -> dir * width } +
+                                        fadeIn(animationSpec = tween(140))
+                                    ).togetherWith(
+                                    slideOutHorizontally(
+                                        animationSpec = tween(320, easing = FastOutSlowInEasing)
+                                    ) { width -> -dir * width / 4 } +
+                                        fadeOut(animationSpec = tween(140))
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                // 旧页只退四分之一，不裁的话会看到它在屏幕外沿的画布上，
+                                // 也和顶栏磨砂带的采样区叠在一起。
+                                .clipToBounds(),
+                            label = "tab"
+                        ) { current ->
+                            when (current) {
+                                Tab.HOME -> HomeScreen(
+                                    onRescue = {
+                                        rescueSession += 1
+                                        rescue = true
+                                    },
+                                    onOpenJournal = { tab = Tab.JOURNAL },
+                                    onOpenProfiles = { profileSheet = true },
+                                    backdrop = backdrop,
+                                    scrollState = homeScroll,
+                                    topPadding = topPadding,
+                                    bottomPadding = bottomPadding,
+                                    minContentHeight = minContentHeight
+                                )
 
-                            Tab.SETTINGS -> SettingsScreen(
-                                onReplayIntro = { introOpen = true },
-                                onRequestNotificationPermission = {
-                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                },
-                                // 设置页里的时间面板和三个导入对话框都是玻璃的，
-                                // backdrop 得从这一层传下去：它们磨的是整屏记录层。
-                                backdrop = backdrop,
-                                scrollState = settingsScroll,
-                                topPadding = topPadding,
-                                bottomPadding = bottomPadding
-                            )
+                                Tab.STATS -> StatsScreen(
+                                    backdrop = backdrop,
+                                    scrollState = statsScroll,
+                                    topPadding = topPadding,
+                                    bottomPadding = bottomPadding,
+                                    minContentHeight = minContentHeight
+                                )
+
+                                Tab.JOURNAL -> JournalScreen(
+                                    scrollState = journalScroll,
+                                    topPadding = topPadding,
+                                    bottomPadding = bottomPadding,
+                                    minContentHeight = minContentHeight
+                                )
+
+                                Tab.SETTINGS -> SettingsScreen(
+                                    onReplayIntro = { introOpen = true },
+                                    onRequestNotificationPermission = {
+                                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    },
+                                    // 设置页里的时间面板和三个导入对话框都是玻璃的，
+                                    // backdrop 得从这一层传下去：它们磨的是整屏记录层。
+                                    backdrop = backdrop,
+                                    scrollState = settingsScroll,
+                                    topPadding = topPadding,
+                                    bottomPadding = bottomPadding,
+                                    minContentHeight = minContentHeight
+                                )
+                            }
                         }
                     }
                 }
