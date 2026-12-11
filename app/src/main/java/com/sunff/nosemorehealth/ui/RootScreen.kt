@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -172,14 +173,13 @@ fun RootScreen(rescueTicket: Int = 0) {
     val pagerState = rememberPagerState(initialPage = Tab.HOME.ordinal) { Tab.entries.size }
     val scope = rememberCoroutineScope()
 
-    // 顶栏标题、底栏高亮、折叠行为都跟着「落位的那一页」走。
+    // 顶栏标题、底栏高亮、折叠行为都跟着「当前页」走（滑过一半就换）。
     //
-    // 用 `settledPage` 而不是 `currentPage`（滑过一半就翻）：顶栏是四个页签**共用**的一条，
-    // 而统计页的顶栏比另外三屏多一整块分段控件。要是在拖到一半时就把顶栏换成统计版的，
-    // 后半程会出现「统计的控件横在还在往外走的首页上」——而且顶栏一高，首页的大标题和
-    // 正文都会跟着挪。等页面真的落位再换，整套 chrome（标题、子页签、底栏高亮）
-    // 在同一个时刻一起切，拖动过程中谁也不动。
-    val currentTab = Tab.entries[pagerState.settledPage]
+    // 这里踩过一次坑：上一版用 `settledPage`（等页面停稳再换），本意是别让顶栏在拖动
+    // 中途变样。实测反过来 —— 横滑回首页时，正文已经滑过来大半屏，顶栏还挂着「统计」和
+    // 它那条画像/记录；等完全停稳，顶栏才"啪"地换成首页那版，看起来像晚了一拍。
+    // 顶栏和正文是同一件事的两半，判断只能用一个：`currentPage`。
+    val currentTab = Tab.entries[pagerState.currentPage]
 
     var rescue by rememberSaveable { mutableStateOf(false) }
     var rescueSession by rememberSaveable { mutableIntStateOf(0) }
@@ -413,12 +413,39 @@ fun RootScreen(rescueTicket: Int = 0) {
                     // 看起来就是「玻璃没了，只剩描边」。所以不留 innerPadding（bottomBar
                     // 槽也一起删了），留白改成各屏滚动内容末尾自己的 `bottomPadding`。
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        // 内容起点。统计页的顶栏要高出一整块分段控件，`Scaffold` 给的
-                        // topPadding 跟着变；把这一块减回去，四屏的起点才是同一个数 ——
-                        // 不然切到统计的那一瞬间，所有内容会整体往下掉 52dp。
-                        // 统计页自己再把这一块加回来（它要从分段控件下面开始）。
-                        val topPadding = inner.calculateTopPadding() -
-                            if (currentTab == Tab.STATS) StatsTabBlock else 0.dp
+                        // 内容起点。这里**不能**用 `inner` 现算。
+                        //
+                        // 统计页的顶栏比另外三屏多一整块分段控件，`Scaffold` 的 topPadding
+                        // 也跟着高 52dp；原本写的是 `inner - (统计 ？ 52dp : 0)`，看着能对上，
+                        // 实测切页那一帧会闪：`currentTab` 是马上变的，而 `inner` 是 Scaffold
+                        // 在布局阶段写进 `contentPadding` 的 —— 内容这一帧读到的还是**旧高度**，
+                        // 于是内容先跳 52dp，下一帧再跳回来。日志实测：
+                        // `tab=STATS inner=126.4 top=74.4` → `tab=STATS inner=178.6 top=126.6`。
+                        //
+                        // 改成把「不含分段条时的顶栏高度」冻住：它只在非统计页采样，
+                        // 统计页直接用冻住的那个值。四屏的内容起点从此是同一个常量，
+                        // 切页时一个像素都不动；统计页自己再把分段条那一块加回来。
+                        var baseTop by remember { mutableStateOf(Dp.Unspecified) }
+                        var prevTab by remember { mutableStateOf(currentTab) }
+                        val measuredTop = inner.calculateTopPadding()
+                        val topPadding = when {
+                            baseTop != Dp.Unspecified -> baseTop
+                            // 冷启动就落在统计页（没采过样）：这一帧的 measured 里已经含分段条，
+                            // 先把它减掉顶上，等离开统计页再采样。
+                            currentTab == Tab.STATS -> measuredTop - StatsTabBlock
+                            else -> measuredTop
+                        }
+                        // 只在与切页无关的稳定帧采样：切页那一帧 measured 还是上一页的顶栏高度
+                        // （Scaffold 的 contentPadding 在布局阶段才写），拿它当基准会把 52dp 的
+                        // 误差冻进去 —— 回首页时内容会先掉下去再弹回来，那就是「闪一下」。
+                        SideEffect {
+                            if (currentTab != Tab.STATS && prevTab != Tab.STATS &&
+                                baseTop != measuredTop
+                            ) {
+                                baseTop = measuredTop
+                            }
+                            prevTab = currentTab
+                        }
                         // 底栏占的高度：胶囊 + 它离屏幕底边的那段。各屏把它加在滚动
                         // 内容末尾，最后一张卡才会停在胶囊上方，而不是被压住。
                         val bottomPadding = NavBarHeight + glassBarBottomGap()
@@ -535,11 +562,22 @@ fun RootScreen(rescueTicket: Int = 0) {
                 items = navItems,
                 // 高亮跟着「当前页」走：手指拖过一半，底栏的选中块就在新页那边，
                 // 和顶栏标题、正文的落点是同一个判断。
-                selectedIndex = pagerState.settledPage,
+                selectedIndex = pagerState.currentPage,
                 // 点底栏不再是「换个 state 再播一段过场」，就是让 pager 滑过去：
                 // 页和手指、页和点击走的都是同一条位移路径。
+                //
+                // 但只跨一页才播：跨两页以上（首页 → 设置）如果也做动画，中间会**实打实**
+                // 滑过统计和日志，顶栏标题跟着 统计 → 日志 → 设置 连翻三次，统计页还会
+                // 把分段控件装上又卸下 —— 顶栏高度来回跳。底栏不是翻页器，直接落位。
                 onSelect = { index ->
-                    scope.launch { pagerState.animateScrollToPage(index) }
+                    val delta = index - pagerState.currentPage
+                    scope.launch {
+                        if (delta in -1..1) {
+                            pagerState.animateScrollToPage(index)
+                        } else {
+                            pagerState.scrollToPage(index)
+                        }
+                    }
                 },
                 backdrop = backdrop,
                 height = NavBarHeight,
