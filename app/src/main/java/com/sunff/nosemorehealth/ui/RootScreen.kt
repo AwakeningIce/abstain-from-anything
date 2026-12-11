@@ -3,10 +3,7 @@ package com.sunff.nosemorehealth.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,9 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,18 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,7 +44,6 @@ import com.sunff.nosemorehealth.ui.stats.StatsScreen
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -64,10 +52,10 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen as MiuixHome
 import top.yukonga.miuix.kmp.icon.symbol.NotesFill
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -102,14 +90,6 @@ private fun homeTitle(profile: ProfileEntity?): String =
     else Categories.of(profile.categoryId, profile.subTagId).homeTitle
 
 /**
- * 顶栏文字的左边距。
- *
- * miuix 的 navigationIcon 槽自带 12dp 外边距，而标题（`TitlePadding`）是 26dp。
- * 想跟另外三页的标题对齐，就得把差的这 14dp 自己补上。
- */
-private val BarTextInset = 14.dp
-
-/**
  * 玻璃导航栏离屏幕底边有多远。
  *
  * 这条规则不是我们定的，是 `GlassNavigationBar` 自己算的
@@ -132,68 +112,6 @@ private fun glassBarBottomGap(): Dp {
         systemBottom <= 16.dp -> 20.dp
         systemBottom >= 28.dp -> systemBottom
         else -> 12.dp + systemBottom
-    }
-}
-
-/**
- * 自己画的顶栏标题。
- *
- * `GlassTopAppBar` 的 title 只收 String，而首页的标题得能点（后面挂着档案面板）。
- * 用 `navigationIcon` 槽装它：那是顶栏内部唯一一个左对齐、又能接住点击的位置。
- *
- * 字号与配色跟 miuix 顶栏自己画标题时一样（`title3` / Medium / `onSurface`），
- * 这样和另外三个页签看不出接缝。
- */
-@Composable
-private fun BarTitle(
-    text: String,
-    onClick: (() -> Unit)?,
-    collapseProgress: () -> Float
-) {
-    // 折叠进度每次重组都是个新 lambda，指针输入只起一次，得让它读到最新的那个。
-    val progress by rememberUpdatedState(collapseProgress)
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            // 展开态这一行是空的（大标题在下面两行），小标题得跟着折叠进度淡进来。
-            // 读进度放在绘制阶段：滚动时每帧都要改透明度，走组合的话整棵树会被重组。
-            .graphicsLayer {
-                alpha = (collapseProgress() * 3f).coerceIn(0f, 1f)
-            }
-            .then(
-                if (onClick != null) {
-                    // 不给涟漪：只在文字上按一下，铺一层灰色反而像按坏了一个按钮。
-                    //
-                    // 透明的时候不能点：展开态这行是空的，若还接点击，用户点大标题
-                    // 上方那片空白会莫名弹出档案面板。阈值跟 miuix 自己显示小标题的
-                    // 节奏一致（collapsedFraction * 3 到 1 才算「看得见」）。
-                    Modifier.pointerInput(onClick) {
-                        detectTapGestures {
-                            if (progress() > 0.3f) onClick()
-                        }
-                    }
-                } else {
-                    Modifier
-                }
-            )
-            .padding(start = BarTextInset, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.title3,
-            fontWeight = FontWeight.Medium,
-            color = MiuixTheme.colorScheme.onSurface
-        )
-        if (onClick != null) {
-            Spacer(Modifier.width(6.dp))
-            // ▾ 是「这里能换」的唯一提示。类目名本身在敏感类目下已经换成「这一段」了。
-            Text(
-                text = "▾",
-                style = MiuixTheme.textStyles.title3,
-                color = MiuixTheme.colorScheme.onSurfaceVariantActions
-            )
-        }
     }
 }
 
@@ -352,19 +270,14 @@ fun RootScreen(rescueTicket: Int = 0) {
                 containerColor = MiuixTheme.colorScheme.surface,
                 topBar = {
                     GlassTopAppBar(
-                        // 标题字符串留空，改从左边的 navigationIcon 槽里自己画。
+                        // 紧凑态这一行由组件自己排：标题居中、左右各一个圆形玻璃按钮。
                         //
-                        // 为什么不用 `title`：`GlassTopAppBar` 的 title 只收 String，
-                        // 而首页的标题是**可以点的**（换一段 / 结束这一段都在这后面）。
-                        // 试过把整个顶栏包一层 clickable（contentModifier）—— 不生效：
-                        // 顶栏自己在 Layout 上挂了 `detectTapGestures` 用来吞掉空白处的点击，
-                        // 那个节点在 modifier 链里更靠内，事件先到它手里，外面的 clickable
-                        // 永远等不到 up。navigationIcon 槽是顶栏的子节点，点得到。
-                        //
-                        // 顺带把四个页签的标题都改成左对齐：既然要自己画，就统一了。
-                        // miuix 的 title 在放得下时是居中的（`canCenter`），四个页签
-                        // 一半左一半右比全左更难看。
-                        title = "",
+                        // 上一版把 title 置空、用 navigationIcon 槽自己画了一行左对齐标题，
+                        // 那是把组件的布局当画布：折叠后标题贴在屏幕左边，副标题和
+                        // 居中排法全没了，和组件「图标按钮夹住居中标题」的那套间距对不上。
+                        // 首页标题要能点这件事，改成左边的圆形按钮承担 —— 它常驻，
+                        // 展开态和折叠态都有入口，也不用再靠「点那行会淡入的小标题」。
+                        title = if (tab == Tab.HOME) homeTitle(active) else tab.label,
                         // 内容从顶栏底下穿过去（内边距塞进了每屏自己的滚动里），
                         // 所以这条判断决定了磨砂带什么时候浮现。
                         isContentScrolled = currentScroll.canScrollBackward,
@@ -374,35 +287,17 @@ fun RootScreen(rescueTicket: Int = 0) {
                         // 大标题再写一遍「首页」等于什么都没说。
                         expandable = true,
                         largeTitle = if (tab == Tab.HOME) homeTitle(active) else tab.label,
-                        // 副标题先留空：迁移期不加新文案，等文案定了一起补。
-                        // `TopAppBarLayout` 对空副标题会退回 `LargeTitleBottomPadding`，
-                        // 不会留下一条空行。
+                        // 副标题留空：迁移期不加新文案。`TopAppBarLayout` 对空副标题会退回
+                        // `LargeTitleBottomPadding`，不会留下一条空行；等文案定了再补。
                         scrollBehavior = currentBehavior,
                         progressiveBlur = true,
                         navigationIcon = {
-                            BarTitle(
-                                text = if (tab == Tab.HOME) homeTitle(active) else tab.label,
-                                // 折叠态这一行才看得见（展开态 alpha 是 0），所以它仍然是
-                                // 「顺手再点一下」的入口；展开态的入口在右边那个按钮上。
-                                onClick = if (tab == Tab.HOME) {
-                                    { profileSheet = true }
-                                } else {
-                                    null
-                                },
-                                collapseProgress = { currentBehavior.state.collapsedFraction }
-                            )
-                        },
-                        actions = {
-                            // 展开态没有可点的文字（大标题只是 Text），所以换段这个动作
-                            // 得有个常驻的按钮。只在首页出现：另外三屏没有可切的东西。
+                            // 只在首页出现：另外三屏没有可换的东西。
                             if (tab == Tab.HOME) {
                                 GlassIconButton(onClick = { profileSheet = true }) {
                                     Icon(
-                                        imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                                        imageVector = MiuixIcons.Symbol.Contacts.toImageVector(),
                                         contentDescription = "换一段",
-                                        // 字形库里没有向下的 V，只有 ChevronForward 这个「>」，
-                                        // 转 90° 就是下拉箭头。
-                                        modifier = Modifier.size(24.dp).rotate(90f),
                                         tint = MiuixTheme.colorScheme.onSurface
                                     )
                                 }
