@@ -41,8 +41,8 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassTabRow
-import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -72,6 +72,11 @@ fun StatsScreen(
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
+    // `GlassSegmentedTabRow` 的 backdrop 不接受 null（`GlassTabRow` 收可空）。
+    // 调用方没传时拿一个空的采样层顶上：玻璃材质退回轨道底色，
+    // 指示块、描边、弹簧动画都还在，不会因为空指针崩。
+    val emptyBackdrop = rememberLayerBackdrop()
+
     Column(modifier.fillMaxSize()) {
         // 顶栏那份留白加在最前面（不在滚动里）：这一屏的 tab 行是钉住的，
         // 内容在它下面那个独立的滚动区里滚，没有东西会从顶栏底下穿过去。
@@ -79,24 +84,27 @@ fun StatsScreen(
 
         // tab 行钉在页面顶上，自己占一行；内容在它下面的独立滚动区里滚。
         //
-        // 试过让它浮在滚动内容上（内容从胶囊底下穿过），不行：`GlassTabRow` 的玻璃只覆盖
-        // 胶囊本身，胶囊之间和两侧的缝里，底下的文字是**清楚地**露出来的 —— 玻璃没模糊，
-        // 因为采样的是"它自己所在的那一层"，正录着，采不到。要在漂浮态下好看，得给它垫一条
+        // 试过让它浮在滚动内容上（内容从轨道底下穿过），不行：玻璃只覆盖轨道本身，
+        // 两侧的缝里，底下的文字是**清楚地**露出来的 —— 玻璃没模糊，因为采样的是
+        // "它自己所在的那一层"，正录着，采不到。要在漂浮态下好看，得给它垫一条
         // 通栏玻璃带（`GlassTopAppBar` 的 bottomContent 就是这么做的）。
         //
         // 这一屏不做那条带：顶栏已经有一条「统计」了，再加一条浮带，屏幕上三分之一全是壳。
-        // 固定成一行之后，没有任何东西从它下面过，模糊是名义上的 —— 留的是胶囊几何、
-        // 描边、投影和切换时的弹簧动画，这三样是这套控件真正看得见的部分。
-        GlassTabRow(
+        // 固定成一行之后，没有任何东西从它下面过，模糊是名义上的 —— 留的是分段轨道、
+        // 内缩指示块、描边、投影和切换时的弹簧动画，这几样是这套控件真正看得见的部分。
+        //
+        // 用的是分段款而不是普通的 `GlassTabRow`：两个互斥选项，语义上就是「二选一」，
+        // 分段控件的指示块内缩在轨道里、带 8dp 的段间距，读起来是"当前选了哪个"，
+        // 而不是"下面还有几页"。
+        GlassSegmentedTabRow(
             tabs = listOf("画像", "记录"),
             selectedIndex = tab,
             onSelect = { tab = it },
-            backdrop = backdrop,
+            backdrop = backdrop ?: emptyBackdrop,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(top = 10.dp),
-            colors = GlassTabRowDefaults.primaryColors()
+                .padding(top = 10.dp)
         )
 
         Column(
