@@ -19,23 +19,26 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 | 装法 | 怎么做 | 代价 |
 |---|---|---|
-| 用 Releases 里的包 | 下载 `abstain-from-anything-1.1.2.apk` | 快；签名在我手上，更新得等我发 |
+| 用 Releases 里的包 | 下载 `abstain-from-anything-1.5.0.apk` | 快；签名在我手上，更新得等我发 |
 | 自己构建并签名 | 见 [自己打包和签名](#自己打包和签名) | 麻烦一次；签名在你手上，更新不看任何人 |
 
 ### 这个包是什么
 
-- **v1.1.2**（`versionCode 4`），构建自 commit `9adfcfb`，工作树干净，没有本地改动。
-- **Android 8.0 及以上**（`minSdk 26`，`targetSdk 37`）。
-- **2.0 MB**（2,006,849 字节）。没有 native 库，除 AndroidX 与 Compose 外没有第三方依赖。
+- **v1.5.0**（`versionCode 5`），构建自 commit `4e8d44d`，工作树干净，没有本地改动。
+- **Android 13 及以上**（`minSdk 33`，`targetSdk 37`）。这一版把最低版本从 Android 8.0 抬到了 13，
+  理由见[为什么门槛变成 Android 13](#为什么门槛变成-android-13)。**Android 12L 及以下的设备装不上**，
+  数据仍然能带走：先在旧版里导出快照。
+- **8.6 MB**（9,029,766 字节）。没有 native 库。第三方依赖只有 miuix（Apache-2.0，玻璃与组件）
+  和 AndroidX / Compose，没有统计 SDK、没有广告、没有崩溃上报。
 - 签名方案 v2，证书 `CN=NSMH, OU=Personal, O=Personal, L=Local, ST=Local, C=CN`。
 
 **装之前核对两样东西**（别跳过，这是唯一能分辨"是不是这个包"的办法）：
 
 ```bash
-sha256sum abstain-from-anything-1.1.2.apk
-# 1f573422dc42ab42e9c8a0bf353d05ace9b307f4af9ebd8353937eb1197c3170
+sha256sum abstain-from-anything-1.5.0.apk
+# 60d8da1cc5cebe4043ec9fdeae56d3c989057993fd33aa686ace6de0d2050e83
 
-apksigner verify --print-certs abstain-from-anything-1.1.2.apk
+apksigner verify --print-certs abstain-from-anything-1.5.0.apk
 # 证书 SHA-256 指纹：b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653
 ```
 
@@ -43,7 +46,7 @@ apksigner verify --print-certs abstain-from-anything-1.1.2.apk
 任何人都能改这个包再重签一次，指纹是唯一能分辨的办法。
 
 **如果你自己构建，上面那个 sha256 一定对不上，这是正常的。** APK 的签名块里带着构建时刻的时间戳，
-同一份源码构建两次，字节也不会一样（我实测过：同一个 commit，两次构建大小都是 2,006,849 字节，
+同一份源码构建两次，字节也不会一样（我实测过：同一个 commit，两次构建大小都是 9,029,766 字节，
 sha256 却不同）。能跨构建对比的是**签名证书指纹**和下面那些钉死的依赖版本，不是文件摘要。
 sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 
@@ -61,12 +64,16 @@ sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 
 同一个签名的新版本可以直接盖装，数据保留：`adb install -r`，或者点开 APK 装。
 
+**从 v1.1.2 升到 v1.5.0 多一道条件：设备得是 Android 13 及以上。** 包本身能盖装（签名没变），
+但系统会以 `INSTALL_FAILED_OLDER_SDK` 拒绝——这不是签名的问题，是这一版抬了最低版本。
+先装回 v1.1.2 导出快照，再换机或者等系统升级。
+
 **换了签名就盖不上。** 那时只能卸载重装，而本地数据随卸载一起消失——所以**换签名之前先导出快照**，
 装完再用「从备份恢复」导回来。设置页里「记录链」那一行会明确告诉你恢复之后链是否完整。
 
 ### 两句丑话
 
-- **只在模拟器上跑通过完整流程，没有 7×24 真机记录。** 这是 v1.1.2，不是"稳定版"，
+- **只在模拟器上跑通过完整流程，没有 7×24 真机记录。** 这是 v1.5.0，不是"稳定版"，
   四条真机验收（连用 7 天 / 断电不丢 / 预警 ±2 分钟 / 记录不可改删）还没有人对它做过。
 - **签名丢了就散了。** 这把密钥只在我这儿，丢了以后任何更新都装不上去，只能卸载重装，
   本地数据跟着一起没。所以我更建议你自己签一份：密钥在你手里，这条风险就不存在了。
@@ -119,9 +126,20 @@ sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 |:--:|:--:|:--:|:--:|
 | <img src="docs/screenshots/home.png" width="180"> | <img src="docs/screenshots/stats.png" width="180"> | <img src="docs/screenshots/journal.png" width="180"> | <img src="docs/screenshots/rescue.png" width="180"> |
 
+v1.5.0 把整套界面换成了 miuix（MIUI / HyperOS 那套组件库）：顶栏是能折叠的玻璃条，
+底栏是一颗浮起来的胶囊，四页横着排成一条带，手指左右一划就换页。统计页的「画像 / 记录」
+不是浮在内容上的控件，它塞在顶栏自己的槽位里——内容从它下面穿过去，磨砂带跟着滚动手感一起收放。
+
+这一版**只换了皮和内骨架，没加功能**：计数、哈希链、预警、导入导出、文案一条都没动。
+换皮的目的很实际——原来那套界面读起来像「一个表单」，而这一屏真正该给人的是「今天的状态」。
+数字还是那些数字，但现在是先看到状态，再去看表格。
+
 **救援页**是整个项目唯一真正起作用的地方。它不试图说服你，只做一件事：把那几分钟拖过去。
 
-- 60 秒呼吸引导，**同时**可以打字（不是串行，空等 60 秒本身就是折磨）
+- **中段动作跟着类目走**，因为冲动的形状不一样：
+  戒色 / 戒酒 / 自定义是 60 秒呼吸，**同时**可以打字（不是串行，空等 60 秒本身就是折磨）；
+  戒手机是十分钟倒计时，按墙上时钟算，锁屏切出去也照走；戒赌要先算一笔账——
+  这次的额度、以及真输干净之后这一周会怎样，两个框都填清楚才放行。那一类的冲动里混着数字，光呼吸没用。
 - 没有跳过键。中途按返回会记一次"我放弃"，不会算成"忍住了"
 - 结束后才给出口：忍住了 / 看看替代清单 / 我要记录破戒
 
@@ -181,17 +199,21 @@ app/src/main/java/com/sunff/nosemorehealth/
 │   ├── QuoteLibrary    160 条内置文案，逐条带 source 与出处
 │   └── DayCut          切日：凌晨 04:00 之前算前一天
 ├── alarm/         AlarmManager 精确闹钟 + 开机/改时间后重排
-└── ui/            Compose，四个 tab + 全屏救援页 + 档案 sheet
+├── ui/            Compose + miuix：四页横滑（HorizontalPager）+ 玻璃顶栏/底栏 + 全屏救援页
+│   ├── RootScreen      外层骨架：pager、折叠顶栏、底栏胶囊、切页时 chrome 怎么跟着换
+│   ├── theme/          miuix 主题（Monet 取色）+ 从旧 Material3 配色过渡的桥
+│   ├── home|stats|journal|settings   四页
+│   └── rescue/         救援页：中段动作按类目换（呼吸 / 十分钟 / 算账）
 ```
 
 | | |
 |---|---|
-| 语言 / UI | Kotlin、Jetpack Compose、Material3 1.5.0 |
-| 最低版本 | Android 8.0（API 26），targetSdk 37 |
+| 语言 / UI | Kotlin 2.5.0、Jetpack Compose、miuix 0.9.5（MIUI / HyperOS 的玻璃材质与组件） |
+| 最低版本 | Android 13（API 33），targetSdk 37 |
 | 存储 | Room 2.8.5 + KSP，六张表 |
 | 定时 | `AlarmManager.setExactAndAllowWhileIdle`，不用 WorkManager（Doze 下会延迟几十分钟） |
 | 网络 | 默认零请求；只有开启文案包时 GET 一个 JSON，不携带任何标识 |
-| 第三方依赖 | 除 AndroidX 与 Compose 外没有 |
+| 第三方依赖 | miuix（Apache-2.0）。没别的了，没有统计 SDK、没有广告 |
 
 一个刻意的取舍：**切日时间是凌晨 04:00**，不是零点。熬夜到 1 点的那次破戒算前一个夜晚，
 而不是割裂成"第二天一开始就失败了"。
@@ -215,20 +237,42 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 
 | 项 | 版本 |
 |---|---|
-| JDK | 25（compileSdk 37.1 要求工具链 25；JDK 21 会被 AGP 拒绝） |
+| JDK | **21**（Gradle 与 Kotlin 工具链都用它；实测 21.0.13 可以，不需要 17） |
 | Gradle | 9.6.0（wrapper 自带，无需预装） |
 | Android Gradle Plugin | 9.5.1 |
-| Kotlin / KSP | 2.2.10 / 2.2.10-2.0.2 |
-| compileSdk | **37.1**（`release(37) { minorApiLevel = 1 }`） |
-| minSdk / targetSdk | 26 / 37 |
+| Kotlin / KSP | 2.5.0 / 2.3.15（miuix 的 klib 就是 2.5.0 编的，低一档直接报 `compiled with a newer Kotlin`） |
+| compileSdk | **37.2**（`release(37) { minorApiLevel = 2 }`；miuix 的 AAR 编在 37.2 上） |
+| minSdk / targetSdk | **33** / 37 |
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
+| miuix | 0.9.5-`16612b4c`-SNAPSHOT（本机 `publishToMavenLocal` 灌进去的，见下一步） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 4 / 1.1.2 |
+| versionCode / versionName | 5 / 1.5.0 |
 
-SDK 组件用 `sdkmanager "platforms;android-37.1"` 装。`compileSdk` 必须是 37.1，不是 37.0——
-Compose 1.13 起在 37.0 上会被 AGP 直接拒绝，报错信息不会告诉你缺的是 minor 版本。
+SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
+会被 AGP 直接拒绝，miuix 又要求 37.2，报错信息不会告诉你缺的是 minor 版本。
 
-### 步骤
+### 步骤 0：先把 miuix 灌进本地 Maven（只有第一次要做）
+
+**这一版开始，光 clone 这个仓库是编不出来的。** 界面整套建在 miuix 上，而 miuix 没有进库
+（3.4 万行第三方代码，进库就等于我 fork 它、我来维护它），用的是本机 mavenLocal 里的快照。
+仓库里 `patches/` 只放我们对它唯一的一处改动：
+
+```bash
+git clone https://github.com/compose-miuix-ui/miuix.git
+cd miuix
+git checkout 16612b4c
+git apply /path/to/abstain-from-anything/patches/miuix-glass-topappbar-band.patch
+./gradlew publishToMavenLocal    # 版本串仍是 0.9.5-16612b4c-SNAPSHOT，和 libs.versions.toml 对得上
+```
+
+**补丁不要 `git commit`。** 提交会改掉 `HEAD`，版本串变成 `0.9.5-<新哈希>-SNAPSHOT`，
+依赖就解析不到了。改工作树、不提交、直接发布，正好对上。
+
+那处补丁改的是顶栏那条磨砂带的渐变：上游是「从顶就开始淡」，实色只在最顶一小条，
+大标题展开时副标题底下会透出内容；补丁改成「实色压到底边内侧 12dp，再平滑收干净」。
+没有它也能编（把补丁跳过就是上游行为），但发出去的包和编出来的观感会差一层。
+
+### 步骤 1–3：签名与构建
 
 **1. 生成密钥（只做一次）**
 
@@ -257,8 +301,9 @@ keyPassword=你的密钥口令
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-产物在 `app/build/outputs/apk/release/app-release.apk`，约 **2.0 MB**（2,006,849 字节）。
-同版本的 debug 包是 14 MB——差的是 R8 优化，不是功能。
+产物在 `app/build/outputs/apk/release/app-release.apk`，约 **8.6 MB**（9,029,766 字节）。
+同版本的 debug 包是 42.6 MB——差的是 R8 优化，不是功能。比 v1.1.2 大了约 6.7 MB（2.0 → 8.6），
+基本都花在 miuix 上：可变图标符号库、玻璃材质的渲染层，还有它自己那套主题与组件。
 
 ```bash
 ./gradlew :app:testDebugUnitTest    # 65 个单元测试
@@ -272,17 +317,30 @@ apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ## 边界
 
 - **还没有经过长期真机验证。** 目前是在模拟器上跑通完整流程，加上 65 个单元测试覆盖算法层。
-  Releases 里的 v1.1.2 就是这个状态——不是"稳定版"，不是产品，没有遥测，也没有别人的使用数据。
+  Releases 里的 v1.5.0 就是这个状态——不是"稳定版"，不是产品，没有遥测，也没有别人的使用数据。
 - **没有云同步。** 数据只在本机，系统备份也被关掉了（`allowBackup=false`），
   所以卸载、刷机、丢手机都等于数据永久消失。这是隐私的代价，所以提供了 JSON 快照导出——
   以及导回来的两条路（空库恢复 / 已有档案只读历史），换机不用从零开始，但也换不回一份被洗过的现状。
 - **国产 ROM（MIUI / ColorOS / 鸿蒙 / OriginOS）需要手动开自启动和忽略电池优化**，
   否则精确闹钟会被系统杀掉。设置页能看到三项权限的真实状态，但自启动只能去系统设置里开。
-- **配色跟着你的壁纸走（Android 12 及以上）。** 底色恒为纯黑（`#000000`，OLED 上这些像素不发光），
-  强调色用 Material You 从壁纸取色——所以别人的截图和你的手机颜色不一样，这不是 bug。
-  Android 11 及以下退回内置的低饱和墨绿。
-- **minSdk 是 26**（Android 8.0）。再往下走，通知渠道、精确闹钟、edge-to-edge 都要多一套分叉，
-  为了那点存量设备不值得。想改就改，改完自己重新验证一遍。
+- **配色跟着你的壁纸走。** 底色恒为纯黑（`#000000`，OLED 上这些像素不发光），
+  强调色从壁纸取色（Android 12 及以上）——所以别人的截图和你的手机颜色不一样，这不是 bug。
+  取不到色时退回内置的低饱和墨绿。
+- **玻璃在拿不到 GPU 的地方会退回纯色。** 顶栏、底栏胶囊、浮层的模糊走的是 Android 的
+  `RenderEffect` / `RuntimeShader`；模拟器用软件渲染（`-gpu swiftshader`）、或者设备本身不支持时，
+  组件会静默退回「纯色 + 描边」。看起来仍然是一块面板，只是不透明了——不是崩，也不是白屏。
+
+### 为什么门槛变成 Android 13
+
+v1.1.2 是 Android 8.0 起，v1.5.0 是 Android 13 起。这不是随手抬的：miuix 的 `miuix-blur`
+（玻璃材质的地基）在 AAR 里把 `minSdkVersion` 写死成 **33**，它的实现直接调 `RenderEffect`（API 31）
+和 `createRuntimeShaderEffect`（API 33），没有低版本分支。`miuix-glass` 又 api 依赖它，
+所以只要用玻璃，这个门槛就没法绕。
+
+代价说清楚：Android 8.0–12L 的设备装不上这一版，覆盖范围会少一截。可选的做法是给低版本另做一套
+不带玻璃的界面（相当于维护两条 UI），或者换掉模糊实现。我选了先要观感——这是个人项目，
+数据本来也只在自己手上。如果你要自己编一份跑在老设备上，把 `minSdk` 降回去、把 `Glass` 那一层
+换成纯色组件是可行的，`ui/theme/` 里的色板是现成的。
 
 ---
 
