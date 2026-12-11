@@ -60,6 +60,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -68,7 +69,6 @@ import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen as MiuixHome
 import top.yukonga.miuix.kmp.icon.symbol.NotesFill
 import top.yukonga.miuix.kmp.icon.symbol.Settings
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -76,15 +76,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 四个页签。图标走 miuix 自带的那套 HyperOS 字形（`MiuixIcons.Symbol.*`），
  * 不用 Material 的 vector：Material 的 home 字形只占 viewport 的 20/24，
- * 塞进 25dp 的槽里只有 17dp 高，和 MIUI 底栏那种「撑满、笔画粗」的观感对不上。
+ * 塞进 25dp 的槽里只有 17dp 高，和 MIUI 底栏那种「撑满」的观感对不上。
  *
- * `Max`（700）是字形轴的上限：底栏图标只有 25dp，Medium（430）在深色底上
- * 会细得像没画实，粗到 700 才接近系统底栏那种压得住的量感。
+ * 字重**不指定**，走 `VariableSymbol.defaultWeight`（Regular，330）。
+ * 这是字形本身的设计基准，也是 `GlassNavigationItem` 的 `IconSize`（25dp）
+ * 配平时假定的那一档；把它拉到 700 等于在组件库之外自己加粗一倍多，
+ * 笔画在 25dp 上会互相挤，四个图标也失去同一套笔画的匀称感。
  */
 private enum class Tab(
     val label: String,
-    val symbol: VariableSymbol,
-    val iconWeight: Float = SymbolWeights.Max
+    val symbol: VariableSymbol
 ) {
     HOME("首页", MiuixIcons.Symbol.MiuixHome),
     STATS("统计", MiuixIcons.Symbol.DigitalStatistics),
@@ -107,15 +108,6 @@ private fun homeTitle(profile: ProfileEntity?): String =
  * 想跟另外三页的标题对齐，就得把差的这 14dp 自己补上。
  */
 private val BarTextInset = 14.dp
-
-/**
- * 胶囊高度。
- *
- * 比 miuix 默认的 54dp 高 4dp：对着 MIUI 的浮层底栏量，胶囊高度约等于屏宽的 1/7，
- * 54dp 那个尺寸会显得扁（图标、文字挤在一起，选中块贴着上下边）。高 4dp 之后
- * 内容仍是居中，上下各留出一点呼吸。
- */
-private val NavBarHeight = 58.dp
 
 /**
  * 玻璃导航栏离屏幕底边有多远。
@@ -333,12 +325,15 @@ fun RootScreen(rescueTicket: Int = 0) {
     // `ImageVector`，所以要 `toImageVector()` 固化一份。固化要解一遍轮廓数据，
     // 不能每次重组都做，`remember` 一次。
     //
+    // 不传 weight、不传 defaultSize：字形自带的设计字重和 24dp 基准就是组件库
+    // 的默认用法，跟 `GlassNavigationBarDefaults.IconSize` 是配套的。
+    //
     // 顺序必须与 Tab 枚举一致（HOME / STATS / JOURNAL / SETTINGS），
     // `selectedIndex` 直接用 `tab.ordinal` 就靠这个对应关系。
     val navItems = remember {
         Tab.entries.map { t ->
             GlassNavigationItem(
-                icon = t.symbol.toImageVector(weight = t.iconWeight),
+                icon = t.symbol.toImageVector(),
                 label = t.label,
                 contentDescription = t.label
             )
@@ -421,7 +416,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(NavBarHeight + glassBarBottomGap())
+                            .height(GlassNavigationBarDefaults.Height + glassBarBottomGap())
                     )
                 }
             ) { inner ->
@@ -485,13 +480,11 @@ fun RootScreen(rescueTicket: Int = 0) {
                 selectedIndex = tab.ordinal,
                 onSelect = { tab = Tab.entries[it] },
                 backdrop = backdrop,
-                height = NavBarHeight,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    // 两侧留出跟卡片一样的一圈。miuix 的胶囊默认是贴满屏宽的
-                    // （只有圆角），MIUI/HyperOS 的浮层底栏其实是「屏宽减去两指」。
-                    // 官方的 Glass 示例页也是先套 `padding(horizontal = 24.dp)` 再放。
-                    .padding(horizontal = 24.dp)
+                // 高度、边距、图标尺寸、内外间距全部走组件默认：
+                // `Height` 54dp / `IconSize` 25dp / `IndicatorPaddingVertical` 3dp /
+                // `ContentPaddingVertical` 6dp 是一套配平过的比例，单独改其中任何一个
+                // （比如把胶囊拔高 4dp）剩余空间就会被内容吃满，文字顶到胶囊底边。
+                modifier = Modifier.align(Alignment.BottomCenter)
             )
 
             // ---- 三个浮层 ----
