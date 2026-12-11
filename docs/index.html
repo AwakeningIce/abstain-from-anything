@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="NSMH（abstain-from-anything）：只存在本机的 Android 习惯记录器，用来戒手机、戒酒、戒赌、戒色或自定义的一件事。没有账号、没有上传、没有遥测，写下的记录改不了。">
 <meta name="theme-color" content="#090b0c">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
 <title>NSMH — 戒任何，别骗自己</title>
 <script>document.documentElement.classList.add('js');</script>
 <style>
@@ -62,11 +64,7 @@
   .site-header.scrolled{background:rgba(9,11,12,.91);border-bottom-color:var(--line)}
   .nav{height:72px;display:flex;align-items:center;justify-content:space-between;gap:24px}
   .brand{display:flex;align-items:center;gap:11px;flex-shrink:0}
-  .brand-mark{
-    width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
-    border:1px solid var(--accent-line);background:rgba(169,205,187,.09);
-    color:var(--accent);font-family:var(--mono);font-size:12px;letter-spacing:-.04em;
-  }
+  .brand-mark{width:30px;height:30px;border-radius:8px;flex-shrink:0}
   .brand-name{font-size:14px;font-weight:650;letter-spacing:.08em;line-height:1.1}
   .brand-sub{display:block;font-size:9px;font-weight:400;color:var(--dim);letter-spacing:.04em;margin-top:3px}
   .nav-links{display:flex;align-items:center;gap:24px;font-size:12.5px;color:var(--muted)}
@@ -338,7 +336,7 @@
 <header class="site-header" id="top">
   <div class="wrap nav">
     <a class="brand" href="#top" aria-label="NSMH 首页">
-      <span class="brand-mark">N/</span>
+      <img class="brand-mark" src="assets/favicon.svg" alt="" width="30" height="30">
       <span class="brand-name">NSMH<span class="brand-sub">abstain from anything</span></span>
     </a>
     <nav class="nav-links" aria-label="页面导航">
@@ -570,7 +568,7 @@
     <div class="footer-top">
       <div>
         <a class="brand" href="#top" aria-label="回到顶部">
-          <span class="brand-mark">N/</span>
+          <img class="brand-mark" src="assets/favicon.svg" alt="" width="30" height="30">
           <span class="brand-name">NSMH<span class="brand-sub">abstain from anything</span></span>
         </a>
         <p class="footer-note">一个只存在本机的习惯记录器。它治不了任何病，也拦不住你自己。</p>
