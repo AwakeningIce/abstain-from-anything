@@ -3,24 +3,20 @@ package com.sunff.nosemorehealth.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,8 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -61,6 +59,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
@@ -113,6 +112,21 @@ private fun homeTitle(profile: ProfileEntity?): String =
 private val NavBarHeight = 58.dp
 
 /**
+ * 统计页那条「画像 / 记录」分段控件占的一整块：轨道 40dp（`GlassSegmentedTabRowDefaults.Height`）
+ * 加上它与标题之间 12dp 的间距。
+ *
+ * 为什么这里要把它写成常量：这条控件不是页面内容，是**顶栏的一部分**
+ * （`GlassTopAppBar` 的 `bottomContent` 槽）。顶栏因此比另外三屏高出一整块，
+ * `Scaffold` 给的 topPadding 也跟着变 —— 四屏共用同一个内边距的话，
+ * 切页那一瞬间所有内容会整体往下掉 52dp。所以下面把这个块高从 topPadding 里减掉，
+ * 让「内容起点」在所有页、所有时刻都是同一个值。
+ */
+private val StatsTabBlock = 52.dp
+
+/** 「画像 / 记录」两段的文案，顶栏和统计页共用这一份。 */
+private val StatsTabs = listOf("画像", "记录")
+
+/**
  * 玻璃导航栏离屏幕底边有多远。
  *
  * 这条规则不是我们定的，是 `GlassNavigationBar` 自己算的
@@ -147,9 +161,31 @@ fun RootScreen(rescueTicket: Int = 0) {
     val profiles by vm.profiles.collectAsState()
     val activeStats by vm.activeStats.collectAsState()
 
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    // 页签不再是「一个变量 + 一段转场」，而是 pager 的当前页。
+    //
+    // 上一版用 `AnimatedContent` 自己搭滑入/滑出：能看，但它是「一次性的过场」——
+    // 手指往下拖的时候页面纹丝不动，松手后才播一段 320ms 的动画，中间还有淡入淡出
+    // 把两页糊在一起。四页本来就是平级的兄弟，摆在一起横着排才对：`HorizontalPager`
+    // 就是这条 —— 拖动时左右两页跟着手指走，切换时是同一段连续的位移，没有淡入淡出。
+    //
+    // `rememberPagerState` 自带 saver，转屏/进程恢复后仍停在原来那一页，不需要再存一份 tab。
+    val pagerState = rememberPagerState(initialPage = Tab.HOME.ordinal) { Tab.entries.size }
+    val scope = rememberCoroutineScope()
+
+    // 顶栏标题、底栏高亮、折叠行为都跟着「落位的那一页」走。
+    //
+    // 用 `settledPage` 而不是 `currentPage`（滑过一半就翻）：顶栏是四个页签**共用**的一条，
+    // 而统计页的顶栏比另外三屏多一整块分段控件。要是在拖到一半时就把顶栏换成统计版的，
+    // 后半程会出现「统计的控件横在还在往外走的首页上」——而且顶栏一高，首页的大标题和
+    // 正文都会跟着挪。等页面真的落位再换，整套 chrome（标题、子页签、底栏高亮）
+    // 在同一个时刻一起切，拖动过程中谁也不动。
+    val currentTab = Tab.entries[pagerState.settledPage]
+
     var rescue by rememberSaveable { mutableStateOf(false) }
     var rescueSession by rememberSaveable { mutableIntStateOf(0) }
+    // 「画像 / 记录」这两个子页签选中谁 —— 提到这一层，因为那条分段控件是**顶栏的一部分**
+    // （塞在 `GlassTopAppBar` 的 `bottomContent` 槽里），顶栏在这里画。
+    var statsTab by rememberSaveable { mutableIntStateOf(0) }
     var introOpen by rememberSaveable { mutableStateOf(false) }
     var profileSheet by rememberSaveable { mutableStateOf(false) }
     var startSheet by rememberSaveable { mutableStateOf(false) }
@@ -241,14 +277,11 @@ fun RootScreen(rescueTicket: Int = 0) {
     // 所以四个 state 都提到这一层。
     val homeScroll = rememberScrollState()
     val statsScroll = rememberScrollState()
+    // 统计页的「记录」是另一条独立的滚：切换画像/记录不该把对方的阅读位置带过来。
+    // 两条都提到这一层，页签划出屏幕外被回收时位置还在。
+    val statsTimelineScroll = rememberScrollState()
     val journalScroll = rememberScrollState()
     val settingsScroll = rememberScrollState()
-    val currentScroll = when (tab) {
-        Tab.HOME -> homeScroll
-        Tab.STATS -> statsScroll
-        Tab.JOURNAL -> journalScroll
-        Tab.SETTINGS -> settingsScroll
-    }
 
     // 折叠大标题的滚动行为。
     //
@@ -262,7 +295,7 @@ fun RootScreen(rescueTicket: Int = 0) {
     val statsBehavior = MiuixScrollBehavior()
     val journalBehavior = MiuixScrollBehavior()
     val settingsBehavior = MiuixScrollBehavior()
-    val currentBehavior = when (tab) {
+    val currentBehavior = when (currentTab) {
         Tab.HOME -> homeBehavior
         Tab.STATS -> statsBehavior
         Tab.JOURNAL -> journalBehavior
@@ -307,28 +340,59 @@ fun RootScreen(rescueTicket: Int = 0) {
                         // 居中排法全没了，和组件「图标按钮夹住居中标题」的那套间距对不上。
                         // 首页标题要能点这件事，改成左边的圆形按钮承担 —— 它常驻，
                         // 展开态和折叠态都有入口，也不用再靠「点那行会淡入的小标题」。
-                        title = if (tab == Tab.HOME) homeTitle(active) else tab.label,
-                        // 内容从顶栏底下穿过去（内边距塞进了每屏自己的滚动里），
-                        // 所以这条判断决定了磨砂带什么时候浮现。
-                        isContentScrolled = currentScroll.canScrollBackward,
+                        title = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
                         backdrop = backdrop,
                         // 折叠大标题：展开态是下面那行 32sp 的大字，滚起来折进紧凑顶栏。
                         // 首页的大标题放类目名 —— 这一屏正文顶上还有 56sp 的天数，
                         // 大标题再写一遍「首页」等于什么都没说。
                         expandable = true,
-                        largeTitle = if (tab == Tab.HOME) homeTitle(active) else tab.label,
+                        largeTitle = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
                         // 副标题留空：迁移期不加新文案。`TopAppBarLayout` 对空副标题会退回
                         // `LargeTitleBottomPadding`，不会留下一条空行；等文案定了再补。
+                        //
+                        // 只传 behavior、不传 `isContentScrolled`：那条布尔量由组件自己从
+                        // `state.contentOffset` 读（同一个 behavior 又是挂给内容的那个连接，
+                        // 两边口径不会错开）。自己按 `ScrollState.canScrollBackward` 喂一个值
+                        // 就得在 RootScreen 里攒一份「当前是哪页的滚动容器」，
+                        // 页签划走之后那份引用还要跟着换 —— 交给组件省掉这层状态。
                         scrollBehavior = currentBehavior,
                         progressiveBlur = true,
                         navigationIcon = {
                             // 只在首页出现：另外三屏没有可换的东西。
-                            if (tab == Tab.HOME) {
+                            if (currentTab == Tab.HOME) {
                                 GlassIconButton(onClick = { profileSheet = true }) {
                                     Icon(
                                         imageVector = MiuixIcons.Symbol.Contacts.toImageVector(),
                                         contentDescription = "换一段",
                                         tint = MiuixTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        },
+                        // 「画像 / 记录」就在顶栏里面，压在标题下面那一条。
+                        //
+                        // 上一版把它当页面内容钉在顶栏下沿，靠顶栏的折叠量算 y 往上让它跟着走：
+                        // 位置算对了，但它画在内容层里 —— 一滚起来顶栏的磨砂带往下铺，
+                        // 整条控件被盖在带子底下糊成一团。顶栏本来就有这个槽位
+                        // （`bottomContent`：「Content pinned below the title inside the bar」），
+                        // 塞进去之后带子高度、模糊起点都由组件按 `bottomContentHeight` 让位，
+                        // 折叠时它也跟着标题一起收 —— 这才是「和顶栏一起」。
+                        bottomContent = {
+                            if (currentTab == Tab.STATS) {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp)
+                                ) {
+                                    // 40dp 是轨道高，12dp 是它与标题的间距，合起来就是
+                                    // 上面 `StatsTabBlock` 那个常量 —— 三处必须一致。
+                                    Spacer(Modifier.height(12.dp))
+                                    GlassSegmentedTabRow(
+                                        tabs = StatsTabs,
+                                        selectedIndex = statsTab,
+                                        onSelect = { statsTab = it },
+                                        backdrop = backdrop,
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                             }
@@ -348,14 +412,13 @@ fun RootScreen(rescueTicket: Int = 0) {
                     // 上方就停住，胶囊下面永远是一片背景色，磨出来只能是实心色块，
                     // 看起来就是「玻璃没了，只剩描边」。所以不留 innerPadding（bottomBar
                     // 槽也一起删了），留白改成各屏滚动内容末尾自己的 `bottomPadding`。
-                    BoxWithConstraints(
-                        Modifier
-                            .fillMaxSize()
-                            // 折叠顶栏靠这条连接：一次滚动的第一段位移被它吃掉，
-                            // 换成顶栏的折叠进度，剩下的才落到内容上。
-                            .nestedScroll(currentBehavior.nestedScrollConnection)
-                    ) {
-                        val topPadding = inner.calculateTopPadding()
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        // 内容起点。统计页的顶栏要高出一整块分段控件，`Scaffold` 给的
+                        // topPadding 跟着变；把这一块减回去，四屏的起点才是同一个数 ——
+                        // 不然切到统计的那一瞬间，所有内容会整体往下掉 52dp。
+                        // 统计页自己再把这一块加回来（它要从分段控件下面开始）。
+                        val topPadding = inner.calculateTopPadding() -
+                            if (currentTab == Tab.STATS) StatsTabBlock else 0.dp
                         // 底栏占的高度：胶囊 + 它离屏幕底边的那段。各屏把它加在滚动
                         // 内容末尾，最后一张卡才会停在胶囊上方，而不是被压住。
                         val bottomPadding = NavBarHeight + glassBarBottomGap()
@@ -371,80 +434,97 @@ fun RootScreen(rescueTicket: Int = 0) {
                         // 1dp 本身滚不出来，视觉上等于没有。
                         val minContentHeight = maxHeight + 24.dp
 
-                        // 切页用的滑动转场。
+                        // 四页横着排成一条，切页就是这条带子在平移。
                         //
-                        // miuix 组件库里没有「平级页签切换」的转场原件：`miuix-nav` 那套
-                        // `NavTransitions` 是给返回栈（push/pop）设计的，页签是同级兄弟，
-                        // 用栈表达不出来「从左往右切」的方向感。所以这里按它 `MiuixDefault`
-                        // 的比例自己搭一条：新页整幅从行进方向滑入，旧页反方向退四分之一幅，
-                        // 叠一层短淡入淡出。两者共用一条 320ms 的减速曲线，不会互相追尾。
-                        AnimatedContent(
-                            targetState = tab,
-                            transitionSpec = {
-                                val forward = targetState.ordinal > initialState.ordinal
-                                val dir = if (forward) 1 else -1
-                                (
-                                    slideInHorizontally(
-                                        animationSpec = tween(320, easing = FastOutSlowInEasing)
-                                    ) { width -> dir * width } +
-                                        fadeIn(animationSpec = tween(140))
-                                    ).togetherWith(
-                                    slideOutHorizontally(
-                                        animationSpec = tween(320, easing = FastOutSlowInEasing)
-                                    ) { width -> -dir * width / 4 } +
-                                        fadeOut(animationSpec = tween(140))
-                                )
-                            },
+                        // 上一版是 `AnimatedContent` 自己搭滑入/滑出：它只在「切换那一刻」
+                        // 播一段过场，手指往下拖时页面是死的，松手才动。四页本来就是同级兄弟，
+                        // 摆在一起才叫连续 —— 拖到一半两页各占半边，收手要么回弹要么落位，
+                        // 全程没有淡入淡出。
+                        //
+                        // `beyondViewportPageCount = 1`：预组合左右各一页。玻璃顶栏和底栏
+                        // 磨的是整屏记录层，拖动时相邻页已经在里面画好了，不会空一帧。
+                        HorizontalPager(
+                            state = pagerState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                // 旧页只退四分之一，不裁的话会看到它在屏幕外沿的画布上，
-                                // 也和顶栏磨砂带的采样区叠在一起。
+                                // 页在屏幕外沿还有一截，不裁会和顶栏磨砂带的采样区叠在一起。
                                 .clipToBounds(),
-                            label = "tab"
-                        ) { current ->
-                            when (current) {
-                                Tab.HOME -> HomeScreen(
-                                    onRescue = {
-                                        rescueSession += 1
-                                        rescue = true
-                                    },
-                                    onOpenJournal = { tab = Tab.JOURNAL },
-                                    onOpenProfiles = { profileSheet = true },
-                                    backdrop = backdrop,
-                                    scrollState = homeScroll,
-                                    topPadding = topPadding,
-                                    bottomPadding = bottomPadding,
-                                    minContentHeight = minContentHeight
-                                )
+                            beyondViewportPageCount = 1,
+                            key = { Tab.entries[it] }
+                        ) { page ->
+                            val current = Tab.entries[page]
 
-                                Tab.STATS -> StatsScreen(
-                                    backdrop = backdrop,
-                                    scrollState = statsScroll,
-                                    topPadding = topPadding,
-                                    bottomPadding = bottomPadding,
-                                    minContentHeight = minContentHeight
-                                )
+                            // 折叠顶栏靠这条连接：一次滚动的第一段位移被它吃掉，
+                            // 换成顶栏的折叠进度，剩下的才落到内容上。
+                            //
+                            // 挂在**每一页**上（不是 pager 外面）：四页的大标题高度不同，
+                            // 折叠进度各记各的；挂外面就只能挂当前页那一个，
+                            // 页一划走连接还指着上一页，折叠进度会串。
+                            val pageBehavior = when (current) {
+                                Tab.HOME -> homeBehavior
+                                Tab.STATS -> statsBehavior
+                                Tab.JOURNAL -> journalBehavior
+                                Tab.SETTINGS -> settingsBehavior
+                            }
 
-                                Tab.JOURNAL -> JournalScreen(
-                                    scrollState = journalScroll,
-                                    topPadding = topPadding,
-                                    bottomPadding = bottomPadding,
-                                    minContentHeight = minContentHeight
-                                )
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(pageBehavior.nestedScrollConnection)
+                            ) {
+                                when (current) {
+                                    Tab.HOME -> HomeScreen(
+                                        onRescue = {
+                                            rescueSession += 1
+                                            rescue = true
+                                        },
+                                        onOpenJournal = {
+                                            scope.launch {
+                                                pagerState.animateScrollToPage(Tab.JOURNAL.ordinal)
+                                            }
+                                        },
+                                        onOpenProfiles = { profileSheet = true },
+                                        backdrop = backdrop,
+                                        scrollState = homeScroll,
+                                        topPadding = topPadding,
+                                        bottomPadding = bottomPadding,
+                                        minContentHeight = minContentHeight
+                                    )
 
-                                Tab.SETTINGS -> SettingsScreen(
-                                    onReplayIntro = { introOpen = true },
-                                    onRequestNotificationPermission = {
-                                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    },
-                                    // 设置页里的时间面板和三个导入对话框都是玻璃的，
-                                    // backdrop 得从这一层传下去：它们磨的是整屏记录层。
-                                    backdrop = backdrop,
-                                    scrollState = settingsScroll,
-                                    topPadding = topPadding,
-                                    bottomPadding = bottomPadding,
-                                    minContentHeight = minContentHeight
-                                )
+                                    Tab.STATS -> StatsScreen(
+                                        backdrop = backdrop,
+                                        scrollState = statsScroll,
+                                        timelineScrollState = statsTimelineScroll,
+                                        statsTab = statsTab,
+                                        onStatsTabChange = { statsTab = it },
+                                        // 分段控件在顶栏里，这一屏的内容要从它下面开始。
+                                        headerBlock = StatsTabBlock,
+                                        topPadding = topPadding,
+                                        bottomPadding = bottomPadding,
+                                        minContentHeight = minContentHeight
+                                    )
+
+                                    Tab.JOURNAL -> JournalScreen(
+                                        scrollState = journalScroll,
+                                        topPadding = topPadding,
+                                        bottomPadding = bottomPadding,
+                                        minContentHeight = minContentHeight
+                                    )
+
+                                    Tab.SETTINGS -> SettingsScreen(
+                                        onReplayIntro = { introOpen = true },
+                                        onRequestNotificationPermission = {
+                                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        },
+                                        // 设置页里的时间面板和三个导入对话框都是玻璃的，
+                                        // backdrop 得从这一层传下去：它们磨的是整屏记录层。
+                                        backdrop = backdrop,
+                                        scrollState = settingsScroll,
+                                        topPadding = topPadding,
+                                        bottomPadding = bottomPadding,
+                                        minContentHeight = minContentHeight
+                                    )
+                                }
                             }
                         }
                     }
@@ -453,8 +533,14 @@ fun RootScreen(rescueTicket: Int = 0) {
 
             GlassNavigationBar(
                 items = navItems,
-                selectedIndex = tab.ordinal,
-                onSelect = { tab = Tab.entries[it] },
+                // 高亮跟着「当前页」走：手指拖过一半，底栏的选中块就在新页那边，
+                // 和顶栏标题、正文的落点是同一个判断。
+                selectedIndex = pagerState.settledPage,
+                // 点底栏不再是「换个 state 再播一段过场」，就是让 pager 滑过去：
+                // 页和手指、页和点击走的都是同一条位移路径。
+                onSelect = { index ->
+                    scope.launch { pagerState.animateScrollToPage(index) }
+                },
                 backdrop = backdrop,
                 height = NavBarHeight,
                 modifier = Modifier

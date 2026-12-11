@@ -1,5 +1,10 @@
 package com.sunff.nosemorehealth.ui.stats
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,12 +25,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,8 +45,6 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -58,82 +59,81 @@ private val CardInside = PaddingValues(18.dp)
  * 拆的理由不是好看，是这两件事的读法不一样 —— 画像是「看一眼就走的结论」，
  * 记录是「要往下找的明细」，混在一条滚里，找明细就得先滚过三张卡。
  *
- * @param backdrop 由 `RootScreen` 传下来的内容记录层，给顶部的玻璃 tab 采样用。
- *   传 null 时 tab 退化成不带模糊的胶囊（描边与投影仍在）。
+ * 那条「画像 / 记录」的分段控件**不在这里画**：它是顶栏的一部分（`bottomContent`），
+ * 由 `RootScreen` 跟着顶栏一起画。这里只负责剩下的一半 —— 内容区。
+ *
+ * @param timelineScrollState 「记录」那一半的滚动位置。两条分开记：切回来还是原来那屏。
+ * @param statsTab 当前选中的子页签（0 = 画像，1 = 记录），由 `RootScreen` 保管，
+ *   因为顶栏里的那条控件要用它。
+ * @param headerBlock 顶栏里那一段分段控件占的高度。本页内容要从它下面开始，
+ *   而 `RootScreen` 给的 `topPadding` 已经把它减掉了。
  */
 @Composable
 fun StatsScreen(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
+    timelineScrollState: ScrollState = rememberScrollState(),
+    statsTab: Int = 0,
+    onStatsTabChange: (Int) -> Unit = {},
+    headerBlock: Dp = 0.dp,
     topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
-    // 滚动内容的最小高度。由 `RootScreen` 传视口高度 + 1dp 进来。
+    // 滚动内容的最小高度。由 `RootScreen` 传视口高度 + 24dp 进来。
     //
     // 为什么需要：`verticalScroll` 的滚动余量是「内容高 − 视口高」。内容不足一屏时
     // 余量是 0，拖动整段被丢弃 —— 页面看着是死的（不滚、也不回弹），
-    // 和内容较长的设置页完全是两种手感。补 1dp 余量之后拖动会被交给 overscroll，
+    // 和内容较长的设置页完全是两种手感。补一点余量之后拖动会被交给 overscroll，
     // 短页面也能像长页面那样有拉伸回弹。
     minContentHeight: Dp = 0.dp,
 ) {
     val vm: StatsViewModel = viewModel()
     val ui by vm.ui.collectAsState()
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // 两半各是一条独立的长滚，切换时横向平移；两边的阅读位置互不干扰。
+    AnimatedContent(
+        targetState = statsTab,
+        transitionSpec = {
+            val dir = if (targetState > initialState) 1 else -1
+            (
+                slideInHorizontally(tween(240)) { w -> dir * w } togetherWith
+                    slideOutHorizontally(tween(240)) { w -> -dir * w }
+                )
+        },
+        modifier = modifier.fillMaxSize().clipToBounds(),
+        label = "statsTab"
+    ) { which ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(if (which == 0) scrollState else timelineScrollState)
+                .heightIn(min = minContentHeight)
+                .padding(horizontal = 16.dp)
+        ) {
+            // 顶栏留白 + 顶栏里那段分段控件的高度：内容起点落在它下面，
+            // 滚起来才会从玻璃底下穿过去。
+            Spacer(Modifier.height(topPadding + headerBlock + 12.dp))
 
-    // `GlassSegmentedTabRow` 的 backdrop 不接受 null（`GlassTabRow` 收可空）。
-    // 调用方没传时拿一个空的采样层顶上：玻璃材质退回轨道底色，
-    // 指示块、描边、弹簧动画都还在，不会因为空指针崩。
-    val emptyBackdrop = rememberLayerBackdrop()
+            when (which) {
+                0 -> {
+                    RiskSummaryCard(ui.profile, ui.dailyMode)
 
-    // 整页一个滚动容器 —— 跟首页、设置页同一套骨架：顶栏留白塞进滚动内容第一行，
-    // 于是往下拖时内容真的从玻璃顶栏底下穿过去，磨砂带才有东西可磨、大标题才会
-    // 跟着折叠。上一版把「画像 / 记录」钉在顶栏下面、内容塞进它下面另一个滚动区，
-    // 结果这一屏怎么拖都碰不到顶栏：带子永远不出现、大标题折不动，滑动手感和
-    // 另外三屏完全两样。
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .heightIn(min = minContentHeight)
-            .padding(horizontal = 16.dp)
-    ) {
-        Spacer(Modifier.height(topPadding + 10.dp))
+                    Spacer(Modifier.height(16.dp))
 
-        // 分段条跟着内容一起滚。
-        //
-        // 用的是分段款而不是普通的 `GlassTabRow`：两个互斥选项，语义上就是「二选一」，
-        // 分段控件的指示块内缩在轨道里、带 8dp 的段间距，读起来是"当前选了哪个"，
-        // 而不是"下面还有几页"。
-        GlassSegmentedTabRow(
-            tabs = listOf("画像", "记录"),
-            selectedIndex = tab,
-            onSelect = { tab = it },
-            backdrop = backdrop ?: emptyBackdrop,
-            modifier = Modifier.fillMaxWidth()
-        )
+                    // 日结类目的「失控了」没记时刻，24 列的小时网格会把"按下按钮的时间"
+                    // 画成"发生的时刻"——那是编出来的精度。换成星期分布。
+                    if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
 
-        Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(16.dp))
 
-        when (tab) {
-            0 -> {
-                RiskSummaryCard(ui.profile, ui.dailyMode)
+                    FactorCard(ui.triggers, ui.places)
+                }
 
-                Spacer(Modifier.height(16.dp))
-
-                // 日结类目的「失控了」没记时刻，24 列的小时网格会把"按下按钮的时间"
-                // 画成"发生的时刻"——那是编出来的精度。换成星期分布。
-                if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
-
-                Spacer(Modifier.height(16.dp))
-
-                FactorCard(ui.triggers, ui.places)
+                else -> TimelineCard(ui.relapses, ui.dailyMode)
             }
 
-            else -> TimelineCard(ui.relapses, ui.dailyMode)
+            Spacer(Modifier.height(28.dp + bottomPadding))
         }
-
-        Spacer(Modifier.height(28.dp + bottomPadding))
     }
 }
 
