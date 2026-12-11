@@ -3,7 +3,6 @@ package com.sunff.nosemorehealth.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -32,13 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sunff.nosemorehealth.R
 import com.sunff.nosemorehealth.data.ProfileEntity
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.ui.home.HomeScreen
@@ -56,16 +52,35 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen as MiuixHome
+import top.yukonga.miuix.kmp.icon.symbol.NotesFill
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    HOME("首页", R.drawable.ic_tab_home),
-    STATS("统计", R.drawable.ic_tab_stats),
-    JOURNAL("日志", R.drawable.ic_tab_journal),
-    SETTINGS("设置", R.drawable.ic_tab_settings)
+/**
+ * 四个页签。图标走 miuix 自带的那套 HyperOS 字形（`MiuixIcons.Symbol.*`），
+ * 不用 Material 的 vector：Material 的 home 字形只占 viewport 的 20/24，
+ * 塞进 25dp 的槽里只有 17dp 高，和 MIUI 底栏那种「撑满、笔画粗」的观感对不上。
+ *
+ * `Max`（700）是字形轴的上限：底栏图标只有 25dp，Medium（430）在深色底上
+ * 会细得像没画实，粗到 700 才接近系统底栏那种压得住的量感。
+ */
+private enum class Tab(
+    val label: String,
+    val symbol: VariableSymbol,
+    val iconWeight: Float = SymbolWeights.Max
+) {
+    HOME("首页", MiuixIcons.Symbol.MiuixHome),
+    STATS("统计", MiuixIcons.Symbol.DigitalStatistics),
+    JOURNAL("日志", MiuixIcons.Symbol.NotesFill),
+    SETTINGS("设置", MiuixIcons.Symbol.Settings)
 }
 
 /**
@@ -83,6 +98,15 @@ private fun homeTitle(profile: ProfileEntity?): String =
  * 想跟另外三页的标题对齐，就得把差的这 14dp 自己补上。
  */
 private val BarTextInset = 14.dp
+
+/**
+ * 胶囊高度。
+ *
+ * 比 miuix 默认的 54dp 高 4dp：对着 MIUI 的浮层底栏量，胶囊高度约等于屏宽的 1/7，
+ * 54dp 那个尺寸会显得扁（图标、文字挤在一起，选中块贴着上下边）。高 4dp 之后
+ * 内容仍是居中，上下各留出一点呼吸。
+ */
+private val NavBarHeight = 58.dp
 
 /**
  * 玻璃导航栏离屏幕底边有多远。
@@ -263,23 +287,21 @@ fun RootScreen(rescueTicket: Int = 0) {
         Tab.SETTINGS -> settingsScroll
     }
 
-    // 图标是 24dp 的 vector drawable，GlassNavigationItem 要 ImageVector，就地转。
+    // miuix 的字形是 `VariableSymbol`（可变字形），`GlassNavigationItem` 只吃
+    // `ImageVector`，所以要 `toImageVector()` 固化一份。固化要解一遍轮廓数据，
+    // 不能每次重组都做，`remember` 一次。
     //
-    // 这里没有用 Tab.entries.map { } 是有原因的：ImageVector.vectorResource 是
-    // @Composable，放进 map 的 lambda 里过不了编译器。所以逐个取，顺序必须与
-    // Tab 枚举保持一致（HOME / STATS / JOURNAL / SETTINGS），selectedIndex
-    // 直接用 tab.ordinal 就靠这个对应关系。
-    val homeIcon = ImageVector.vectorResource(R.drawable.ic_tab_home)
-    val statsIcon = ImageVector.vectorResource(R.drawable.ic_tab_stats)
-    val journalIcon = ImageVector.vectorResource(R.drawable.ic_tab_journal)
-    val settingsIcon = ImageVector.vectorResource(R.drawable.ic_tab_settings)
-
-    val navItems = listOf(
-        GlassNavigationItem(homeIcon, Tab.HOME.label, Tab.HOME.label),
-        GlassNavigationItem(statsIcon, Tab.STATS.label, Tab.STATS.label),
-        GlassNavigationItem(journalIcon, Tab.JOURNAL.label, Tab.JOURNAL.label),
-        GlassNavigationItem(settingsIcon, Tab.SETTINGS.label, Tab.SETTINGS.label)
-    )
+    // 顺序必须与 Tab 枚举一致（HOME / STATS / JOURNAL / SETTINGS），
+    // `selectedIndex` 直接用 `tab.ordinal` 就靠这个对应关系。
+    val navItems = remember {
+        Tab.entries.map { t ->
+            GlassNavigationItem(
+                icon = t.symbol.toImageVector(weight = t.iconWeight),
+                label = t.label,
+                contentDescription = t.label
+            )
+        }
+    }
 
     // miuix 的浮层不自己开窗口：面板和对话框都把自己注册进「最近的一个 miuix Scaffold」
     // 的 popup 槽位，由那个 Scaffold 统一画在所有内容之上。所以最外面得有一个这样的宿主。
@@ -333,7 +355,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(GlassNavigationBarDefaults.Height + glassBarBottomGap())
+                            .height(NavBarHeight + glassBarBottomGap())
                     )
                 }
             ) { inner ->
@@ -394,7 +416,13 @@ fun RootScreen(rescueTicket: Int = 0) {
                 selectedIndex = tab.ordinal,
                 onSelect = { tab = Tab.entries[it] },
                 backdrop = backdrop,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                height = NavBarHeight,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    // 两侧留出跟卡片一样的一圈。miuix 的胶囊默认是贴满屏宽的
+                    // （只有圆角），MIUI/HyperOS 的浮层底栏其实是「屏宽减去两指」。
+                    // 官方的 Glass 示例页也是先套 `padding(horizontal = 24.dp)` 再放。
+                    .padding(horizontal = 24.dp)
             )
 
             // ---- 三个浮层 ----
