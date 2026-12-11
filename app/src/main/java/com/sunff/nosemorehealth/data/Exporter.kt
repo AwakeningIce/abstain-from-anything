@@ -121,6 +121,10 @@ object Exporter {
                             put("flowDurationMs", u.flowDurationMs)
                             put("typedLine", u.typedLine)
                             put("quoteId", u.quoteId ?: JSONObject.NULL)
+                            // createdAt 在链摘要里（`payloadOf(UrgeEntity)`）。
+                            // 漏掉它，导入时 `optLong` 读成 0，摘要必然对不上 ——
+                            // 只要这一段有过一次「我有点想」，文件就再也导不回来。
+                            put("createdAt", u.createdAt)
                             put("profileId", u.profileId)
                         }
                     )
@@ -141,6 +145,8 @@ object Exporter {
                             put("sealed", j.sealed)
                             put("backfilled", j.backfilled)
                             put("quotesRead", j.quotesRead)
+                            // 同上：日记的 createdAt 也在摘要里，漏了就是「有日记就导不回来」。
+                            put("createdAt", j.createdAt)
                             put("profileId", j.profileId)
                         }
                     )
