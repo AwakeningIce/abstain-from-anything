@@ -17,6 +17,13 @@ data class AppSettings(
     val alertMinuteTwo: Int = 22 * 60 + 40,
     val remoteQuotesEnabled: Boolean = false,
     val quotesUrl: String = "",
+    /**
+     * 不发光：页面底色压到纯黑，OLED 的像素真的不点亮。
+     *
+     * 默认开 —— 这个应用大多在睡前看，纯黑是对眼睛和电池都更好的那一档；
+     * 关掉换成 miuix 从壁纸取的柔和深灰，卡片和页面底的分层会明显一些。
+     */
+    val pureBlack: Boolean = true,
     val onboarded: Boolean = false,
     val lastPackUpdate: Long = 0L
 ) {
@@ -37,10 +44,11 @@ internal object SettingKeys {
     const val MIN_TWO = "alert_minute_two"
     const val REMOTE = "quotes_remote"
     const val URL = "quotes_url"
+    const val PURE_BLACK = "pure_black"
     const val ONBOARDED = "onboarded"
     const val PACK_AT = "quotes_pack_at"
 
-    val ALL = listOf(ALERTS, FROM_DATA, MIN_ONE, MIN_TWO, REMOTE, URL, ONBOARDED, PACK_AT)
+    val ALL = listOf(ALERTS, FROM_DATA, MIN_ONE, MIN_TWO, REMOTE, URL, PURE_BLACK, ONBOARDED, PACK_AT)
 }
 
 class SettingsStore(private val meta: MetaDao) {
@@ -55,6 +63,7 @@ class SettingsStore(private val meta: MetaDao) {
             alertMinuteTwo = int(KEY_MIN_TWO, 22 * 60 + 40),
             remoteQuotesEnabled = bool(KEY_REMOTE, false),
             quotesUrl = meta.get(KEY_URL).orEmpty(),
+            pureBlack = bool(KEY_PURE_BLACK, true),
             onboarded = bool(KEY_ONBOARDED, false),
             lastPackUpdate = meta.get(KEY_PACK_AT)?.toLongOrNull() ?: 0L
         )
@@ -72,6 +81,7 @@ class SettingsStore(private val meta: MetaDao) {
         put(KEY_MIN_TWO, next.alertMinuteTwo.toString())
         put(KEY_REMOTE, next.remoteQuotesEnabled.toString())
         put(KEY_URL, next.quotesUrl)
+        put(KEY_PURE_BLACK, next.pureBlack.toString())
         put(KEY_ONBOARDED, next.onboarded.toString())
         put(KEY_PACK_AT, next.lastPackUpdate.toString())
 
@@ -94,6 +104,7 @@ class SettingsStore(private val meta: MetaDao) {
         const val KEY_MIN_TWO = SettingKeys.MIN_TWO
         const val KEY_REMOTE = SettingKeys.REMOTE
         const val KEY_URL = SettingKeys.URL
+        const val KEY_PURE_BLACK = SettingKeys.PURE_BLACK
         const val KEY_ONBOARDED = SettingKeys.ONBOARDED
         const val KEY_PACK_AT = SettingKeys.PACK_AT
     }

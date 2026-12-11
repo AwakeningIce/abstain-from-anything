@@ -1,11 +1,11 @@
 package com.sunff.nosemorehealth.ui.theme
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
@@ -26,46 +26,61 @@ import top.yukonga.miuix.kmp.theme.ThemeController
  * 小米的 HyperOS 往这里写调色板 —— 读不到才退回系统 `system_accent*`。
  * 所以它在小米机器上比我们直接调 `dynamicDarkColorScheme` 更贴合系统观感。
  *
- * 深色里 miuix 的 `surface` 本身就是纯黑，所以页面底仍然是 OLED 不发光的黑；
- * 变的只有强调色（原来是我们自己从壁纸取的，现在交给 miuix）。
+ * 注意它给出来的 `surface` **不是**纯黑，是壁纸派生出来的一档近黑深灰
+ * （本机实测 `#141519`）。所以纯黑不能靠"miuix 深色本来就是黑"来保证，
+ * 得自己压 —— 见下面的 [pureBlack]。
  *
- * ## 关于纯黑
- *
- * v1.1.2 那句"像素不发光"在这一版仍然成立（页面底 = `surface` = 黑），
- * 但**不再由这里保证**，而是 miuix 配色的既定结果。
- * P12 会加一个"不发光开关"（纯黑 ↔ 柔和深灰），届时用
- * `MiuixTheme(colors = controller.currentColors().copy(...))` 做，不用改这一层。
+ * @param pureBlack 不发光开关。开（默认）时把页面底压到纯黑，像素不点亮；
+ *   关掉就是 miuix 原样给的那档柔和深灰。
  */
 @Composable
-fun NoSeMoreHealthTheme(content: @Composable () -> Unit) {
+fun NoSeMoreHealthTheme(
+    pureBlack: Boolean = true,
+    content: @Composable () -> Unit
+) {
     // remember 一次就够：ThemeController 内部是 mutableState，壁纸变了由
     // currentColors() 重组带回，不需要重建 controller。
     val controller = remember { ThemeController(colorSchemeMode = ColorSchemeMode.MonetDark) }
 
     MiuixTheme(controller = controller) {
-        MaterialTheme(
-            colorScheme = MiuixTheme.colorScheme.toMaterial3(),
-            typography = Typography,
-            content = content
-        )
+        val base = MiuixTheme.colorScheme
+        val colors = remember(base, pureBlack) { if (pureBlack) base.unlit() else base }
+
+        /*
+         * 这里必须再套一层 `MiuixTheme(colors = …)`，不能拿它替掉外面那层。
+         *
+         * 两个重载做的事不一样：`MiuixTheme(controller = …)` 会把 `LocalColorSchemeMode`
+         * 也供下去，`MiuixTheme(colors = …)` **不供**。少了这个，`MiuixTheme.isDynamicColor`
+         * 就成了 false —— 而玻璃那一整套材质、卡片填充、导航指示色、对话框按钮的着色
+         * 全都按它分了两条分支。实测直接用 colors 重载：卡片填充从 `(40,40,44)` 掉到
+         * `(19,19,19)`、导航指示从偏蓝 `(54,57,66)` 变成中性灰 `(52,52,52)`，
+         * 等于把 P4–P11 确认过的观感悄悄换了一套。
+         *
+         * 套在里层就没这个问题：`LocalColors` 被内层覆盖成压过色的那一份，
+         * 而 `LocalColorSchemeMode` 没有内层来源，继续用外层的 MonetDark。
+         */
+        MiuixTheme(colors = colors) {
+            MaterialTheme(
+                colorScheme = MiuixTheme.colorScheme.toMaterial3(),
+                typography = Typography,
+                content = content
+            )
+        }
     }
 }
 
 /**
- * 把一套深色方案压到 OLED 黑上。
+ * 把页面底压到纯黑。
  *
- * **当前未使用。** 保留是因为 P12 的"不发光开关"要用同一套判据：只压"面"、不压卡片，
- * 否则卡片和页面底就分不出来，界面会塌成一块黑板。
+ * **只压"面"，不压卡片。** `surfaceContainer` / `surfaceContainerHigh` /
+ * `surfaceContainerHighest` 那一串是卡片的填充，miuix 深色里它们挤在 40～45 灰阶；
+ * 连它们一起压黑，卡片就和页面底糊成一块黑板，界面上只剩文字浮着。
+ * 压 `surface` 一个槽就够：页面底、Scaffold 容器、玻璃背板的兜底色、
+ * 以及 M3 那套里的 `background` / `surface`，全都从它派生（见 [toMaterial3]）。
  *
- * 注意 P12 的实现对象不是这里的 M3 [ColorScheme]，而是 miuix 的 `Colors`——
- * 那时这个函数要么改成 `Colors.copy(...)` 的等价写法，要么直接删除。
- * 留着它是为了不丢掉"哪四个槽该压"这条判断。
+ * `background`（miuix 的 #242424）不用动：它在这个 app 里不承担容器，
+ * 只参与点击涟漪的取色。
  */
-@Suppress("unused")
-private fun ColorScheme.onOled(): ColorScheme = copy(
-    background = Color.Black,
-    surface = Color.Black,
-    surfaceContainerLowest = Color.Black,
-    surfaceDim = Color.Black,
-    scrim = Color.Black
+private fun Colors.unlit(): Colors = copy(
+    surface = Color.Black
 )

@@ -423,6 +423,26 @@ fun SettingsScreen(
             }
         }
 
+        // ---------- 外观 ----------
+        SmallTitle("外观", insideMargin = SectionTitle)
+
+        GlassCard(Modifier.fillMaxWidth()) {
+            BasicComponent(
+                title = "不发光",
+                summary = if (settings.pureBlack) {
+                    "页面底压到纯黑，OLED 像素不点亮"
+                } else {
+                    "近黑深灰，卡片和页面底分得更清"
+                },
+                endActions = {
+                    Switch(
+                        checked = settings.pureBlack,
+                        onCheckedChange = { on -> vm.update { it.copy(pureBlack = on) } }
+                    )
+                }
+            )
+        }
+
         // ---------- 关于 ----------
         SmallTitle("关于", insideMargin = SectionTitle)
 
