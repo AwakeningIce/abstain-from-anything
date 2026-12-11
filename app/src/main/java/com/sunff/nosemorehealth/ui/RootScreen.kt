@@ -3,8 +3,7 @@ package com.sunff.nosemorehealth.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,12 +25,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,14 +52,18 @@ import com.sunff.nosemorehealth.ui.profile.StartProfileSheet
 import com.sunff.nosemorehealth.ui.rescue.RescueScreen
 import com.sunff.nosemorehealth.ui.settings.SettingsScreen
 import com.sunff.nosemorehealth.ui.stats.StatsScreen
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen as MiuixHome
 import top.yukonga.miuix.kmp.icon.symbol.NotesFill
@@ -144,19 +153,33 @@ private fun glassBarBottomGap(): Dp {
  * 这样和另外三个页签看不出接缝。
  */
 @Composable
-private fun BarTitle(text: String, onClick: (() -> Unit)?) {
-    val interaction = remember { MutableInteractionSource() }
+private fun BarTitle(
+    text: String,
+    onClick: (() -> Unit)?,
+    collapseProgress: () -> Float
+) {
+    // 折叠进度每次重组都是个新 lambda，指针输入只起一次，得让它读到最新的那个。
+    val progress by rememberUpdatedState(collapseProgress)
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
+            // 展开态这一行是空的（大标题在下面两行），小标题得跟着折叠进度淡进来。
+            // 读进度放在绘制阶段：滚动时每帧都要改透明度，走组合的话整棵树会被重组。
+            .graphicsLayer {
+                alpha = (collapseProgress() * 3f).coerceIn(0f, 1f)
+            }
             .then(
                 if (onClick != null) {
                     // 不给涟漪：只在文字上按一下，铺一层灰色反而像按坏了一个按钮。
-                    Modifier.clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = onClick
-                    )
+                    //
+                    // 透明的时候不能点：展开态这行是空的，若还接点击，用户点大标题
+                    // 上方那片空白会莫名弹出档案面板。阈值跟 miuix 自己显示小标题的
+                    // 节奏一致（collapsedFraction * 3 到 1 才算「看得见」）。
+                    Modifier.pointerInput(onClick) {
+                        detectTapGestures {
+                            if (progress() > 0.3f) onClick()
+                        }
+                    }
                 } else {
                     Modifier
                 }
@@ -287,6 +310,25 @@ fun RootScreen(rescueTicket: Int = 0) {
         Tab.SETTINGS -> settingsScroll
     }
 
+    // 折叠大标题的滚动行为。
+    //
+    // 必须一页一份，不能共用：`heightOffsetLimit` 是「这一屏的大标题区域有多高」，
+    // 四屏的大标题行数不同、内容起点也不同，共用一个会被最后测量到的那个高度顶掉，
+    // 切页时还会把上一页的折叠进度带过来（表现为新页面一进来就是折叠态）。
+    //
+    // 这些 state 由 `MiuixScrollBehavior` 内部的 `rememberTopAppBarState()` 保管，
+    // 进程内切 tab 回来时折叠进度还在，和滚动位置一致。
+    val homeBehavior = MiuixScrollBehavior()
+    val statsBehavior = MiuixScrollBehavior()
+    val journalBehavior = MiuixScrollBehavior()
+    val settingsBehavior = MiuixScrollBehavior()
+    val currentBehavior = when (tab) {
+        Tab.HOME -> homeBehavior
+        Tab.STATS -> statsBehavior
+        Tab.JOURNAL -> journalBehavior
+        Tab.SETTINGS -> settingsBehavior
+    }
+
     // miuix 的字形是 `VariableSymbol`（可变字形），`GlassNavigationItem` 只吃
     // `ImageVector`，所以要 `toImageVector()` 固化一份。固化要解一遍轮廓数据，
     // 不能每次重组都做，`remember` 一次。
@@ -332,20 +374,44 @@ fun RootScreen(rescueTicket: Int = 0) {
                         // 所以这条判断决定了磨砂带什么时候浮现。
                         isContentScrolled = currentScroll.canScrollBackward,
                         backdrop = backdrop,
-                        // 这一屏是应用外壳，不做展开大标题：首页顶上已经有一个 56sp 的天数，
-                        // 再压一个 40sp 的大标题上去，屏幕上三分之一全是字。
-                        expandable = false,
+                        // 折叠大标题：展开态是下面那行 32sp 的大字，滚起来折进紧凑顶栏。
+                        // 首页的大标题放类目名 —— 这一屏正文顶上还有 56sp 的天数，
+                        // 大标题再写一遍「首页」等于什么都没说。
+                        expandable = true,
+                        largeTitle = if (tab == Tab.HOME) homeTitle(active) else tab.label,
+                        // 副标题先留空：迁移期不加新文案，等文案定了一起补。
+                        // `TopAppBarLayout` 对空副标题会退回 `LargeTitleBottomPadding`，
+                        // 不会留下一条空行。
+                        scrollBehavior = currentBehavior,
                         progressiveBlur = true,
                         navigationIcon = {
                             BarTitle(
                                 text = if (tab == Tab.HOME) homeTitle(active) else tab.label,
-                                // 只有首页的标题能点（点开档案面板）。
+                                // 折叠态这一行才看得见（展开态 alpha 是 0），所以它仍然是
+                                // 「顺手再点一下」的入口；展开态的入口在右边那个按钮上。
                                 onClick = if (tab == Tab.HOME) {
                                     { profileSheet = true }
                                 } else {
                                     null
-                                }
+                                },
+                                collapseProgress = { currentBehavior.state.collapsedFraction }
                             )
+                        },
+                        actions = {
+                            // 展开态没有可点的文字（大标题只是 Text），所以换段这个动作
+                            // 得有个常驻的按钮。只在首页出现：另外三屏没有可切的东西。
+                            if (tab == Tab.HOME) {
+                                GlassIconButton(onClick = { profileSheet = true }) {
+                                    Icon(
+                                        imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                                        contentDescription = "换一段",
+                                        // 字形库里没有向下的 V，只有 ChevronForward 这个「>」，
+                                        // 转 90° 就是下拉箭头。
+                                        modifier = Modifier.size(24.dp).rotate(90f),
+                                        tint = MiuixTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                         }
                     )
                 },
@@ -368,6 +434,9 @@ fun RootScreen(rescueTicket: Int = 0) {
                     Box(
                         Modifier
                             .fillMaxSize()
+                            // 折叠顶栏靠这条连接：一次滚动的第一段位移被它吃掉，
+                            // 换成顶栏的折叠进度，剩下的才落到内容上。
+                            .nestedScroll(currentBehavior.nestedScrollConnection)
                             .padding(bottom = inner.calculateBottomPadding())
                     ) {
                         val topPadding = inner.calculateTopPadding()

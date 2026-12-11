@@ -71,7 +71,7 @@ fun JournalScreen(
             .padding(horizontal = 16.dp)
     ) {
         // 顶栏那份留白进滚动内侧：内容从玻璃顶栏底下穿过去（同首页）。
-        Spacer(Modifier.height(topPadding + 8.dp))
+        Spacer(Modifier.height(topPadding + 16.dp))
 
         Text(
             text = if (ui.unconfirmed > 0) {

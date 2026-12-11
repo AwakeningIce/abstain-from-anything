@@ -161,7 +161,8 @@ fun SettingsScreen(
             .padding(horizontal = PagePadding)
     ) {
         // 顶栏那份留白进滚动内侧：往下滚时「预警」这张卡会从玻璃顶栏底下穿过去。
-        Spacer(Modifier.height(topPadding))
+        // 大标题下面留一口气：0 的话展开态「设置」两个字几乎是贴着「预警」的。
+        Spacer(Modifier.height(topPadding + 10.dp))
 
         // ---------- 预警 ----------
         SmallTitle("预警", insideMargin = SectionTitle)
