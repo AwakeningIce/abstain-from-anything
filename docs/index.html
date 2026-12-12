@@ -366,7 +366,7 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="reveal">
-        <span class="kicker"><span class="dot"></span>beta-2.07 · 数据留在本机的 Android 习惯记录器</span>
+        <span class="kicker"><span class="dot"></span>1.6.0 · 数据留在本机的 Android 习惯记录器</span>
         <h1>戒任何，<br><span>别骗自己。</span></h1>
         <p class="lead">给一件你不太想跟别人说的习惯用。装上就能记，不用注册，数据都待在你手机里。花哨东西做得少，规矩倒有一条：记录能改，改一次就在链上留一道痕。</p>
         <div class="no-lock reveal"><b>它不锁手机。</b> <span>锁机能挡住眼前一次冲动，练不出你自己的克制。真被锁得难受，人一烦就卸载，连记录一起扔了。克制得由你自己长出来，它管的是把账记清楚，选择权留给你。</span></div>
@@ -535,7 +535,7 @@
         <article class="install-card reveal">
           <div class="tag">PATH 01 / RELEASES</div>
           <h3>用 Releases 里的包</h3>
-          <p>下载 <code style="font-family:var(--mono);font-size:12px">abstain-from-anything-beta-2.07.apk</code>，8.8 MB，签名方案 v2。省事，签名在我这儿；新版能在设置里检查、下载、安装。</p>
+          <p>下载 <code style="font-family:var(--mono);font-size:12px">abstain-from-anything-1.6.0.apk</code>，8.8 MB，签名方案 v2。省事，签名在我这儿；新版能在设置里检查、下载、安装。</p>
           <a class="text-link" href="https://github.com/AwakeningIce/abstain-from-anything/releases/latest" target="_blank" rel="noopener noreferrer">去 Releases 下载 ↗</a>
         </article>
         <article class="install-card reveal">
@@ -548,11 +548,11 @@
       <div class="verify reveal">
         <div class="verify-head"><b>装之前核对这两样</b><span>想确认包没被人动过，看这里</span></div>
         <div class="verify-row">
-          <code>sha256sum abstain-from-anything-beta-2.07.apk<br>5477f20a817f510571e43cd34cfde3341870e1527f129ff0291a6b08d9ac8a21</code>
-          <button class="copy" type="button" data-copy="5477f20a817f510571e43cd34cfde3341870e1527f129ff0291a6b08d9ac8a21">复制</button>
+          <code>sha256sum abstain-from-anything-1.6.0.apk<br>90e7891ec2891bce28e99a500ce0dd01d26f9fce155a53ab423718f28f53461b</code>
+          <button class="copy" type="button" data-copy="90e7891ec2891bce28e99a500ce0dd01d26f9fce155a53ab423718f28f53461b">复制</button>
         </div>
         <div class="verify-row">
-          <code>apksigner verify --print-certs abstain-from-anything-beta-2.07.apk<br>b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653</code>
+          <code>apksigner verify --print-certs abstain-from-anything-1.6.0.apk<br>b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653</code>
           <button class="copy" type="button" data-copy="b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653">复制</button>
         </div>
         <div class="verify-foot">指纹对不上，别装。自己构建的话 sha256 肯定跟这里不一样，签名块里带着构建时间戳；跨构建能比的是签名证书指纹。应用内更新下载完也会按 release 里的 sha256 对账，对不上直接丢掉。Android 12L 及以下装不了（minSdk 33），先在旧系统上导出快照。</div>
@@ -567,7 +567,7 @@
         <h2>有几件事得提前讲明白。</h2>
       </div>
       <div class="limits">
-        <div class="limit reveal"><h3>真机长期表现还没验证过</h3><p>完整流程是在模拟器里跑通的，算法层和哈希链有 87 个单元测试。beta-2.07 就当体验版看，四条真机验收（连用 7 天 / 断电不丢 / 预警 ±2 分钟 / 改动留痕）还空着。</p></div>
+        <div class="limit reveal"><h3>真机长期表现还没验证过</h3><p>完整流程是在模拟器里跑通的，算法层和哈希链有 87 个单元测试。1.6.0 只是版本号不再带 beta，四条真机验收（连用 7 天 / 断电不丢 / 预警 ±2 分钟 / 改动留痕）还空着。</p></div>
         <div class="limit reveal"><h3>换设备就断档</h3><p>数据留在本机，系统备份也关着。卸载、刷机、丢手机，记录就没了。有个明文 JSON 快照能导出，记得别扔进会自动上云的文件夹。</p></div>
         <div class="limit reveal"><h3>国产 ROM 得手动放行</h3><p>MIUI / ColorOS / 鸿蒙 / OriginOS 上，自启动和忽略电池优化要自己打开，不然精确闹钟会被系统干掉。设置页里能看到这三项权限到底开没开。</p></div>
         <div class="limit reveal"><h3>签名丢了就麻烦</h3><p>密钥在我这儿，万一丢了，以后的更新就装不上，只能卸载重装，数据也跟着清掉。更稳妥的办法是自己签一份，密钥握在自己手里，这事就不用惦记了。</p></div>
@@ -595,7 +595,7 @@
     </div>
     <div class="footer-bottom">
       <span>不用账号 · 默认不联网 · 不放广告 · 也没打算拿它做生意</span>
-      <span>个人项目 · beta-2.07</span>
+      <span>个人项目 · 1.6.0</span>
     </div>
   </div>
 </footer>

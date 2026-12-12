@@ -19,26 +19,26 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 | 装法 | 怎么做 | 代价 |
 |---|---|---|
-| 用 Releases 里的包 | 下载 `abstain-from-anything-beta-2.07.apk` | 快；签名在我手上，新版能在应用内自查自装 |
+| 用 Releases 里的包 | 下载 `abstain-from-anything-1.6.0.apk` | 快；签名在我手上，新版能在应用内自查自装 |
 | 自己构建并签名 | 见 [自己打包和签名](#自己打包和签名) | 麻烦一次；签名在你手上，更新不看任何人 |
 
 ### 这个包是什么
 
-- **beta-2.07**（`versionCode 7`），构建自 commit `8b086e9`，工作树干净，没有本地改动。
+- **1.6.0**（`versionCode 8`），构建自 commit `5afbf8e`，工作树干净，没有本地改动。
 - **Android 13 及以上**（`minSdk 33`，`targetSdk 37`）。这一版把最低版本从 Android 8.0 抬到了 13，
   理由见[为什么门槛变成 Android 13](#为什么门槛变成-android-13)。**Android 12L 及以下的设备装不上**，
   数据仍然能带走：先在旧版里导出快照。
-- **8.8 MB**（9,177,726 字节）。没有 native 库。第三方依赖只有 miuix（Apache-2.0，玻璃与组件）
+- **8.8 MB**（9,177,714 字节）。没有 native 库。第三方依赖只有 miuix（Apache-2.0，玻璃与组件）
   和 AndroidX / Compose，没有统计 SDK、没有广告、没有崩溃上报。
 - 签名方案 v2，证书 `CN=NSMH, OU=Personal, O=Personal, L=Local, ST=Local, C=CN`。
 
 **装之前核对两样东西**（别跳过，这是唯一能分辨"是不是这个包"的办法）：
 
 ```bash
-sha256sum abstain-from-anything-beta-2.07.apk
-# 5477f20a817f510571e43cd34cfde3341870e1527f129ff0291a6b08d9ac8a21
+sha256sum abstain-from-anything-1.6.0.apk
+# 90e7891ec2891bce28e99a500ce0dd01d26f9fce155a53ab423718f28f53461b
 
-apksigner verify --print-certs abstain-from-anything-beta-2.07.apk
+apksigner verify --print-certs abstain-from-anything-1.6.0.apk
 # 证书 SHA-256 指纹：b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653
 ```
 
@@ -46,7 +46,7 @@ apksigner verify --print-certs abstain-from-anything-beta-2.07.apk
 任何人都能改这个包再重签一次，指纹是唯一能分辨的办法。
 
 **如果你自己构建，上面那个 sha256 一定对不上，这是正常的。** APK 的签名块里带着构建时刻的时间戳，
-同一份源码构建两次，字节也不会一样（我实测过：同一个 commit，两次构建大小都是 9,177,726 字节，
+同一份源码构建两次，字节也不会一样（我实测过：同一个 commit，两次构建大小都是 9,177,714 字节，
 sha256 却不同）。能跨构建对比的是**签名证书指纹**和下面那些钉死的依赖版本，不是文件摘要。
 sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 
@@ -74,7 +74,12 @@ sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 下完先按 release 里的 `sha256` 对账，对不上直接丢弃、不给你装——这条比签名更重要，
 签名只能证明"和已装的是同一个人签的"，挡不住下载路上被换包。
 
-**从 v1.5.0 升到 beta-2.07 没有额外条件**：`minSdk` 没变，签名没变，能直接盖装。
+**从 v1.5.0 升到 1.6.0 没有额外条件**：`minSdk` 没变，签名没变，能直接盖装。
+
+**手上如果是 beta-2.07，得手动装这一次。** 测试包的版本号不是 `x.y.z`，没法跟正式版排先后，
+应用内只告诉你"远端正式版是 1.6.0、你现在是测试包"，不给安装按钮——把 beta 用户推回正式版
+这件事该你自己决定，不该是弹窗里一个手滑就点的按钮。下载 APK 盖上就行（`versionCode` 8 > 7）；
+从 1.6.0 往后，应用内更新照常。
 
 **从 v1.1.2 升到 v1.5.0 多一道条件：设备得是 Android 13 及以上。** 包本身能盖装（签名没变），
 但系统会以 `INSTALL_FAILED_OLDER_SDK` 拒绝——这不是签名的问题，是这一版抬了最低版本。
@@ -85,8 +90,9 @@ sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 
 ### 两句丑话
 
-- **只在模拟器上跑通过完整流程，没有 7×24 真机记录。** 这是 beta-2.07，不是"稳定版"，
-  四条真机验收（连用 7 天 / 断电不丢 / 预警 ±2 分钟 / 改动留痕）还没有人对它做过。
+- **只在模拟器上跑通过完整流程，没有 7×24 真机记录。** 1.6.0 是正式版，但这个"正式"只说明
+  版本号不再带 beta：四条真机验收（连用 7 天 / 断电不丢 / 预警 ±2 分钟 / 改动留痕）
+  还没有人对它做过。
 - **签名丢了就散了。** 这把密钥只在我这儿，丢了以后任何更新都装不上去，只能卸载重装，
   本地数据跟着一起没。所以我更建议你自己签一份：密钥在你手里，这条风险就不存在了。
 
@@ -164,7 +170,7 @@ v1.5.0 把整套界面换成了 miuix（MIUI / HyperOS 那套组件库）：顶�
 换皮的目的很实际——原来那套界面读起来像「一个表单」，而这一屏真正该给人的是「今天的状态」。
 数字还是那些数字，但现在是先看到状态，再去看表格。
 
-v1.5.0 之后是几轮 beta，动的都是"入口在哪、改一个字要几步"：
+v1.5.0 之后跑了几轮 beta（beta-2.01 到 2.07），动的都是“入口在哪、改一个字要几步”。这批改动在 **1.6.0** 一次性转正，下面这些都已经在那个正式包里：
 
 - **破戒记录可改**：先能改时刻（beta-2.01），再能改日期（beta-2.04），限最近 3 天，改动进链留痕。
   改时间的面板在 beta-2.07 里重做过一次：日期按**日历日**选、滚轮是 00–23，凌晨 1 点才选得到
@@ -290,7 +296,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | miuix | 0.9.5-`16612b4c`-SNAPSHOT（本机 `publishToMavenLocal` 灌进去的，见下一步） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 7 / beta-2.07 |
+| versionCode / versionName | 8 / 1.6.0 |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝，miuix 又要求 37.2，报错信息不会告诉你缺的是 minor 版本。
@@ -345,7 +351,7 @@ keyPassword=你的密钥口令
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-产物在 `app/build/outputs/apk/release/app-release.apk`，约 **8.8 MB**（9,177,726 字节）。
+产物在 `app/build/outputs/apk/release/app-release.apk`，约 **8.8 MB**（9,177,714 字节）。
 同版本的 debug 包是 42.6 MB——差的是 R8 优化，不是功能。比 v1.1.2 大了约 6.8 MB（2.0 → 8.7），
 基本都花在 miuix 上：可变图标符号库、玻璃材质的渲染层，还有它自己那套主题与组件。
 
@@ -361,7 +367,7 @@ apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ## 边界
 
 - **还没有经过长期真机验证。** 目前是在模拟器上跑通完整流程，加上 87 个单元测试覆盖算法层与哈希链。
-  Releases 里的 beta-2.07 就是这个状态——不是"稳定版"，不是产品，没有遥测，也没有别人的使用数据。
+  Releases 里的 1.6.0 就是这个状态——版本号是正式版，但它还是个自用工具，没有遥测，也没有别人的使用数据。
 - **没有云同步。** 数据只在本机，系统备份也被关掉了（`allowBackup=false`），
   所以卸载、刷机、丢手机都等于数据永久消失。这是隐私的代价，所以提供了 JSON 快照导出——
   以及导回来的两条路（空库恢复 / 已有档案只读历史），换机不用从零开始，但也换不回一份被洗过的现状。
