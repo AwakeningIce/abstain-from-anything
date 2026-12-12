@@ -32,7 +32,8 @@ android {
         // 所以从 6 起。beta 包一律用 6，不往后占号；正式版发布时再递增。
         versionCode = 6
         // beta-2.xx：这是 1.5.0 之后的第一轮体验测试包。
-        versionName = "beta-2.01"
+        // 2.01 → 2.02：修统计页内容起点被冻成折叠态、卡片标题压在分段条底下。
+        versionName = "beta-2.02"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

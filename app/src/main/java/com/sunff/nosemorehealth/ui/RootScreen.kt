@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
@@ -302,6 +303,27 @@ fun RootScreen(rescueTicket: Int = 0) {
         Tab.SETTINGS -> settingsBehavior
     }
 
+    // 切「画像 / 记录」时，把顶栏的折叠进度对齐到新子页的滚动位置。
+    //
+    // 两个子页各有一条独立的长滚，却共用同一个 `statsBehavior`：画像滚到一半切过去、
+    // 记录还停在顶上，顶栏就留着「已经滚下去了」的折叠量 —— 内容按展开态留白、顶栏是折的，
+    // 中间空出一整块（正好等于折叠高度 52dp）；反过来（切到一条滚着的子页）则会让内容
+    // 直接钻到顶栏底下。
+    //
+    // 折叠量和滚动量本来一一对应，换页时补一次就对齐了：**内容只要滚过 1px，顶栏就一定是
+    // 完全折叠** —— miuix 的嵌套滚动是先把顶栏折完，剩下的位移才交给内容；反过来内容在顶上，
+    // 顶栏就该展开。所以这里只有两档，不用去算「折了多少」。
+    //
+    // 等 `heightOffsetLimit` 量出来再动手：冷启动第一帧它是 0，照着它设等于强制展开，
+    // 会把进程恢复后「内容已经滚下去了」的那一页顶到顶栏底下。
+    LaunchedEffect(statsTab, statsBehavior.state.heightOffsetLimit) {
+        val limit = statsBehavior.state.heightOffsetLimit
+        if (limit != 0f) {
+            val scrolled = if (statsTab == 0) statsScroll.value else statsTimelineScroll.value
+            statsBehavior.state.heightOffset = if (scrolled > 0) limit else 0f
+        }
+    }
+
     // miuix 的字形是 `VariableSymbol`（可变字形），`GlassNavigationItem` 只吃
     // `ImageVector`，所以要 `toImageVector()` 固化一份。固化要解一遍轮廓数据，
     // 不能每次重组都做，`remember` 一次。
@@ -422,27 +444,71 @@ fun RootScreen(rescueTicket: Int = 0) {
                         // 于是内容先跳 52dp，下一帧再跳回来。日志实测：
                         // `tab=STATS inner=126.4 top=74.4` → `tab=STATS inner=178.6 top=126.6`。
                         //
-                        // 改成把「不含分段条时的顶栏高度」冻住：它只在非统计页采样，
-                        // 统计页直接用冻住的那个值。四屏的内容起点从此是同一个常量，
-                        // 切页时一个像素都不动；统计页自己再把分段条那一块加回来。
+                        // 改成把「展开态顶栏 + 状态栏」冻成常量 `baseTop`：四屏的内容起点
+                        // 从此是同一个值，切页时一个像素都不动；统计页自己再把分段条那块加回来。
+                        // 关键是 `inner` 给的是**当前**高度，会随折叠在 74.4 ↔ 126.4 之间变，
+                        // 所以采样只在顶栏展开时做 —— 见下面的 `SideEffect`。
                         var baseTop by remember { mutableStateOf(Dp.Unspecified) }
                         var prevTab by remember { mutableStateOf(currentTab) }
                         val measuredTop = inner.calculateTopPadding()
+                        // 还没采到基准时（冷启动第一帧、或进程被回收后恢复到某一页的滚动位置）
+                        // 先用「当前高度 + 折进去的那一截」顶上 —— 两者相加就是这一页展开态的
+                        // 真实高度。进程恢复那条路尤其需要：`measured` 此时是折叠态，直接用会让
+                        // 内容整体高 52dp，等用户滚回顶部才「咔」地跳一下。
+                        //
+                        // 这个读法只在没有基准的那一两帧发生，平时走不到 —— `heightOffset`
+                        // 是每帧都变的滚动量，在组合期常读会让这一整块跟着滚动反复重组。
+                        val density = LocalDensity.current
+                        fun expandedFallback(measured: Dp): Dp {
+                            val px = currentBehavior.state.heightOffset
+                            return if (px.isNaN()) {
+                                measured
+                            } else {
+                                measured + with(density) { (-px).toDp() }
+                            }
+                        }
                         val topPadding = when {
                             baseTop != Dp.Unspecified -> baseTop
                             // 冷启动就落在统计页（没采过样）：这一帧的 measured 里已经含分段条，
-                            // 先把它减掉顶上，等离开统计页再采样。
-                            currentTab == Tab.STATS -> measuredTop - StatsTabBlock
-                            else -> measuredTop
+                            // 先把它减掉顶上，等顶栏展开后再采样。
+                            currentTab == Tab.STATS -> expandedFallback(measuredTop) - StatsTabBlock
+                            else -> expandedFallback(measuredTop)
                         }
-                        // 只在与切页无关的稳定帧采样：切页那一帧 measured 还是上一页的顶栏高度
-                        // （Scaffold 的 contentPadding 在布局阶段才写），拿它当基准会把 52dp 的
-                        // 误差冻进去 —— 回首页时内容会先掉下去再弹回来，那就是「闪一下」。
+                        // 采样基准：**只在顶栏完全展开时采**。
+                        //
+                        // 这里踩过两次坑，第二次是 beta-2.01 的统计页：
+                        //
+                        // ① 切页那一帧 `measured` 还是上一页的顶栏高度（Scaffold 的 contentPadding
+                        //    在布局阶段才写），在这一帧采样会把 52dp 的误差冻进去 —— 回首页时内容
+                        //    先掉下去再弹回来，就是「闪一下」。所以要求 `prevTab == currentTab`。
+                        // ② 更糟的是上一版「不在统计页就采」：首页滚到一半时顶栏是折叠态（74dp），
+                        //    这个高度被当成基准冻住；统计页的顶栏比它高 52dp（多一条分段控件），
+                        //    内容起点于是整体少了 52dp —— 第一张卡的标题被压在「画像 / 记录」底下，
+                        //    往回滚到顶部也翻不出来，因为基准冻住了、不会自己改回来。
+                        //
+                        // 折叠位移在 `state.heightOffset` 里（px，0 = 展开，负值是折进去的那一截）。
+                        // 只在它为 0 时采样，采到的就一定是「状态栏 + 展开态顶栏」这个真实起点；
+                        // 四屏的这个值本来就一样（同一套大标题字号、同一个折叠高度），统计页那
+                        // 一块分段条由本页自己加回去。`measuredTop > 0` 是冷启动第一帧的守卫：
+                        // 那时 `inner` 还是默认的 0，采进去会让内容顶到状态栏上。
                         SideEffect {
-                            if (currentTab != Tab.STATS && prevTab != Tab.STATS &&
-                                baseTop != measuredTop
-                            ) {
-                                baseTop = measuredTop
+                            val settled = prevTab == currentTab
+                            val offset = currentBehavior.state.heightOffset
+                            val expanded = !offset.isNaN() && offset >= -0.5f
+                            if (settled && expanded && measuredTop > 0.dp) {
+                                val sample = if (currentTab == Tab.STATS) {
+                                    measuredTop - StatsTabBlock
+                                } else {
+                                    measuredTop
+                                }
+                                // 非统计页采到的就是四屏共用的基准，随时更新；统计页只在还没有
+                                // 基准时补采一次 —— 它的 52dp 是减出来的，和另外三屏会有零点几
+                                // dp 的差，反复采会把内容推得来回动一个像素。
+                                if (baseTop == Dp.Unspecified ||
+                                    (currentTab != Tab.STATS && baseTop != sample)
+                                ) {
+                                    baseTop = sample
+                                }
                             }
                             prevTab = currentTab
                         }
