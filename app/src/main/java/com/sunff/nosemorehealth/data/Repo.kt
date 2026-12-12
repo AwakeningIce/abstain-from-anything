@@ -14,7 +14,8 @@ import org.json.JSONArray
 
 /**
  * 数据访问的唯一入口。
- * 对外的写操作只有三个：记破戒、记欲望、写日志 —— 并且都没有对应的撤销方法。
+ * 对外的改动只有四件：记破戒、**改破戒的发生时刻**、记欲望、写日志 ——
+ * 后三件与正文相关的都不可撤销；改时刻是唯一的"更正"，并且会在链上留一条记录。
  *
  * v2 起所有记录都挂在一条「档案」上：换类目不是切换视图，而是结束一段、开始一段。
  */
@@ -366,6 +367,39 @@ class Repo(private val db: AppDatabase) {
         id
     }
 
+    /**
+     * 改一条破戒记录的发生时刻。返回是否真的改了。
+     *
+     * 边界是**同一个切日**：只允许在这一天里（04:00 到次日 03:59）挪，不能跨到前一天。
+     * 跨天会改写天数那套账，那是另一件事（补记），不该藏在「改个时间」里。
+     * 今天那条再额外夹一次「不能到未来」。
+     *
+     * 正文、标签、地点一个字都不动；库里只有 `UPDATE relapse SET occurredAt` 这一条更新通道。
+     * 改完追加一条 `relapse-time` 更正进链 —— 原插入条目的摘要按当时那一刻算的，
+     * 不留下这条更正，链就会被判成"被数据库层面改过"。
+     */
+    suspend fun amendRelapseTime(id: Long, requestedAt: Long): Boolean = db.withTransaction {
+        val row = relapses.byId(id) ?: return@withTransaction false
+        if (row.granularity != Granularity.EVENT) return@withTransaction false
+
+        val day = DayCut.dayIndexOf(row.occurredAt)
+        val lower = DayCut.startMillisOf(day)
+        val upper = minOf(DayCut.startMillisOf(day + 1) - 1, System.currentTimeMillis())
+        val at = requestedAt.coerceIn(lower, upper)
+        if (at == row.occurredAt) return@withTransaction false
+
+        if (relapses.updateOccurredAt(id, at) == 0) return@withTransaction false
+
+        val now = System.currentTimeMillis()
+        appendIntegrity(
+            type = RelapseTimeEdit.typeOf(row.occurredAt, at, now),
+            recordId = id,
+            payload = HashChain.payloadOfRelapseTime(id, row.occurredAt, at, now),
+            at = now
+        )
+        true
+    }
+
     suspend fun recordUrge(
         occurredAt: Long,
         outcome: String,
@@ -413,7 +447,13 @@ class Repo(private val db: AppDatabase) {
         id
     }
 
-    private suspend fun appendIntegrity(type: String, recordId: Long, payload: String) {
+    private suspend fun appendIntegrity(
+        type: String,
+        recordId: Long,
+        payload: String,
+        /** 与 payload 里用的时刻**必须是同一个值**，差一毫秒摘要就对不上。 */
+        at: Long = System.currentTimeMillis()
+    ) {
         val prev = integrity.last()?.hash ?: HashChain.genesis()
         integrity.insert(
             IntegrityEntity(
@@ -421,7 +461,7 @@ class Repo(private val db: AppDatabase) {
                 recordId = recordId,
                 prevHash = prev,
                 hash = HashChain.link(prev, payload),
-                createdAt = System.currentTimeMillis(),
+                createdAt = at,
                 payloadVersion = PayloadVersion.V2
             )
         )
@@ -450,8 +490,11 @@ class Repo(private val db: AppDatabase) {
      * 一条本来完好的历史链会"看起来断了"——所以版本分派不是洁癖，是迁移能不能验收的前提。
      */
     suspend fun isChainIntact(): Boolean {
+        val chain = integrity.all()
+        // 改过时间的记录：库里是新时刻，链按当初那一刻算过 —— 先还原，否则合法更正要被误判。
+        val replay = occurredAtReplayOf(chain)
         var prev = HashChain.genesis()
-        for (row in integrity.all()) {
+        for (row in chain) {
             if (row.prevHash != prev) return false
             val payload = when {
                 row.recordType.startsWith(ChainTypes.MIGRATION) -> {
@@ -463,10 +506,22 @@ class Repo(private val db: AppDatabase) {
                     if (head.length != 64) return false
                     HashChain.payloadOfImport(head, row.createdAt)
                 }
+                row.recordType.startsWith(ChainTypes.RELAPSE_TIME) -> {
+                    val (from, to, at) = RelapseTimeEdit.parse(row.recordType) ?: return false
+                    HashChain.payloadOfRelapseTime(row.recordId, from, to, at)
+                }
                 row.recordType == "profile" ->
                     profiles.byId(row.recordId)?.let { HashChain.payloadOfProfile(it) }
-                row.recordType == "relapse" ->
-                    relapses.byId(row.recordId)?.let { HashChain.payloadOf(it, row.payloadVersion) }
+                row.recordType == "relapse" -> {
+                    val relapse = relapses.byId(row.recordId) ?: return false
+                    val seen = replay[relapse.id]
+                    // 有更正，库里的时刻却不等于最后一次更正的结果 —— 绕开链改过。
+                    if (seen != null && relapse.occurredAt != seen.latestAt) return false
+                    HashChain.payloadOf(
+                        relapse.copy(occurredAt = seen?.originalAt ?: relapse.occurredAt),
+                        row.payloadVersion
+                    )
+                }
                 row.recordType == "urge" ->
                     urges.byId(row.recordId)?.let { HashChain.payloadOf(it, row.payloadVersion) }
                 row.recordType == "journal" ->

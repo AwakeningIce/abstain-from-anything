@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,10 +45,14 @@ import com.sunff.nosemorehealth.domain.RiskProfile
 import com.sunff.nosemorehealth.domain.RiskWindow
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -90,6 +98,9 @@ fun StatsScreen(
     val vm: StatsViewModel = viewModel()
     val ui by vm.ui.collectAsState()
 
+    // 正在改时刻的那一条。为 null 就是没开面板。
+    var editing by remember { mutableStateOf<RelapseEntity?>(null) }
+
     // 两半各是一条独立的长滚，切换时横向平移；两边的阅读位置互不干扰。
     AnimatedContent(
         targetState = statsTab,
@@ -129,12 +140,27 @@ fun StatsScreen(
                     FactorCard(ui.triggers, ui.places)
                 }
 
-                else -> TimelineCard(ui.relapses, ui.dailyMode)
+                else -> TimelineCard(
+                    relapses = ui.relapses,
+                    dailyMode = ui.dailyMode,
+                    onEditTime = { editing = it }
+                )
             }
 
             Spacer(Modifier.height(28.dp + bottomPadding))
         }
     }
+
+    RelapseTimeSheet(
+        show = editing != null,
+        row = editing,
+        backdrop = backdrop,
+        onDismiss = { editing = null },
+        onConfirm = { at ->
+            editing?.let { vm.amendTime(it.id, at) }
+            editing = null
+        }
+    )
 }
 
 @Composable
@@ -453,7 +479,11 @@ private fun BarGroup(items: List<Pair<String, Int>>) {
 }
 
 @Composable
-private fun TimelineCard(relapses: List<RelapseEntity>, dailyMode: Boolean) {
+private fun TimelineCard(
+    relapses: List<RelapseEntity>,
+    dailyMode: Boolean,
+    onEditTime: (RelapseEntity) -> Unit
+) {
     GlassCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 6.dp)) {
             Text(
@@ -466,7 +496,7 @@ private fun TimelineCard(relapses: List<RelapseEntity>, dailyMode: Boolean) {
                 when {
                     relapses.isEmpty() -> "还没有记录。"
                     dailyMode -> "只读。日结类目一天一条，记的是「哪一天」，不是几点几分。"
-                    else -> "只读。没有编辑和删除入口——这是刻意的。"
+                    else -> "点一条可以改发生时刻。正文和标签不动，改动会写进记录链。"
                 },
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.8f)
@@ -480,7 +510,11 @@ private fun TimelineCard(relapses: List<RelapseEntity>, dailyMode: Boolean) {
                     modifier = Modifier.padding(horizontal = 18.dp)
                 )
             }
-            RelapseRow(row, dailyMode)
+            RelapseRow(
+                row = row,
+                dailyMode = dailyMode,
+                onClick = if (dailyMode) null else ({ onEditTime(row) })
+            )
         }
 
         if (relapses.size > 30) {
@@ -497,7 +531,7 @@ private fun TimelineCard(relapses: List<RelapseEntity>, dailyMode: Boolean) {
 }
 
 @Composable
-private fun RelapseRow(row: RelapseEntity, dailyMode: Boolean) {
+private fun RelapseRow(row: RelapseEntity, dailyMode: Boolean, onClick: (() -> Unit)?) {
     val zoned = Instant.ofEpochMilli(row.occurredAt).atZone(ZoneId.systemDefault())
     val date = DayCut.localDateOf(DayCut.dayIndexOf(row.occurredAt))
     val weekday = "周" + listOf("一", "二", "三", "四", "五", "六", "日")[date.dayOfWeek.value - 1]
@@ -506,13 +540,26 @@ private fun RelapseRow(row: RelapseEntity, dailyMode: Boolean) {
 
     BasicComponent(
         insideMargin = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-        endActions = if (row.backfilled) {
+        onClick = onClick,
+        onClickLabel = if (onClick != null) "改发生时间" else null,
+        endActions = if (row.backfilled || onClick != null) {
             {
-                Text(
-                    "补写",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
-                )
+                if (row.backfilled) {
+                    Text(
+                        "补写",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                    )
+                }
+                if (onClick != null) {
+                    if (row.backfilled) Spacer(Modifier.width(6.dp))
+                    Icon(
+                        imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         } else {
             null

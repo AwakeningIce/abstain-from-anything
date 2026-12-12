@@ -247,6 +247,80 @@ class ChainAuditTest {
         assertEquals("破戒记录 #1 不在链上，但它所属的档案在链上：这一条来路不明", reason)
     }
 
+    /** 在链尾追加一条改时间更正，模拟 `Repo.amendRelapseTime` 写下的那一条。 */
+    private fun withEdit(
+        base: List<IntegrityEntity>,
+        fromAt: Long,
+        toAt: Long,
+        at: Long,
+        recordId: Long = relapse.id
+    ): List<IntegrityEntity> {
+        val prev = base.last().hash
+        val hash = HashChain.link(prev, HashChain.payloadOfRelapseTime(recordId, fromAt, toAt, at))
+        return base + IntegrityEntity(
+            id = base.size + 1L,
+            recordType = RelapseTimeEdit.typeOf(fromAt, toAt, at),
+            recordId = recordId,
+            prevHash = prev,
+            hash = hash,
+            createdAt = at,
+            payloadVersion = PayloadVersion.V2
+        )
+    }
+
+    /**
+     * 改时间是**合法操作**，链必须认。原插入条目按 5_000 算的摘要，
+     * 库里存的是 8_000 —— 校验要从更正条目里把最初的时刻还原出来才不会误判。
+     */
+    @Test
+    fun `改过发生时刻的记录仍然可审计`() {
+        val chain = withEdit(
+            buildChain(listOf(profile), listOf(relapse), listOf(journal)),
+            5_000L, 8_000L, 9_500L
+        )
+        assertNull(ChainAudit.verify(snapshot(relapseRow = relapse.copy(occurredAt = 8_000L), chain = chain)))
+    }
+
+    /** 改多次也一样：最早那条更正的 from 才是当初写下的值。 */
+    @Test
+    fun `改过两次时间仍然可审计`() {
+        val chain = withEdit(
+            withEdit(buildChain(listOf(profile), listOf(relapse), listOf(journal)), 5_000L, 8_000L, 9_500L),
+            8_000L, 9_000L, 9_600L
+        )
+        assertNull(ChainAudit.verify(snapshot(relapseRow = relapse.copy(occurredAt = 9_000L), chain = chain)))
+    }
+
+    /** 有更正条目，但库里的时刻跟它对不上 —— 那是绕开更正直接改库，必须拦下。 */
+    @Test
+    fun `绕过更正条目直接改时刻会被发现`() {
+        val chain = withEdit(
+            buildChain(listOf(profile), listOf(relapse), listOf(journal)),
+            5_000L, 8_000L, 9_500L
+        )
+        val reason = ChainAudit.verify(snapshot(relapseRow = relapse.copy(occurredAt = 9_999L), chain = chain))
+        assertEquals("第 3 条链记录的时刻与更正对不上：relapse #1", reason)
+    }
+
+    /** 更正条目自己的摘要被改过，同样过不了。 */
+    @Test
+    fun `伪造的更正条目会被发现`() {
+        val chain = withEdit(
+            buildChain(listOf(profile), listOf(relapse), listOf(journal)),
+            5_000L, 8_000L, 9_500L
+        ).toMutableList()
+        chain[chain.lastIndex] = chain.last().copy(hash = HashChain.sha256("我编的"))
+        assertNotNull(ChainAudit.verify(snapshot(relapseRow = relapse.copy(occurredAt = 8_000L), chain = chain)))
+    }
+
+    @Test
+    fun `改时间标记能原样解回来`() {
+        val type = RelapseTimeEdit.typeOf(5_000L, 8_000L, 9_500L)
+        assertEquals(Triple(5_000L, 8_000L, 9_500L), RelapseTimeEdit.parse(type))
+        assertNull(RelapseTimeEdit.parse("relapse"))
+        assertNull(RelapseTimeEdit.parse("${ChainTypes.RELAPSE_TIME}abc"))
+    }
+
     /** 在链尾钉一条导入封条：`Repo` 做完只读导入之后写的就是这一条。 */
     private fun sealWith(base: List<IntegrityEntity>, head: String, at: Long): List<IntegrityEntity> {
         val prev = base.last().hash

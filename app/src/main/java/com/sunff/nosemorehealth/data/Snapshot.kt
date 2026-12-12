@@ -55,6 +55,11 @@ object ChainAudit {
 
         var prev = HashChain.genesis()
         val covered = HashSet<String>()
+        // 改过时间的记录，库里存的是新时刻，链却按当初那一刻算过摘要 ——
+        // 先把最初时刻与最后一次更正的结果还原出来，否则每一次合法更正都会让整份备份
+        // "看起来被改过"；反过来，只还原 from 又会漏掉"改完再用 SQL 偷偷改一次"。
+        // 顺序要紧：必须在下面逐条校验**之前**算好。
+        val replay = occurredAtReplayOf(s.chain)
 
         s.chain.sortedBy { it.id }.forEachIndexed { index, row ->
             val position = index + 1
@@ -74,9 +79,23 @@ object ChainAudit {
                     HashChain.payloadOfImport(head, row.createdAt)
                 }
 
+                row.recordType.startsWith(ChainTypes.RELAPSE_TIME) -> {
+                    val (from, to, at) = RelapseTimeEdit.parse(row.recordType)
+                        ?: return "第 $position 条链记录的改时间标记格式不对：${row.recordType}"
+                    HashChain.payloadOfRelapseTime(row.recordId, from, to, at)
+                }
+
                 row.recordType == "profile" -> profiles[row.recordId]?.let { HashChain.payloadOfProfile(it) }
-                row.recordType == "relapse" ->
-                    relapses[row.recordId]?.let { HashChain.payloadOf(it, row.payloadVersion) }
+                row.recordType == "relapse" -> relapses[row.recordId]?.let { relapse ->
+                    val seen = replay[relapse.id]
+                    if (seen != null && relapse.occurredAt != seen.latestAt) {
+                        return "第 $position 条链记录的时刻与更正对不上：relapse #${relapse.id}"
+                    }
+                    HashChain.payloadOf(
+                        relapse.copy(occurredAt = seen?.originalAt ?: relapse.occurredAt),
+                        row.payloadVersion
+                    )
+                }
 
                 row.recordType == "urge" ->
                     urges[row.recordId]?.let { HashChain.payloadOf(it, row.payloadVersion) }
@@ -141,8 +160,14 @@ object ChainAudit {
     /** 挂在某段档案下的一条明细，只为拼错误话说得清是哪一条。 */
     private class Child(val key: String, val label: String, val id: Long, val profileId: Long)
 
+    /**
+     * 不指向「某条记录的唯一一条链」的条目：迁移、导入封条、改时间的历史。
+     * 改时间会被改很多次，所以它不是"盖住记录"的那一条，也不参与重复判定。
+     */
     private fun isMetaRow(type: String): Boolean =
-        type.startsWith(ChainTypes.MIGRATION) || type.startsWith(ChainTypes.IMPORT)
+        type.startsWith(ChainTypes.MIGRATION) ||
+            type.startsWith(ChainTypes.IMPORT) ||
+            type.startsWith(ChainTypes.RELAPSE_TIME)
 
     private fun duplicateOf(keys: List<String>): String? {
         val seen = HashSet<String>(keys.size)

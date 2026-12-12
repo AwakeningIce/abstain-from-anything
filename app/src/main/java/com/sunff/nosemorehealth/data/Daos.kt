@@ -67,6 +67,15 @@ interface RelapseDao {
 
     @Query("SELECT * FROM relapse WHERE profileId = :profileId AND dayKey = :dayKey LIMIT 1")
     suspend fun byDayKey(profileId: Long, dayKey: String): RelapseEntity?
+
+    /**
+     * 改发生时刻。**只有这一条更新通道** —— 正文、标签、地点、档案归属都没有 update，
+     * 防作弊那条线没被拆掉；改时间本身会在链上留一条 `relapse-time` 更正。
+     *
+     * 日结记录不在内：那种粒度只认「哪一天」，时刻是按下按钮的时间，改了没有意义。
+     */
+    @Query("UPDATE relapse SET occurredAt = :occurredAt WHERE id = :id AND granularity = 'event'")
+    suspend fun updateOccurredAt(id: Long, occurredAt: Long): Int
 }
 
 /** 按类目取事件，用于跨档案累积时段先验（统计仍然只看当前档案）。 */

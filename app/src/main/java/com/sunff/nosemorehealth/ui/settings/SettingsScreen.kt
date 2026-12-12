@@ -289,7 +289,10 @@ fun SettingsScreen(
                     "正常"
                 }
             )
-            BasicComponent(title = "记录可改性", summary = "只可追加，没有编辑与删除通道")
+            BasicComponent(
+                title = "记录可改性",
+                summary = "正文与标签只可追加；发生时刻可改，每次改动都写进链"
+            )
             BasicComponent(title = "存放位置", summary = "只在本机数据库，不上传、不备份")
 
             RowDivider()

@@ -33,7 +33,8 @@ android {
         versionCode = 6
         // beta-2.xx：这是 1.5.0 之后的第一轮体验测试包。
         // 2.01 → 2.02：修统计页内容起点被冻成折叠态、卡片标题压在分段条底下。
-        versionName = "beta-2.02"
+        // 2.02 → 2.03：破戒记录可以改发生时刻（只改时刻、不跨切日，更正写进链）。
+        versionName = "beta-2.03"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

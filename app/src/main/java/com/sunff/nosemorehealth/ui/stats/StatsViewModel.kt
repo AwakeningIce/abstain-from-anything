@@ -3,6 +3,7 @@ package com.sunff.nosemorehealth.ui.stats
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.sunff.nosemorehealth.alarm.ReminderCenter
 import com.sunff.nosemorehealth.data.Graph
 import com.sunff.nosemorehealth.data.Granularity
 import com.sunff.nosemorehealth.data.RelapseEntity
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class StatsUi(
     val profile: RiskProfile = RiskProfile.EMPTY,
@@ -70,4 +72,16 @@ class StatsViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsUi())
+
+    /**
+     * 改一条记录的发生时刻。库、链、预警在 `Repo` 里一起更新；
+     * 这里只负责把结果落到提醒上 —— 时刻挪了，预警时段也该跟着挪。
+     */
+    fun amendTime(id: Long, occurredAt: Long) {
+        viewModelScope.launch {
+            if (repo.amendRelapseTime(id, occurredAt)) {
+                ReminderCenter.refreshAsync(getApplication())
+            }
+        }
+    }
 }

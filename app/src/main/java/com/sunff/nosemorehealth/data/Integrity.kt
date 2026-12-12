@@ -20,6 +20,66 @@ object ChainTypes {
 
     /** `import:<源文件链头>`：导入事件本身。链头跟着类型走，就永远算得出来。 */
     const val IMPORT = "import:"
+
+    /** `relapse-time:<改前>><改后>:<写入时刻>`：改发生时刻的更正条目。 */
+    const val RELAPSE_TIME = "relapse-time:"
+}
+
+/**
+ * 改发生时刻的更正条目。
+ *
+ * 破戒记录本身仍然只有 INSERT 通道，改时间也不是把原行"就地抹掉再重算"——
+ * 那等于把历史交给自己重写。做法是：改完之后**追加**一条更正，链上明明白白写着
+ * 「这条记录的 00:33 被我改成了 23:40」。原记录的链条目还是按当初写入的那一刻算的，
+ * 所以校验时要先从这些更正里把最初的时刻还原出来（见 [originalOccurredAtOf]）。
+ *
+ * 参数全塞在类型串里，是为了让这条链记录**只靠它自己**就能重算摘要 ——
+ * 几年后导出到别处校验，不需要再带一个旁路表。
+ */
+object RelapseTimeEdit {
+    fun typeOf(fromAt: Long, toAt: Long, at: Long): String =
+        "${ChainTypes.RELAPSE_TIME}$fromAt>$toAt:$at"
+
+    /** 解出 (改前, 改后, 写入时刻)；不是更正条目就返回 null。 */
+    fun parse(type: String): Triple<Long, Long, Long>? {
+        if (!type.startsWith(ChainTypes.RELAPSE_TIME)) return null
+        val body = type.removePrefix(ChainTypes.RELAPSE_TIME)
+        val arrow = body.indexOf('>')
+        if (arrow <= 0) return null
+        val from = body.substring(0, arrow).toLongOrNull() ?: return null
+        val rest = body.substring(arrow + 1)
+        val colon = rest.indexOf(':')
+        if (colon <= 0) return null
+        val to = rest.substring(0, colon).toLongOrNull() ?: return null
+        val at = rest.substring(colon + 1).toLongOrNull() ?: return null
+        return Triple(from, to, at)
+    }
+}
+
+/**
+ * 一条记录的时刻在链上的两个样子：
+ * - [originalAt]：最初写下的时刻。原插入条目的摘要按它算。
+ * - [latestAt]：最后一次更正之后应当变成的时刻。库里必须等于它，
+ *   否则就是"绕过更正直接改了库"——那一步没有链记录，得拦下。
+ */
+data class OccurredAtReplay(val originalAt: Long, val latestAt: Long)
+
+/**
+ * 从链里还原每条记录的「最初时刻」与「最后一次更正后的时刻」。
+ *
+ * 同一条记录可以被改多次，每条更正只记 from / to；最早那条的 from 是当初的值，
+ * 最后那条的 to 是现在该有的值。两个都得看：
+ * 只看 from 会漏掉"改完再偷偷用 SQL 改一次"，只看 to 会算不出原插入条目的摘要。
+ */
+fun occurredAtReplayOf(chain: List<IntegrityEntity>): Map<Long, OccurredAtReplay> {
+    val first = HashMap<Long, Long>()
+    val latest = HashMap<Long, Long>()
+    chain.sortedBy { it.id }.forEach { row ->
+        val edit = RelapseTimeEdit.parse(row.recordType) ?: return@forEach
+        first.putIfAbsent(row.recordId, edit.first)
+        latest[row.recordId] = edit.second
+    }
+    return first.mapValues { (id, original) -> OccurredAtReplay(original, latest[id] ?: original) }
 }
 
 /**
@@ -64,6 +124,10 @@ object HashChain {
             "v2|relapse|${e.profileId}|${e.granularity}|${e.dayKey ?: ""}|${e.occurredAt}|" +
                 "${e.triggerTags}|${e.contextTag}|${e.note}|${e.backfilled}|${e.createdAt}"
         }
+
+    /** 更正条目。参数全部来自类型串与 recordId，所以它自己能证明自己。 */
+    fun payloadOfRelapseTime(recordId: Long, fromAt: Long, toAt: Long, at: Long): String =
+        "v2|relapse-time|$recordId|$fromAt|$toAt|$at"
 
     fun payloadOf(e: JournalEntity, version: Int = PayloadVersion.V2): String =
         if (version == PayloadVersion.V1) {
