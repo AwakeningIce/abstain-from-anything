@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只暴露更新用的那一格目录：安装器读得到 APK，读不到数据库和别的缓存。 -->
+<paths>
+    <cache-path name="update" path="update/" />
+</paths>

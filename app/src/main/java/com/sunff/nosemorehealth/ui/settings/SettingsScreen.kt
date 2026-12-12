@@ -493,6 +493,8 @@ fun SettingsScreen(
                     )
                 }
             )
+            // 查、下、装都在这一行里；不点它就不会联网。
+            UpdateRow()
             BasicComponent(title = "账号", summary = "没有账号，也没有服务器")
 
             RowDivider()
