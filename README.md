@@ -24,7 +24,7 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ### 这个包是什么
 
-- **1.6.0**（`versionCode 8`），构建自 commit `5afbf8e`，工作树干净，没有本地改动。
+- **1.6.0**（`versionCode 8`），构建自 tag `v1.6.0`（代码即该 tag 指向的树），工作树干净，没有本地改动。
 - **Android 13 及以上**（`minSdk 33`，`targetSdk 37`）。这一版把最低版本从 Android 8.0 抬到了 13，
   理由见[为什么门槛变成 Android 13](#为什么门槛变成-android-13)。**Android 12L 及以下的设备装不上**，
   数据仍然能带走：先在旧版里导出快照。
