@@ -241,8 +241,8 @@ fun HomeScreen(
         show = showRelapse,
         backdrop = backdrop,
         onDismiss = { showRelapse = false },
-        onSubmit = { tags, context, note ->
-            vm.recordRelapse(tags, context, note)
+        onSubmit = { tags, context, note, occurredAt ->
+            vm.recordRelapse(tags, context, note, occurredAt)
             showRelapse = false
         },
         triggers = resolved.triggerTags,

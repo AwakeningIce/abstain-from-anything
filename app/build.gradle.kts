@@ -28,10 +28,11 @@ android {
         // miuix-glass api 依赖 blur，所以引 Glass 就必须放弃 Android 8.0–12L。
         minSdk = 33
         targetSdk = 37
-        // 4 → 5：v1.5.0。迁移期那些 beta-N 包一律停在 versionCode 4、没占号，
-        // 所以正式版从这里接 5，和已发布的 v1.1.2（同样是 4）是连续的一条升级链。
-        versionCode = 5
-        versionName = "1.5.0"
+        // 5 → beta 6：1.5.0 已经发布过（versionCode 5），这一轮体验测试要能盖上去，
+        // 所以从 6 起。beta 包一律用 6，不往后占号；正式版发布时再递增。
+        versionCode = 6
+        // beta-2.xx：这是 1.5.0 之后的第一轮体验测试包。
+        versionName = "beta-2.01"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

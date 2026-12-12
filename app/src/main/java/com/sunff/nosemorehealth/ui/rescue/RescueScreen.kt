@@ -260,7 +260,9 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
         // 给 null 走不透明兜底，比给一个错的 backdrop 磨出一片糊更好。
         backdrop = null,
         onDismiss = { showRelapse = false },
-        onSubmit = { tags, place, note ->
+        // 救援流程里的破戒就是「刚才」发生的，表单上那个时刻不改写 —
+        // `relapseAndFinish` 自己取当刻，第四条参数只对首页那张表有意义。
+        onSubmit = { tags, place, note, _ ->
             showRelapse = false
             vm.relapseAndFinish(tags, place, note, elapsed(), typed) { onClose() }
         },

@@ -461,21 +461,23 @@ fun RootScreen(rescueTicket: Int = 0) {
                         // 1dp 本身滚不出来，视觉上等于没有。
                         val minContentHeight = maxHeight + 24.dp
 
-                        // 四页横着排成一条，切页就是这条带子在平移。
+                        // 四页横着排成一条，但**不带任何转场**。
                         //
-                        // 上一版是 `AnimatedContent` 自己搭滑入/滑出：它只在「切换那一刻」
-                        // 播一段过场，手指往下拖时页面是死的，松手才动。四页本来就是同级兄弟，
-                        // 摆在一起才叫连续 —— 拖到一半两页各占半边，收手要么回弹要么落位，
-                        // 全程没有淡入淡出。
+                        // 用 pager 不是为了滑动，而是为了四页同时留在组合树里：每页的滚动位置、
+                        // 顶栏折叠进度、统计页的两条子滚动都各自记着，切回来还是原来那屏。
+                        // 平移与淡入淡出全关掉 —— `userScrollEnabled = false` 挡住了手势，
+                        // 切换一律走 `scrollToPage`（瞬时落位）。点击底栏就是直接换页，
+                        // 中间不滑过任何一页。
                         //
                         // `beyondViewportPageCount = 1`：预组合左右各一页。玻璃顶栏和底栏
-                        // 磨的是整屏记录层，拖动时相邻页已经在里面画好了，不会空一帧。
+                        // 磨的是整屏记录层，切过去时相邻页已经在里面画好了，不会空一帧。
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
                                 .fillMaxSize()
                                 // 页在屏幕外沿还有一截，不裁会和顶栏磨砂带的采样区叠在一起。
                                 .clipToBounds(),
+                            userScrollEnabled = false,
                             beyondViewportPageCount = 1,
                             key = { Tab.entries[it] }
                         ) { page ->
@@ -507,7 +509,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                                         },
                                         onOpenJournal = {
                                             scope.launch {
-                                                pagerState.animateScrollToPage(Tab.JOURNAL.ordinal)
+                                                pagerState.scrollToPage(Tab.JOURNAL.ordinal)
                                             }
                                         },
                                         onOpenProfiles = { profileSheet = true },
@@ -560,23 +562,16 @@ fun RootScreen(rescueTicket: Int = 0) {
 
             GlassNavigationBar(
                 items = navItems,
-                // 高亮跟着「当前页」走：手指拖过一半，底栏的选中块就在新页那边，
-                // 和顶栏标题、正文的落点是同一个判断。
+                // 高亮跟着「当前页」走。切换是瞬时的，这一项和正文永远在同一帧到位。
                 selectedIndex = pagerState.currentPage,
-                // 点底栏不再是「换个 state 再播一段过场」，就是让 pager 滑过去：
-                // 页和手指、页和点击走的都是同一条位移路径。
+                // 点底栏直接换页，没有滑过中间页的动画。
                 //
-                // 但只跨一页才播：跨两页以上（首页 → 设置）如果也做动画，中间会**实打实**
-                // 滑过统计和日志，顶栏标题跟着 统计 → 日志 → 设置 连翻三次，统计页还会
-                // 把分段控件装上又卸下 —— 顶栏高度来回跳。底栏不是翻页器，直接落位。
+                // 跨页点击曾经会一页页滑过去（首页 → 设置要经过统计、日志），顶栏标题连着
+                // 翻三次、统计页的分段控件装上又卸下，顶栏高度来回跳。现在整条转场都去掉了：
+                // 点哪一页就是哪一页，`scrollToPage` 不带插值。
                 onSelect = { index ->
-                    val delta = index - pagerState.currentPage
                     scope.launch {
-                        if (delta in -1..1) {
-                            pagerState.animateScrollToPage(index)
-                        } else {
-                            pagerState.scrollToPage(index)
-                        }
+                        pagerState.scrollToPage(index)
                     }
                 },
                 backdrop = backdrop,

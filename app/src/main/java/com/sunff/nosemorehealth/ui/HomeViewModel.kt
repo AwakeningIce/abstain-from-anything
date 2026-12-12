@@ -121,8 +121,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * 记一次破戒。事件级与日结级走同一个入口，由类目参数决定落哪种粒度 ——
      * 界面不该知道「戒手机是一天一次」，它只知道「记录」。
+     *
+     * @param occurredAt 事件级破戒**发生**的时刻（表单里选的，默认刚才）。
+     *   日结级不用它：那种粒度只认「哪一天」，时刻是编出来的精度。
      */
-    fun recordRelapse(tags: List<String>, context: String, note: String) {
+    fun recordRelapse(
+        tags: List<String>,
+        context: String,
+        note: String,
+        occurredAt: Long = System.currentTimeMillis()
+    ) {
         val daily = ui.value.dailyMode
         if (daily && ui.value.todayRecorded) return
         viewModelScope.launch {
@@ -134,7 +142,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 )
             } else {
                 repo.recordRelapse(
-                    occurredAt = System.currentTimeMillis(),
+                    occurredAt = occurredAt,
                     triggerTags = tags,
                     contextTag = context,
                     note = note.trim()
