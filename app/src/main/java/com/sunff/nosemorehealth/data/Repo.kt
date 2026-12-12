@@ -368,11 +368,14 @@ class Repo(private val db: AppDatabase) {
     }
 
     /**
-     * 改一条破戒记录的发生时刻。返回是否真的改了。
+     * 改一条破戒记录的发生时间。返回是否真的改了。
      *
-     * 边界是**同一个切日**：只允许在这一天里（04:00 到次日 03:59）挪，不能跨到前一天。
-     * 跨天会改写天数那套账，那是另一件事（补记），不该藏在「改个时间」里。
-     * 今天那条再额外夹一次「不能到未来」。
+     * 窗口是**最近 3 天（含今天）**，且不早于「装上那天」。3 天够覆盖真会犯的错
+     * ——记完发现日期不对、昨晚那次记成了今天；再往前就是擦历史了，那不是修正，是改成绩。
+     * 上限永远是「现在」，记不出未来。
+     *
+     * 改日期会让天数、最长、近 30 天、热力图跟着重算 —— 这些值本来就没有单独存，
+     * 全都是从 `occurredAt` 现算的，所以这里不需要"同步"任何东西。
      *
      * 正文、标签、地点一个字都不动；库里只有 `UPDATE relapse SET occurredAt` 这一条更新通道。
      * 改完追加一条 `relapse-time` 更正进链 —— 原插入条目的摘要按当时那一刻算的，
@@ -382,15 +385,21 @@ class Repo(private val db: AppDatabase) {
         val row = relapses.byId(id) ?: return@withTransaction false
         if (row.granularity != Granularity.EVENT) return@withTransaction false
 
-        val day = DayCut.dayIndexOf(row.occurredAt)
-        val lower = DayCut.startMillisOf(day)
-        val upper = minOf(DayCut.startMillisOf(day + 1) - 1, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val today = DayCut.todayIndex()
+        val firstOpenAt = profiles.byId(row.profileId)?.startedAt ?: row.createdAt
+        val earliest = DayCut.amendableFromDay(today, firstOpenAt)
+        // 记录本身已经在窗口外：不给改，否则等于把历史挪到现在。
+        if (DayCut.dayIndexOf(row.occurredAt) < earliest) return@withTransaction false
+
+        val lower = DayCut.startMillisOf(earliest)
+        val upper = minOf(DayCut.startMillisOf(today + 1) - 1, now)
+        if (upper <= lower) return@withTransaction false
         val at = requestedAt.coerceIn(lower, upper)
         if (at == row.occurredAt) return@withTransaction false
 
         if (relapses.updateOccurredAt(id, at) == 0) return@withTransaction false
 
-        val now = System.currentTimeMillis()
         appendIntegrity(
             type = RelapseTimeEdit.typeOf(row.occurredAt, at, now),
             recordId = id,
@@ -398,6 +407,21 @@ class Repo(private val db: AppDatabase) {
             at = now
         )
         true
+    }
+
+    /**
+     * 哪些破戒记录被改过**日期**（不是同一夜里的时刻微调）。
+     *
+     * 时间线靠它打上「改期」标记 —— 改了账就得留痕，不然翻旧账时分不清
+     * 「当时记的」和「后来改的」。只读链，不动任何数据。
+     */
+    suspend fun dayAmendedIds(): Set<Long> {
+        val out = HashSet<Long>()
+        integrity.all().forEach { row ->
+            val edit = RelapseTimeEdit.parse(row.recordType) ?: return@forEach
+            if (RelapseTimeEdit.movesDay(edit.first, edit.second)) out += row.recordId
+        }
+        return out
     }
 
     suspend fun recordUrge(

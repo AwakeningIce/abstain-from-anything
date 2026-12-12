@@ -11,6 +11,23 @@ import java.time.ZoneId
 object DayCut {
     const val CUT_HOUR = 4
 
+    /**
+     * 破戒记录的发生时间可以往回改几天（含今天）。
+     *
+     * 定 3 天是个折中：刚记完发现日期不对、昨晚记成今天，都在窗口里；
+     * 再往前就是"擦掉历史"了 —— 那不是修正，是改成绩。
+     */
+    const val EDIT_WINDOW_DAYS = 3
+
+    /**
+     * 一条记录最早能改到哪一天：窗口下沿，但不会早于「装上那天」。
+     *
+     * UI 拿它决定哪些条目可点、日期可选哪几天；`Repo` 拿它做同一条裁剪 ——
+     * 两边必须是同一份算术，否则会出现"界面上能选、存下去被拒"。
+     */
+    fun amendableFromDay(today: Long, firstOpenAt: Long): Long =
+        maxOf(today - (EDIT_WINDOW_DAYS - 1), dayIndexOf(firstOpenAt))
+
     fun dayIndexOf(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
         Instant.ofEpochMilli(epochMillis)
             .atZone(zone)

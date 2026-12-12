@@ -291,7 +291,7 @@ fun SettingsScreen(
             )
             BasicComponent(
                 title = "记录可改性",
-                summary = "正文与标签只可追加；发生时刻可改，每次改动都写进链"
+                summary = "正文与标签只可追加；发生时间可改（最近 3 天），每次改动都写进链"
             )
             BasicComponent(title = "存放位置", summary = "只在本机数据库，不上传、不备份")
 

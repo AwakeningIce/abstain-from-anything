@@ -1,5 +1,6 @@
 package com.sunff.nosemorehealth.data
 
+import com.sunff.nosemorehealth.domain.DayCut
 import java.security.MessageDigest
 
 /** payload 格式版本。决定校验时用哪套拼接规则，而不是"改了就重算全链"。 */
@@ -54,6 +55,15 @@ object RelapseTimeEdit {
         val at = rest.substring(colon + 1).toLongOrNull() ?: return null
         return Triple(from, to, at)
     }
+
+    /**
+     * 这次更正有没有挪动**切日**。
+     *
+     * 同一夜里把 23:00 改成 23:40，天数那套账一分不动，只是改了个钟点；
+     * 跨到前一夜就是改了账 —— 时间线要给它标「改期」。
+     */
+    fun movesDay(fromAt: Long, toAt: Long): Boolean =
+        DayCut.dayIndexOf(fromAt) != DayCut.dayIndexOf(toAt)
 }
 
 /**

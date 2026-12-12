@@ -9,6 +9,7 @@ import com.sunff.nosemorehealth.data.Granularity
 import com.sunff.nosemorehealth.data.RelapseEntity
 import com.sunff.nosemorehealth.data.parseTags
 import com.sunff.nosemorehealth.domain.Categories
+import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.RiskProfile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,7 +30,13 @@ data class StatsUi(
      * 日结类目（戒手机这类）一天只记一次，记录时刻是"按下按钮的时间"，
      * 不是"失控发生的时间"——所以时间线不能显示到分钟，小时网格也不能画。
      */
-    val dailyMode: Boolean = false
+    val dailyMode: Boolean = false,
+    /** 今天（切日序号）。改时间的窗口从它往回数。 */
+    val today: Long = 0L,
+    /** 一条记录最早能改到哪一天：窗口下沿，但不会早于「装上那天」。 */
+    val amendableFrom: Long = 0L,
+    /** 被改过日期的记录 id。时间线给它们打「改期」。 */
+    val dayAmended: Set<Long> = emptySet()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,6 +63,7 @@ class StatsViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     val places = relapses.groupingBy { it.contextTag }.eachCount()
+                    val today = DayCut.todayIndex()
 
                     StatsUi(
                         profile = repo.riskProfileOfCategory(p.categoryId),
@@ -67,7 +75,10 @@ class StatsViewModel(app: Application) : AndroidViewModel(app) {
                             .sortedByDescending { it.value }
                             .map { it.key to it.value },
                         dailyMode = Categories.of(p.categoryId, p.subTagId).category.granularity ==
-                            Granularity.DAILY
+                            Granularity.DAILY,
+                        today = today,
+                        amendableFrom = DayCut.amendableFromDay(today, p.startedAt),
+                        dayAmended = repo.dayAmendedIds()
                     )
                 }
             }

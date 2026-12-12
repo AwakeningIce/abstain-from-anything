@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,24 +39,26 @@ private val SheetInside = DpSize(16.dp, 0.dp)
 private val WEEKDAYS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
 /**
- * 改一条破戒记录的发生时刻。
+ * 改一条破戒记录的发生时间。
  *
- * 为什么能改：记错时刻是真实会发生的 —— 过了一阵才回来记、半夜记完发现记成了"今天"。
+ * 为什么能改：记错时间是真实会发生的 —— 过了一阵才回来记、半夜记完发现记成了"今天"。
  * 但改的边界卡得很死，因为它不是"编辑记录"：
- *  - **只改时刻**，正文、标签、地点一个字都不动；
- *  - **不跨切日**：只在记录所属的那一天里挪（04:00 到次日 03:59）。跨天会改写天数那套账，
- *    那是「补记」的事，不该藏在改时间里；
- *  - **不能到未来**：今天那条的上限就是现在这一分。
+ *  - **只改时间**，正文、标签、地点一个字都不动；
+ *  - **只能往回 3 天**（含今天），且不早于装上那天。再往前是擦历史，不是修正；
+ *  - **不能到未来**：今天那一夜的上限就是现在这一分。
  *
- * 滚轮给的是钟点，日期是算出来的：一天从 04:00 起算，所以选 00:30 落到次日凌晨，
+ * 滚轮给的是钟点，日期单独选：一天从 04:00 起算，所以选 00:30 落到次日凌晨，
  * 选 23:40 落到当天深夜 —— 屏幕上那行小字会实时告诉你最后存成哪一刻。
  *
- * 每次真的改了，`Repo` 会往记录链上追加一条 `relapse-time` 更正。
+ * 改了日期会重算天数那套账，所以时间线上会给它打「改期」；
+ * 每次都还会往记录链追加一条 `relapse-time` 更正。
  */
 @Composable
 fun RelapseTimeSheet(
     show: Boolean,
     row: RelapseEntity?,
+    today: Long,
+    amendableFrom: Long,
     backdrop: Backdrop?,
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit
@@ -65,35 +68,53 @@ fun RelapseTimeSheet(
     LaunchedEffect(row) { if (row != null) lastRow = row }
     val target = row ?: lastRow ?: return
 
+    // 窗口下沿再夹一次：装上那天的记录可能比窗口还晚（时钟被回拨过），
+    // 那样会得到一个空区间，`coerceIn` 直接抛异常。
+    val from = amendableFrom.coerceAtMost(today)
+    // 可选的日子，新的在前。
+    val candidates = remember(today, from) { (from..today).reversed().toList() }
+    val rowDay = DayCut.dayIndexOf(target.occurredAt)
+    // 窗口外的条目不会走到这里（时间线已经拦住），
+    // 万一走到，夹到窗口里也比画出"昨天以前"的假选项安全。
+    val initDay = rowDay.coerceIn(from, today)
+
     // 滚轮的值是「从这一天的 04:00 数起的第几个小时」，不是钟点：
     // 位置 0 是 04:00，位置 20 是次日 00:00。这样可选范围天然落在一天之内，
     // 又不用去处理「4、5…23、0、1、2、3」这种绕一圈的区间。
-    var hourSlot by remember { mutableIntStateOf(0) }
-    var minute by remember { mutableIntStateOf(0) }
-
-    val day = DayCut.dayIndexOf(target.occurredAt)
-    val start = DayCut.startMillisOf(day)
+    var pickedDay by remember { mutableLongStateOf(initDay) }
+    // 存的是**想选的**时刻，不是当前能选的时刻。今天那一夜只到「现在」，
+    // 选「今天」时显示会被压下来；但压的是显示，不是这个值 —— 切回昨天，
+    // 22:32 还得是 22:32，不能因为中途点错一下就丢了。
+    var wantHour by remember { mutableIntStateOf(0) }
+    var wantMinute by remember { mutableIntStateOf(0) }
 
     // 打开时把滚轮对到记录现在的时刻。
     LaunchedEffect(show, target.id, target.occurredAt) {
         if (show) {
+            val start = DayCut.startMillisOf(rowDay)
             val offset = ((target.occurredAt - start) / 60_000L).toInt().coerceIn(0, 24 * 60 - 1)
-            hourSlot = offset / 60
-            minute = offset % 60
+            pickedDay = initDay
+            wantHour = offset / 60
+            wantMinute = offset % 60
         }
     }
 
-    // 上限：这一天结束，或者"现在"——取早的那个。
-    val maxOffset = (((minOf(DayCut.startMillisOf(day + 1) - 1, System.currentTimeMillis()) - start) /
-        60_000L).toInt()).coerceIn(0, 24 * 60 - 1)
+    // 每个日子能选到哪：今天那一夜只到"现在"，前两天是整夜。
+    val now = System.currentTimeMillis()
+    val maxOffset = maxOffsetOf(pickedDay, now)
     val maxSlot = maxOffset / 60
-    val maxMinute = if (hourSlot >= maxSlot) maxOffset % 60 else 59
+    // 只有最后一小时才被封到「现在」的那一分；前面的小时整点都能选满 60 分。
+    val edgeMinute = maxOffset % 60
+    val hourSlot = wantHour.coerceAtMost(maxSlot)
+    val maxMinute = if (hourSlot >= maxSlot) edgeMinute else 59
+    val minute = wantMinute.coerceAtMost(maxMinute)
 
     // 位置 → 钟点。00:00–03:59 其实落在次日凌晨，但**显示**跟着时间线走：
     // 时间线写的是「这一夜」的日期 + 钟点，这里必须长得一样，否则改完对不上号。
     val clockHour = (DayCut.CUT_HOUR + hourSlot) % 24
-    val picked = start + (hourSlot * 60L + minute) * 60_000L
+    val picked = DayCut.startMillisOf(pickedDay) + (hourSlot * 60L + minute) * 60_000L
     val changed = picked != target.occurredAt
+    val dayMoved = pickedDay != rowDay
 
     GlassBottomSheet(
         show = show,
@@ -117,23 +138,61 @@ fun RelapseTimeSheet(
                 .padding(top = padding.calculateTopPadding())
         ) {
             Text(
-                "只改时刻。正文和标签不动，天数也不变；改动会写进记录链。",
+                when {
+                    dayMoved -> "改到别的日期会重算天数，改动会写进记录链。"
+                    else -> "只改时间。正文和标签不动，天数也不变；改动会写进记录链。"
+                },
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onBackgroundVariant
             )
 
             Spacer(Modifier.height(4.dp))
             Text(
-                "这条算 ${dayLabel(day)} 那一天，从 04:00 数到次日 03:59。",
+                "最多往回改 ${DayCut.EDIT_WINDOW_DAYS} 天（今天也算一天），不能改到未来。",
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onBackgroundVariant.copy(alpha = 0.8f)
             )
 
+            // 只有一天可选时（刚装上）不画这一行 —— 一个按钮的"选择"没有意义。
+            if (candidates.size > 1) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    candidates.forEach { d ->
+                        val on = d == pickedDay
+                        Button(
+                            onClick = { pickedDay = d },
+                            modifier = Modifier.weight(1f),
+                            colors = if (on) {
+                                ButtonDefaults.buttonColorsPrimary()
+                            } else {
+                                ButtonDefaults.buttonColors()
+                            }
+                        ) {
+                            Text(
+                                relativeLabel(d, today),
+                                style = MiuixTheme.textStyles.button,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(12.dp))
             Text(
-                "存为 ${dayLabel(day)} %02d:%02d".format(clockHour, minute),
+                "存为 ${dayLabel(pickedDay)} %02d:%02d".format(clockHour, minute),
                 style = MiuixTheme.textStyles.subtitle,
                 color = MiuixTheme.colorScheme.primary
+            )
+
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "这一天从 04:00 数到次日 03:59。",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onBackgroundVariant.copy(alpha = 0.7f)
             )
 
             Spacer(Modifier.height(8.dp))
@@ -164,7 +223,7 @@ fun RelapseTimeSheet(
             ) {
                 NumberPicker(
                     value = hourSlot,
-                    onValueChange = { hourSlot = it },
+                    onValueChange = { wantHour = it },
                     range = 0..maxSlot,
                     // 轮盘上写的是钟点，不是位置：位置 0 显示 04。
                     label = { "%02d".format((DayCut.CUT_HOUR + it) % 24) },
@@ -177,7 +236,7 @@ fun RelapseTimeSheet(
                 )
                 NumberPicker(
                     value = minute,
-                    onValueChange = { minute = it },
+                    onValueChange = { wantMinute = it },
                     range = 0..maxMinute,
                     label = { "%02d".format(it) },
                     modifier = Modifier.weight(1f)
@@ -207,6 +266,20 @@ fun RelapseTimeSheet(
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** 某个切日能选到的最大分钟偏移：这一天结束，或者"现在"——取早的那个。 */
+private fun maxOffsetOf(day: Long, now: Long): Int {
+    val start = DayCut.startMillisOf(day)
+    val end = minOf(DayCut.startMillisOf(day + 1) - 1, now)
+    return ((end - start) / 60_000L).toInt().coerceIn(0, 24 * 60 - 1)
+}
+
+private fun relativeLabel(day: Long, today: Long): String = when (today - day) {
+    0L -> "今天"
+    1L -> "昨天"
+    2L -> "前天"
+    else -> "${DayCut.localDateOf(day).dayOfMonth} 日"
 }
 
 private fun dayLabel(day: Long): String {

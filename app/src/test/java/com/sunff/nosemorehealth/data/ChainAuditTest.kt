@@ -1,9 +1,13 @@
 package com.sunff.nosemorehealth.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * 导入前的审计。这里每一条都对应一种真实的坏文件：
@@ -319,6 +323,33 @@ class ChainAuditTest {
         assertEquals(Triple(5_000L, 8_000L, 9_500L), RelapseTimeEdit.parse(type))
         assertNull(RelapseTimeEdit.parse("relapse"))
         assertNull(RelapseTimeEdit.parse("${ChainTypes.RELAPSE_TIME}abc"))
+    }
+
+    /**
+     * 「改期」的判据：挪没挪切日。
+     *
+     * 同一夜里 22:30 → 23:40 只是改钟点，天数那套账不该动；
+     * 跨到前一夜（03:00 属于前一天、05:00 属于今天）才是改了账，时间线要留痕。
+     */
+    @Test
+    fun `同一夜里挪时刻不算改期`() {
+        val zone = ZoneId.systemDefault()
+        val d = LocalDate.of(2026, 12, 11)
+        val a = d.atTime(22, 30).atZone(zone).toInstant().toEpochMilli()
+        val b = d.atTime(23, 40).atZone(zone).toInstant().toEpochMilli()
+        assertFalse(RelapseTimeEdit.movesDay(a, b))
+    }
+
+    @Test
+    fun `跨切日才算改期`() {
+        val zone = ZoneId.systemDefault()
+        val d = LocalDate.of(2026, 12, 11)
+        // 03:00 属于前一天（04:00 才切），05:00 属于当天。
+        val early = d.atTime(3, 0).atZone(zone).toInstant().toEpochMilli()
+        val later = d.atTime(5, 0).atZone(zone).toInstant().toEpochMilli()
+        assertTrue(RelapseTimeEdit.movesDay(early, later))
+        // 反过来也是同一次改动，判定要和方向无关。
+        assertTrue(RelapseTimeEdit.movesDay(later, early))
     }
 
     /** 在链尾钉一条导入封条：`Repo` 做完只读导入之后写的就是这一条。 */

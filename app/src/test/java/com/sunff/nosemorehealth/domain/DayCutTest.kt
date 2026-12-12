@@ -51,4 +51,24 @@ class DayCutTest {
         // 顺手确认 afterMidnight 本身没被写错（同一天 01:20 属于前一天的账）
         assertEquals("2026-12-08", DayCut.dateKeyOf(afterMidnight, zone))
     }
+
+    /**
+     * 可改窗口：最近 3 天（含今天），但不会早于「装上那天」。
+     *
+     * 上下两条边界各钉一次：老用户拿满 3 天，刚装的用户只能改到装上那天 ——
+     * 否则界面会画出装上以前的日期，存下去又被拒。
+     */
+    @Test
+    fun `改时间的窗口是最近三天`() {
+        val today = 20_000L
+        val longAgo = DayCut.startMillisOf(today - 300)
+        assertEquals(today - 2, DayCut.amendableFromDay(today, longAgo))
+    }
+
+    @Test
+    fun `窗口下沿不会早于装上那天`() {
+        val today = 20_000L
+        assertEquals(today, DayCut.amendableFromDay(today, DayCut.startMillisOf(today)))
+        assertEquals(today - 1, DayCut.amendableFromDay(today, DayCut.startMillisOf(today - 1)))
+    }
 }

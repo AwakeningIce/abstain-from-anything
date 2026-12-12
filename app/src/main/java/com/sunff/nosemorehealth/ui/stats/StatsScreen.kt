@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,8 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassCard
@@ -54,6 +57,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
@@ -101,59 +105,85 @@ fun StatsScreen(
     // 正在改时刻的那一条。为 null 就是没开面板。
     var editing by remember { mutableStateOf<RelapseEntity?>(null) }
 
-    // 两半各是一条独立的长滚，切换时横向平移；两边的阅读位置互不干扰。
-    AnimatedContent(
-        targetState = statsTab,
-        transitionSpec = {
-            val dir = if (targetState > initialState) 1 else -1
-            (
-                slideInHorizontally(tween(240)) { w -> dir * w } togetherWith
-                    slideOutHorizontally(tween(240)) { w -> -dir * w }
-                )
-        },
-        modifier = modifier.fillMaxSize().clipToBounds(),
-        label = "statsTab"
-    ) { which ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(if (which == 0) scrollState else timelineScrollState)
-                .heightIn(min = minContentHeight)
-                .padding(horizontal = 16.dp)
-        ) {
-            // 顶栏留白 + 顶栏里那段分段控件的高度：内容起点落在它下面，
-            // 滚起来才会从玻璃底下穿过去。
-            Spacer(Modifier.height(topPadding + headerBlock + 12.dp))
+    // 超出 3 天窗口的条目点不动时，用它说一句原因 —— 默默没反应最糟。
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
-            when (which) {
-                0 -> {
-                    RiskSummaryCard(ui.profile, ui.dailyMode)
+    Box(modifier.fillMaxSize()) {
 
-                    Spacer(Modifier.height(16.dp))
+        // 两半各是一条独立的长滚，切换时横向平移；两边的阅读位置互不干扰。
+        AnimatedContent(
+            targetState = statsTab,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (
+                    slideInHorizontally(tween(240)) { w -> dir * w } togetherWith
+                        slideOutHorizontally(tween(240)) { w -> -dir * w }
+                    )
+            },
+            modifier = Modifier.fillMaxSize().clipToBounds(),
+            label = "statsTab"
+        ) { which ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(if (which == 0) scrollState else timelineScrollState)
+                    .heightIn(min = minContentHeight)
+                    .padding(horizontal = 16.dp)
+            ) {
+                // 顶栏留白 + 顶栏里那段分段控件的高度：内容起点落在它下面，
+                // 滚起来才会从玻璃底下穿过去。
+                Spacer(Modifier.height(topPadding + headerBlock + 12.dp))
 
-                    // 日结类目的「失控了」没记时刻，24 列的小时网格会把"按下按钮的时间"
-                    // 画成"发生的时刻"——那是编出来的精度。换成星期分布。
-                    if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
+                when (which) {
+                    0 -> {
+                        RiskSummaryCard(ui.profile, ui.dailyMode)
 
-                    Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(16.dp))
 
-                    FactorCard(ui.triggers, ui.places)
+                        // 日结类目的「失控了」没记时刻，24 列的小时网格会把"按下按钮的时间"
+                        // 画成"发生的时刻"——那是编出来的精度。换成星期分布。
+                        if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
+
+                        Spacer(Modifier.height(16.dp))
+
+                        FactorCard(ui.triggers, ui.places)
+                    }
+
+                    else -> TimelineCard(
+                        relapses = ui.relapses,
+                        dailyMode = ui.dailyMode,
+                        today = ui.today,
+                        amendableFrom = ui.amendableFrom,
+                        dayAmended = ui.dayAmended,
+                        onEditTime = { editing = it },
+                        onOutOfWindow = {
+                            scope.launch {
+                                snackbar.showSnackbar("只能改最近 ${DayCut.EDIT_WINDOW_DAYS} 天的记录。")
+                            }
+                        }
+                    )
                 }
 
-                else -> TimelineCard(
-                    relapses = ui.relapses,
-                    dailyMode = ui.dailyMode,
-                    onEditTime = { editing = it }
-                )
+                Spacer(Modifier.height(28.dp + bottomPadding))
             }
-
-            Spacer(Modifier.height(28.dp + bottomPadding))
         }
+
+        // 提示条浮在内容之上。本页的 Box 一直铺到屏幕底边（Scaffold 没有替
+        // 底栏裁内容），所以这里要自己让出胶囊的高度，否则会被底栏压住半截。
+        SnackbarHost(
+            state = snackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomPadding + 12.dp)
+        )
     }
 
     RelapseTimeSheet(
         show = editing != null,
         row = editing,
+        today = ui.today,
+        amendableFrom = ui.amendableFrom,
         backdrop = backdrop,
         onDismiss = { editing = null },
         onConfirm = { at ->
@@ -482,7 +512,11 @@ private fun BarGroup(items: List<Pair<String, Int>>) {
 private fun TimelineCard(
     relapses: List<RelapseEntity>,
     dailyMode: Boolean,
-    onEditTime: (RelapseEntity) -> Unit
+    today: Long,
+    amendableFrom: Long,
+    dayAmended: Set<Long>,
+    onEditTime: (RelapseEntity) -> Unit,
+    onOutOfWindow: () -> Unit
 ) {
     GlassCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 6.dp)) {
@@ -496,7 +530,8 @@ private fun TimelineCard(
                 when {
                     relapses.isEmpty() -> "还没有记录。"
                     dailyMode -> "只读。日结类目一天一条，记的是「哪一天」，不是几点几分。"
-                    else -> "点一条可以改发生时刻。正文和标签不动，改动会写进记录链。"
+                    else -> "点一条可以改发生时间，最多往回 ${DayCut.EDIT_WINDOW_DAYS} 天。" +
+                        "正文和标签不动；改过日期的会标「改期」，改动都写进记录链。"
                 },
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.8f)
@@ -510,10 +545,18 @@ private fun TimelineCard(
                     modifier = Modifier.padding(horizontal = 18.dp)
                 )
             }
+            // 窗口外的条目仍然可点，但只弹一句原因 —— 点了没任何反应最糟。
+            val inWindow = !dailyMode && DayCut.dayIndexOf(row.occurredAt) >= amendableFrom
             RelapseRow(
                 row = row,
                 dailyMode = dailyMode,
-                onClick = if (dailyMode) null else ({ onEditTime(row) })
+                dayAmended = row.id in dayAmended,
+                showsChevron = inWindow,
+                onClick = when {
+                    dailyMode -> null
+                    inWindow -> ({ onEditTime(row) })
+                    else -> ({ onOutOfWindow() })
+                }
             )
         }
 
@@ -531,7 +574,13 @@ private fun TimelineCard(
 }
 
 @Composable
-private fun RelapseRow(row: RelapseEntity, dailyMode: Boolean, onClick: (() -> Unit)?) {
+private fun RelapseRow(
+    row: RelapseEntity,
+    dailyMode: Boolean,
+    dayAmended: Boolean,
+    showsChevron: Boolean,
+    onClick: (() -> Unit)?
+) {
     val zoned = Instant.ofEpochMilli(row.occurredAt).atZone(ZoneId.systemDefault())
     val date = DayCut.localDateOf(DayCut.dayIndexOf(row.occurredAt))
     val weekday = "周" + listOf("一", "二", "三", "四", "五", "六", "日")[date.dayOfWeek.value - 1]
@@ -541,8 +590,12 @@ private fun RelapseRow(row: RelapseEntity, dailyMode: Boolean, onClick: (() -> U
     BasicComponent(
         insideMargin = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
         onClick = onClick,
-        onClickLabel = if (onClick != null) "改发生时间" else null,
-        endActions = if (row.backfilled || onClick != null) {
+        onClickLabel = when {
+            onClick == null -> null
+            showsChevron -> "改发生时间"
+            else -> "超出可改范围"
+        },
+        endActions = if (row.backfilled || dayAmended || showsChevron) {
             {
                 if (row.backfilled) {
                     Text(
@@ -551,8 +604,17 @@ private fun RelapseRow(row: RelapseEntity, dailyMode: Boolean, onClick: (() -> U
                         color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
-                if (onClick != null) {
+                // 改了日期就得留痕：分不清「当时记的」和「后来改的」，这条时间线就没有证据力了。
+                if (dayAmended) {
                     if (row.backfilled) Spacer(Modifier.width(6.dp))
+                    Text(
+                        "改期",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.primary
+                    )
+                }
+                if (showsChevron) {
+                    if (row.backfilled || dayAmended) Spacer(Modifier.width(6.dp))
                     Icon(
                         imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
                         contentDescription = null,

@@ -34,7 +34,8 @@ android {
         // beta-2.xx：这是 1.5.0 之后的第一轮体验测试包。
         // 2.01 → 2.02：修统计页内容起点被冻成折叠态、卡片标题压在分段条底下。
         // 2.02 → 2.03：破戒记录可以改发生时刻（只改时刻、不跨切日，更正写进链）。
-        versionName = "beta-2.03"
+        // 2.03 → 2.04：日期也能改，窗口是最近 3 天；改过日期的标「改期」。
+        versionName = "beta-2.04"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
