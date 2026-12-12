@@ -254,6 +254,8 @@
   .install-card .tag{font-family:var(--mono);font-size:10.5px;color:var(--accent);letter-spacing:.08em}
   .install-card h3{font-size:19px;margin:15px 0 10px;font-weight:600}
   .install-card p{font-size:13.5px;color:var(--muted);margin:0 0 22px}
+  .upgrade-line{max-width:54em;margin:20px 0 0;font-size:13px;color:var(--muted);line-height:1.85}
+  .upgrade-line b{color:var(--text);font-weight:600}
   .text-link{
     color:var(--accent);font-size:12.5px;border-bottom:1px solid var(--accent-line);
     padding-bottom:2px;align-self:flex-start;transition:border-color .2s;
@@ -366,7 +368,7 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="reveal">
-        <span class="kicker"><span class="dot"></span>1.6.0 · 数据留在本机的 Android 习惯记录器</span>
+        <span class="kicker"><span class="dot"></span>v1.6.0 正式版 · 破戒记录能改了，改动都留痕</span>
         <h1>戒任何，<br><span>别骗自己。</span></h1>
         <p class="lead">给一件你不太想跟别人说的习惯用。装上就能记，不用注册，数据都待在你手机里。花哨东西做得少，规矩倒有一条：记录能改，改一次就在链上留一道痕。</p>
         <div class="no-lock reveal"><b>它不锁手机。</b> <span>锁机能挡住眼前一次冲动，练不出你自己的克制。真被锁得难受，人一烦就卸载，连记录一起扔了。克制得由你自己长出来，它管的是把账记清楚，选择权留给你。</span></div>
@@ -423,7 +425,7 @@
         <article class="card reveal">
           <div class="card-num">02</div>
           <h3>能改，改一次留一道痕</h3>
-          <p>记错时刻或日期，现在有出口：最近 3 天内能改，改完往哈希链尾追加一条 amend，原值、新值、改动时刻都记下，统计页把那天标成「改期」或「改时刻」。用户表照旧收 INSERT 和 SELECT，改也算追加。开档日期和目标天数动不了，系统时间回拨超过 5 分钟也会被记下。</p>
+          <p>记错时刻或日期，现在有出口：最近 3 天内能改，时间按日历日挑，滚轮 00 到 23，凌晨一点也选得到。改完往哈希链尾追加一条 amend，原值、新值、改动时刻都记下，统计页把那天标成「改期」或「改时刻」。用户表照旧收 INSERT 和 SELECT，改也算追加。开档日期和目标天数动不了，系统时间回拨超过 5 分钟也会被记下。</p>
           <div class="card-foot">sha256(prev | payload) · amend 进链</div>
         </article>
         <article class="card reveal">
@@ -535,7 +537,7 @@
         <article class="install-card reveal">
           <div class="tag">PATH 01 / RELEASES</div>
           <h3>用 Releases 里的包</h3>
-          <p>下载 <code style="font-family:var(--mono);font-size:12px">abstain-from-anything-1.6.0.apk</code>，8.8 MB，签名方案 v2。省事，签名在我这儿；新版能在设置里检查、下载、安装。</p>
+          <p>下载 <code style="font-family:var(--mono);font-size:12px">abstain-from-anything-1.6.0.apk</code>，8.8 MB，versionCode 8，签名方案 v2。省事，签名在我这儿；装上以后在设置里就能检查、下载、安装新版。</p>
           <a class="text-link" href="https://github.com/AwakeningIce/abstain-from-anything/releases/latest" target="_blank" rel="noopener noreferrer">去 Releases 下载 ↗</a>
         </article>
         <article class="install-card reveal">
@@ -545,6 +547,8 @@
           <a class="text-link" href="https://github.com/AwakeningIce/abstain-from-anything" target="_blank" rel="noopener noreferrer">看源码和构建步骤 ↗</a>
         </article>
       </div>
+      <p class="upgrade-line reveal"><b>装上之后，更新不用再来这儿找包。</b>设置里有一行「检查更新」：有新版本、已是最新、你装的是测试包、没查成——四种情况说清楚。下载进度画在弹窗里，收起弹窗接着走，断了再点从断点续传，装之前按 sha256 对账。全程都得你自己点，默认不会往外发一个字节。</p>
+      <p class="upgrade-line reveal"><b>从 v1.5.0 直接盖装，数据留着。</b>手上要是 beta-2.07，这一次得手动下这个包盖上：测试包的版本号排不进正式版的先后，应用内只告诉你「远端正式版是 1.6.0」，不会给降级按钮。盖上以后就回到正常轨道了。</p>
       <div class="verify reveal">
         <div class="verify-head"><b>装之前核对这两样</b><span>想确认包没被人动过，看这里</span></div>
         <div class="verify-row">
