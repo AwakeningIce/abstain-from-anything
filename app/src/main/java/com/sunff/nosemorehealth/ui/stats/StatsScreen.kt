@@ -531,7 +531,8 @@ private fun TimelineCard(
                     relapses.isEmpty() -> "还没有记录。"
                     dailyMode -> "只读。日结类目一天一条，记的是「哪一天」，不是几点几分。"
                     else -> "点一条可以改发生时间，最多往回 ${DayCut.EDIT_WINDOW_DAYS} 天。" +
-                        "正文和标签不动；改过日期的会标「改期」，改动都写进记录链。"
+                        "写的是表盘上的时刻；凌晨 04:00 前的算前一晚，会标「算前夜」。" +
+                        "改过日期的标「改期」，改动都写进记录链。"
                 },
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.8f)
@@ -582,7 +583,12 @@ private fun RelapseRow(
     onClick: (() -> Unit)?
 ) {
     val zoned = Instant.ofEpochMilli(row.occurredAt).atZone(ZoneId.systemDefault())
-    val date = DayCut.localDateOf(DayCut.dayIndexOf(row.occurredAt))
+    val nightIndex = DayCut.dayIndexOf(row.occurredAt)
+    // 日结记录记的是「哪一天」，用切日；事件记录写的是**表盘上的时刻**，用日历日 ——
+    // 12 日 01:00 就得写 12 日，写 11 日是错的（这一天差着 24 小时）。
+    val date = if (dailyMode) DayCut.localDateOf(nightIndex) else zoned.toLocalDate()
+    // 但「算哪一夜」仍是切日说了算：热力图标的、天数算的都是前一夜，这里给个记号。
+    val beforeCut = !dailyMode && nightIndex != date.toEpochDay()
     val weekday = "周" + listOf("一", "二", "三", "四", "五", "六", "日")[date.dayOfWeek.value - 1]
     val time = "%02d:%02d".format(zoned.hour, zoned.minute)
     val tags = parseTags(row.triggerTags).joinToString(" · ")
@@ -595,7 +601,7 @@ private fun RelapseRow(
             showsChevron -> "改发生时间"
             else -> "超出可改范围"
         },
-        endActions = if (row.backfilled || dayAmended || showsChevron) {
+        endActions = if (row.backfilled || dayAmended || showsChevron || beforeCut) {
             {
                 if (row.backfilled) {
                     Text(
@@ -613,8 +619,16 @@ private fun RelapseRow(
                         color = MiuixTheme.colorScheme.primary
                     )
                 }
-                if (showsChevron) {
+                if (beforeCut) {
                     if (row.backfilled || dayAmended) Spacer(Modifier.width(6.dp))
+                    Text(
+                        "算前夜",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                    )
+                }
+                if (showsChevron) {
+                    if (row.backfilled || dayAmended || beforeCut) Spacer(Modifier.width(6.dp))
                     Icon(
                         imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
                         contentDescription = null,

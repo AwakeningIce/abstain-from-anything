@@ -30,14 +30,16 @@ android {
         targetSdk = 37
         // 5 → beta 6：1.5.0 已经发布过（versionCode 5），这一轮体验测试要能盖上去，
         // 所以从 6 起。beta 包一律用 6，不往后占号；正式版发布时再递增。
-        versionCode = 6
+        // 6 → beta 7：beta-2.06 已经发成 pre-release 传上去了，盖装要能过，所以 +1。
+        versionCode = 7
         // beta-2.xx：这是 1.5.0 之后的第一轮体验测试包。
         // 2.01 → 2.02：修统计页内容起点被冻成折叠态、卡片标题压在分段条底下。
         // 2.02 → 2.03：破戒记录可以改发生时刻（只改时刻、不跨切日，更正写进链）。
         // 2.03 → 2.04：日期也能改，窗口是最近 3 天；改过日期的标「改期」。
         // 2.04 → 2.05：设置里能查 GitHub 最新 release 并下载安装（断点续传 + sha256）。
         // 2.05 → 2.06：更新改成弹窗：查完给结论，下载进度用进度条画。
-        versionName = "beta-2.06"
+        // 2.06 → 2.07：改时间按**日历日**选（之前按 04:00 切日，凌晨 1 点根本选不到）。
+        versionName = "beta-2.07"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

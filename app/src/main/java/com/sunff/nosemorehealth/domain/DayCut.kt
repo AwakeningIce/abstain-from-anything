@@ -41,6 +41,20 @@ object DayCut {
     fun startMillisOf(dayIndex: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
         LocalDate.ofEpochDay(dayIndex).atTime(CUT_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
 
+    /**
+     * 某一刻**表盘上的**日期（日历日序号，00:00 起算），不走 04:00 切日。
+     *
+     * 和 [dayIndexOf] 的分工：切日决定「算哪一夜」（计数、热力图、天数），
+     * 日历日决定「几点几分是几点」—— 界面上给人看的时刻必须用后者。
+     * 凌晨 01:00 说成"11 日 01:00"是错的：它比 11 日 01:00 晚了整整一天。
+     */
+    fun calendarDayOf(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+        Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate().toEpochDay()
+
+    /** 日历日当天 00:00 的那个时刻。 */
+    fun calendarStartOf(calendarDay: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+        LocalDate.ofEpochDay(calendarDay).atStartOfDay(zone).toInstant().toEpochMilli()
+
     fun localDateOf(dayIndex: Long): LocalDate = LocalDate.ofEpochDay(dayIndex)
 
     /**
