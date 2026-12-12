@@ -1,163 +1,82 @@
 package com.sunff.nosemorehealth.ui.settings
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.FileProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.sunff.nosemorehealth.data.UpdateCenter
 import com.sunff.nosemorehealth.data.UpdateUi
 import com.sunff.nosemorehealth.data.Updates
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.io.File
-import java.util.Locale
 
 /**
- * 「检查更新」这一行。
+ * 「检查更新」这一行。点开是一个弹窗，内容全在 [UpdateDialog] 里。
  *
- * 整个过程都是**用户点一下**才发生的：不轮询、不在启动时偷偷查。
- * 下载走同一个 GitHub 地址，下完先核大小与 sha256 再让系统装 ——
- * 系统的签名校验只保证"跟已装的是同一个签名"，挡不住下载被截断或替换。
+ * 行上只留一句状态摘要：下载中可以走开去干别的，回来扫一眼就知道下到哪了，
+ * 不必再点开面板。
  *
  * 状态放在 [UpdateCenter]（进程级），不在这里 —— 下 9MB 要几分钟，
  * 用户切个页回来进度不能归零。
  */
 @Composable
-fun UpdateRow() {
-    val context = LocalContext.current
+fun UpdateRow(backdrop: Backdrop? = null) {
     val state by UpdateCenter.state.collectAsState()
     val percent by UpdateCenter.percent.collectAsState()
+    var show by remember { mutableStateOf(false) }
 
-    // 装不了时的原因要说清楚，别让用户以为是 app 坏了。
-    var notice by remember { mutableStateOf<String?>(null) }
-
-    when (val s = state) {
-        UpdateUi.Idle -> BasicComponent(
-            title = "检查更新",
-            summary = "当前 ${Updates.currentVersion()}。只在点这里时联网查一次",
-            onClick = {
-                notice = null
-                UpdateCenter.check()
-            },
-            endActions = {
-                Text(
-                    "检查",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.primary
+    BasicComponent(
+        title = "检查更新",
+        summary = summaryOf(state, percent),
+        onClick = {
+            show = true
+            // 只在"该问的时候"才重新问：正在下载、已有新版、已下完，直接让他看面板；
+            // 下载断掉的那种失败要留着 —— 重试才能续传，一进门就覆盖成新检查就白下了。
+            when (val s = state) {
+                is UpdateUi.Available, is UpdateUi.Downloading, is UpdateUi.Ready -> Unit
+                is UpdateUi.Error -> if (!s.duringDownload) UpdateCenter.check()
+                else -> UpdateCenter.check()
+            }
+        },
+        endActions = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    modifier = Modifier.size(16.dp)
                 )
             }
-        )
-
-        UpdateUi.Checking -> BasicComponent(title = "检查更新", summary = "正在查 GitHub 上的最新发布…")
-
-        is UpdateUi.UpToDate -> BasicComponent(
-            title = "已是最新",
-            summary = "远端最新是 v${s.version}",
-            onClick = { UpdateCenter.reset() }
-        )
-
-        is UpdateUi.Beta -> BasicComponent(
-            title = "测试包",
-            // 说清楚"为什么这里没有下载按钮"：测试包的版本号跟正式版排不出先后，
-            // 而且 beta 的 versionCode 比正式版高，硬装正式版会被系统判成降级。
-            summary = notice
-                ?: "远端正式版是 v${s.latest}。测试包的版本号排不出先后，这里不提示升级",
-            onClick = { UpdateCenter.reset() }
-        )
-
-        is UpdateUi.Available -> BasicComponent(
-            title = "有新版本 v${s.info.version}",
-            summary = notice ?: "${megabytes(s.info.size)} · 点这里下载",
-            onClick = { UpdateCenter.download(context, s.info) },
-            endActions = {
-                Text(
-                    "下载",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.primary
-                )
-            }
-        )
-
-        UpdateUi.Downloading -> BasicComponent(
-            title = "正在下载",
-            summary = if (percent <= 0) "连接中…" else "$percent%"
-        )
-
-        is UpdateUi.Ready -> BasicComponent(
-            title = "下载完成",
-            summary = notice ?: "点这里交给系统安装",
-            onClick = { notice = installApk(context, s.file) },
-            endActions = {
-                Text(
-                    "安装",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.primary
-                )
-            }
-        )
-
-        is UpdateUi.Error -> BasicComponent(
-            title = if (s.duringDownload) "下载没完成" else "检查更新",
-            // 下载断了就把"再点一次会接着下"说出来，不然用户以为要重新等五分钟。
-            summary = if (s.duringDownload) "${s.message}；再点一次会接着下" else s.message,
-            onClick = {
-                notice = null
-                UpdateCenter.reset()
-            },
-            endActions = {
-                Text(
-                    "重试",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.primary
-                )
-            }
-        )
-    }
-}
-
-/**
- * 交给系统装。返回 null 表示已经拉起安装器，否则是没能拉起的原因。
- *
- * Android 8 起「安装未知来源应用」是按应用授权的；没授权时不能干等着失败，
- * 要把用户送到那一页 —— 但只送到门口，开不开由他自己决定。
- */
-private fun installApk(context: Context, file: File): String? {
-    if (!context.packageManager.canRequestPackageInstalls()) {
-        runCatching {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}")
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
         }
-        return "先去允许「安装未知应用」，回来再点一次"
-    }
-    return runCatching {
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        )
-        null
-    }.getOrElse { "系统没接住安装请求：${it.message ?: "未知原因"}" }
+    )
+
+    UpdateDialog(
+        show = show,
+        backdrop = backdrop,
+        onDismiss = { show = false }
+    )
 }
 
-private fun megabytes(bytes: Long): String =
-    if (bytes <= 0) "大小未知"
-    else String.format(Locale.ROOT, "%.1f MB", bytes / 1024.0 / 1024.0)
+private fun summaryOf(state: UpdateUi, percent: Int): String = when (state) {
+    UpdateUi.Idle -> "当前 ${Updates.currentVersion()}"
+    UpdateUi.Checking -> "正在查 GitHub 上的最新发布…"
+    is UpdateUi.UpToDate -> "已是最新（远端 v${state.version}）"
+    is UpdateUi.Beta -> "测试包 · 远端正式版 v${state.latest}"
+    is UpdateUi.Available -> "有新版本 v${state.info.version}，点开更新"
+    is UpdateUi.Downloading -> "正在下载 ${state.version}，$percent%"
+    is UpdateUi.Ready -> "下载完成，点开安装"
+    is UpdateUi.Error ->
+        if (state.duringDownload) "上次下载没完成，点开可续传" else "上次没查成，点开重试"
+}

@@ -17,12 +17,14 @@ import java.util.Locale
  * @param version `1.5.0`，本身不带 `v`。
  * @param size 字节数，用来判断"下下来是不是完整的"。
  * @param sha256 小写十六进制；GitHub 的 `digest` 字段给的就是这个。缺失时不做摘要校验。
+ * @param notes release 的说明原文（Markdown）。原样留着，清洗交给界面。
  */
 data class UpdateInfo(
     val version: String,
     val url: String,
     val size: Long,
-    val sha256: String?
+    val sha256: String?,
+    val notes: String = ""
 )
 
 sealed interface UpdateCheck {
@@ -83,7 +85,8 @@ object Updates {
                 sha256 = asset.optString("digest")
                     .removePrefix("sha256:")
                     .takeIf { it.length == 64 }
-                    ?.lowercase(Locale.ROOT)
+                    ?.lowercase(Locale.ROOT),
+                notes = json.optString("body")
             )
 
             val mine = parseVersion(currentVersion())

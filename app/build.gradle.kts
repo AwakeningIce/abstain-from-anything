@@ -36,7 +36,8 @@ android {
         // 2.02 → 2.03：破戒记录可以改发生时刻（只改时刻、不跨切日，更正写进链）。
         // 2.03 → 2.04：日期也能改，窗口是最近 3 天；改过日期的标「改期」。
         // 2.04 → 2.05：设置里能查 GitHub 最新 release 并下载安装（断点续传 + sha256）。
-        versionName = "beta-2.05"
+        // 2.05 → 2.06：更新改成弹窗：查完给结论，下载进度用进度条画。
+        versionName = "beta-2.06"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
