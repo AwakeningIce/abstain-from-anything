@@ -27,10 +27,10 @@ android {
         // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 8 → 9：1.6.0 之后的全 UI 替换用 beta 前缀发，不能沿用 8。
-        versionCode = 9
-        // beta-2.08：全部 UI 从 miuix 迁到 NexioUI + SoftGlass，业务逻辑不动。
-        versionName = "beta-2.08"
+        // 8 → 9 → 10：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
+        versionCode = 10
+        // beta-2.09：按组件库手册收口玻璃层 / 弹层退场 / 字号与派生色，修正引导页过时文案。
+        versionName = "beta-2.09"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

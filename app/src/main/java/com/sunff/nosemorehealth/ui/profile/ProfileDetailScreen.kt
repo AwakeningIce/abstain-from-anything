@@ -26,11 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.haooz.nexioui.icon.extended.ChevronBackward
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
+import com.haooz.nexioui.navigationback.NavigationBackHandlerFor
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.text.NexioText
@@ -44,6 +44,7 @@ import com.sunff.nosemorehealth.data.Graph
 import com.sunff.nosemorehealth.data.ProfileEntity
 import com.sunff.nosemorehealth.domain.DayState
 import com.sunff.nosemorehealth.domain.TrackStats
+import com.sunff.nosemorehealth.ui.theme.CellClean
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.Scar
 
@@ -72,6 +73,13 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
     val backdrop = rememberLayerBackdrop()
     val scrollBehavior = rememberSharedScrollBehavior()
     val scrollState = rememberScrollState()
+
+    // 这一屏是 RootScreen 提前 return 的独立页，返回手势要自己接，否则系统返回会直接退出应用。
+    NavigationBackHandlerFor(
+        enabled = true,
+        onBackCompleted = onBack,
+        onBackCancelled = {}
+    )
 
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
         Scaffold(
@@ -219,7 +227,7 @@ private fun BigStat(value: String, label: String) {
 @Composable
 private fun MiniHeatmap(stats: TrackStats) {
     val cells = stats.cells
-    val cleanColor = NexioTheme.colorScheme.primary.copy(alpha = 0.55f)
+    val cleanColor = CellClean
     val unconfirmedColor = NexioTheme.colorScheme.surfaceContainerHighest
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         cells.chunked(7).forEach { week ->
@@ -261,7 +269,6 @@ private fun LegendDot(color: Color, label: String) {
         NexioText(
             label,
             style = NexioTheme.textStyles.footnote2,
-            fontSize = 10.sp,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
     }

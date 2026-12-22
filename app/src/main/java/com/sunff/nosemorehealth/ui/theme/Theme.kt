@@ -61,19 +61,22 @@ fun NoSeMoreHealthTheme(
     )
 }
 
-/** 中文行高比库默认值略宽，避免 13sp 说明字挤在一起；档位仍走 NexioTextStyles。 */
+/**
+ * 中文行高统一收在这里，业务页只选档位、不再逐个写 fontSize / lineHeight
+ * （NexioUI 手册 §0.3：字号从 NexioTheme.textStyles 取）。
+ */
 val AppTextStyles = NexioTextStyles(
     main = TextStyle(fontSize = 17.sp, lineHeight = 1.45.em),
-    paragraph = TextStyle(fontSize = 17.sp, lineHeight = 1.5.em),
-    body1 = TextStyle(fontSize = 16.sp, lineHeight = 1.45.em),
+    paragraph = TextStyle(fontSize = 17.sp, lineHeight = 28.sp),
+    body1 = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
     body2 = TextStyle(fontSize = 14.sp, lineHeight = 1.45.em),
     button = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium),
-    footnote1 = TextStyle(fontSize = 13.sp, lineHeight = 1.5.em),
-    footnote2 = TextStyle(fontSize = 11.sp, lineHeight = 1.45.em),
+    footnote1 = TextStyle(fontSize = 13.sp, lineHeight = 21.sp),
+    footnote2 = TextStyle(fontSize = 11.sp, lineHeight = 19.sp),
     headline1 = TextStyle(fontSize = 17.sp, lineHeight = 1.4.em),
     headline2 = TextStyle(fontSize = 16.sp, lineHeight = 1.4.em),
     subtitle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-    title1 = TextStyle(fontSize = 32.sp, lineHeight = 1.25.em),
+    title1 = TextStyle(fontSize = 32.sp, lineHeight = 40.sp),
     title2 = TextStyle(fontSize = 24.sp, lineHeight = 1.3.em),
     title3 = TextStyle(fontSize = 20.sp, lineHeight = 1.3.em),
     title4 = TextStyle(fontSize = 18.sp, lineHeight = 1.35.em)
@@ -81,8 +84,18 @@ val AppTextStyles = NexioTextStyles(
 
 /** 首页那颗不计天数的超大数字，只此一处用的标题级字号。 */
 val HeroNumber = TextStyle(
-    fontSize = 88.sp,
-    lineHeight = 92.sp,
+    fontSize = 56.sp,
+    lineHeight = 62.sp,
     letterSpacing = (-2).sp,
     fontWeight = FontWeight.Light
 )
+
+/** 救援页十分钟倒计时：tnum 等宽数字，秒数跳动时整行不抖。 */
+val CountdownStyle = TextStyle(
+    fontSize = 44.sp,
+    fontWeight = FontWeight.Light,
+    fontFeatureSettings = "tnum"
+)
+
+/** 救援页长句文案：24sp 中文按默认行高会挤成一团，放到 36sp 才读得下去。 */
+val QuoteStyle = AppTextStyles.title2.copy(lineHeight = 36.sp)

@@ -14,3 +14,14 @@ val Paper = Color(0xFFE6EAE7)     // 主文字
 val Fade = Color(0xFF7C8481)      // 次级文字
 val Scar = Color(0xFF4A4A4A)      // 破戒标记
 val Void = Color(0xFF1C1F1D)      // 未确认 / 空
+
+// 语义派生色：与上面这套固定深色色板配套，统一收在主题层，
+// 业务代码只引用名字，不写散落的 .copy(alpha = …)（NexioUI 手册 §14.10）。
+val CellClean = Mist.copy(alpha = 0.55f)          // 热力图 / 档案小图：度过
+val CellUnconfirmed = MistDim.copy(alpha = 0.55f) // 热力图：未确认
+val HeatEmpty = MistDim.copy(alpha = 0.35f)       // 星期 × 小时：无样本
+/** 星期 × 小时：按样本权重从弱到强，仍是主题主色的一档透明度。 */
+fun heatColor(ratio: Float): Color = Mist.copy(alpha = 0.16f + 0.74f * ratio.coerceIn(0f, 1f))
+val BreathFill = Mist.copy(alpha = 0.09f)         // 救援呼吸圆：填充
+val BreathRing = Mist.copy(alpha = 0.42f)         // 救援呼吸圆：描边
+val BarTrack = MistDim.copy(alpha = 0.6f)         // 救援倒计时进度条轨道

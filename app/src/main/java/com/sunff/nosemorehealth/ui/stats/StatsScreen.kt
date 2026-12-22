@@ -48,6 +48,8 @@ import com.sunff.nosemorehealth.domain.Confidence
 import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.RiskProfile
 import com.sunff.nosemorehealth.domain.RiskWindow
+import com.sunff.nosemorehealth.ui.theme.HeatEmpty
+import com.sunff.nosemorehealth.ui.theme.heatColor
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.Instant
 import java.time.ZoneId
@@ -356,10 +358,7 @@ private fun HeatTableCard(profile: RiskProfile) {
 @Composable
 private fun HeatCell(weight: Int, peak: Int, modifier: Modifier = Modifier) {
     val ratio = if (peak <= 0) 0f else weight.toFloat() / peak
-    val color = when {
-        weight <= 0 -> NexioTheme.colorScheme.outline.copy(alpha = 0.35f)
-        else -> NexioTheme.colorScheme.primary.copy(alpha = 0.16f + 0.74f * ratio)
-    }
+    val color = if (weight <= 0) HeatEmpty else heatColor(ratio)
     Box(modifier.continuousClip(2.dp).continuousBackground(color, 2.dp))
 }
 

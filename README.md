@@ -15,20 +15,31 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
-## beta-2.08（当前测试线：全 UI 换到 NexioUI + SoftGlass）
+## beta-2.09（本机测试线：组件库规范收口，暂不推送）
 
-当前 `main` 分支把全部界面从 miuix 迁到了 **NexioUI 0.1.13 + SoftGlass 0.1.11**（JitPack 公开坐标），
-`versionCode 9` / `versionName beta-2.08`。业务逻辑一行没动，改动留痕、日历日选时、应用内更新都保持原样。
-这一版以 **pre-release** 发布，不占 `/releases/latest`；正式版仍是 `v1.6.0`，测试包不参与正式版更新。
+本机工作树在 beta-2.08 之上按 **NexioUI 0.1.13 + SoftGlass 0.1.11** 的手册做了严格收口，
+`versionCode 10` / `versionName beta-2.09`。按约定**这几个测试版只在本机提交、构建、验收，
+不 push `main`、不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版仍是 `v1.6.0`，
+测试包不参与正式版更新。
 
-- **12.4 MB**（13,058,244 字节），`minSdk 33` / `targetSdk 37`，87 个单元测试全绿。
-- 签名证书与 `v1.6.0` 相同（SHA-256 指纹 `b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653`），可直接盖装在正式版上。
+- **严格按两个组件库写**：日志页「写一句 / 读一条」从录制层内的玻璃 `SegmentedControl` 改为库内 `Button`
+  切换，避开玻璃自采样；导入备份三个弹层改用 `show` + `onDismissFinished` 播完退场再清数据；
+  历史档案页补 `NavigationBackHandlerFor`；字号/行高与半透明派生色全部收敛到 `Theme.kt` / `Color.kt`，
+  业务页不再写散落的 `fontSize`、`lineHeight`、`.copy(alpha = …)`；`HorizontalDivider` / `VerticalDivider`
+  统一走库内默认口径，热力图今日格补无障碍语义；修复 `UpdateDialog.kt` 的 `\r\r\n` 损坏行尾。
+- **修正引导页过时文案**：原先仍写「记录不可修改、DAO 无 UPDATE」，与最近 3 天可改日期时刻并留痕冲突。
+- 全仓复核：无 `top.yukonga.miuix`、`androidx.compose.material3`、禁用圆角、裸 `BackHandler`、裸 `Text`
+  或 `Color(0x…)` 硬编码（主题调色板 `Color.kt` 除外）；两个组件库目录未改动。
+- 签名证书与 `v1.6.0` 相同（SHA-256 指纹 `b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653`），可直接盖装。
 - 依赖全部走 JitPack，**不再需要先在本地 `publishToMavenLocal` 灌 miuix**；clone 下来即可构建。
-- 与组件库手册对齐：根节点 `NexioTheme`、文本 `NexioText`、G2 连续圆角、真实 `GlassBackdrop`、
-  弹层由 `Scaffold.popupHost` 托管。因 `HorizontalPager` 放在 `layerBackdrop` 录制层内会引发
-  HWUI 渲染树递归栈溢出，四个页签改为直接切换，滚动位置仍由 `RootScreen` 保存。
 - R8 只优化 `androidx.**`，放行 `kotlin.**` / `kotlinx.**`：Kotlin 2.5.0 stdlib 的内部类在 full mode 下
   会被降权，导致启动时 `IllegalAccessError`。
+
+### beta-2.08（已发布的最近一个测试包）
+
+首个全 UI 换到 NexioUI + SoftGlass 的 pre-release，**12.4 MB**（13,058,244 字节），
+`versionCode 9` / `versionName beta-2.08`，87 个单元测试全绿；因 `HorizontalPager` 放在
+`layerBackdrop` 录制层内会引发 HWUI 渲染树递归栈溢出，四个页签改为直接切换，滚动位置仍由 `RootScreen` 保存。
 
 ## 安装
 
@@ -306,19 +317,19 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Gradle | 9.6.0（wrapper 自带，无需预装） |
 | Android Gradle Plugin | 9.5.1 |
 | Kotlin / KSP | 2.5.0 / 2.3.15（NexioUI 的 klib 就是 2.5.0 编的，低一档直接报 `compiled with a newer Kotlin`） |
-| compileSdk | **37.2**（`release(37) { minorApiLevel = 2 }`；miuix 的 AAR 编在 37.2 上） |
+| compileSdk | **37.2**（`release(37) { minorApiLevel = 2 }`；NexioUI 的 AAR 要求 `minCompileSdk=37`） |
 | minSdk / targetSdk | **33** / 37 |
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 9 / beta-2.08（当前 `main`；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 10 / beta-2.09（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（beta-2.08）直接走 JitPack，clone 下来就能编。**
+**当前 `main`（beta-2.08）及本机 beta-2.09 都直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 

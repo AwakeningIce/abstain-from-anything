@@ -1,7 +1,6 @@
 package com.sunff.nosemorehealth.ui.home
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,6 +36,7 @@ import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.card.CardDefaults
 import com.haooz.nexioui.divider.HorizontalDivider
+import com.haooz.nexioui.divider.VerticalDivider
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.scrolledge.scrollEdge
@@ -54,6 +55,9 @@ import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.DayState
 import com.sunff.nosemorehealth.domain.TrackStats
 import com.sunff.nosemorehealth.ui.HomeViewModel
+import com.sunff.nosemorehealth.ui.theme.CellClean
+import com.sunff.nosemorehealth.ui.theme.CellUnconfirmed
+import com.sunff.nosemorehealth.ui.theme.HeroNumber
 import com.sunff.nosemorehealth.ui.theme.Scar
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 
@@ -133,9 +137,7 @@ fun HomeScreen(
         Row(verticalAlignment = Alignment.Bottom) {
             NexioText(
                 text = "${stats?.currentDays ?: 0}",
-                style = NexioTheme.textStyles.title1,
-                fontSize = 56.sp,
-                lineHeight = 62.sp,
+                style = HeroNumber,
                 color = if (trusted) NexioTheme.colorScheme.onBackground else Scar
             )
             NexioText(
@@ -295,12 +297,7 @@ private fun DualTrackCard(stats: TrackStats, dailyMode: Boolean) {
 
 @Composable
 private fun VerticalRule() {
-    Box(
-        Modifier
-            .width(1.dp)
-            .height(26.dp)
-            .background(NexioTheme.colorScheme.dividerLine)
-    )
+    VerticalDivider(Modifier.height(26.dp))
 }
 
 @Composable
@@ -403,7 +400,10 @@ private fun Heatmap(cells: List<DayCell>, onTodayClick: () -> Unit) {
                                 .then(fill)
                                 .then(
                                     if (cellData?.dayIndex == todayIndex) {
-                                        Modifier.clickable { onTodayClick() }
+                                        Modifier.clickable(
+                                            onClickLabel = "打开今天的日志",
+                                            role = Role.Button
+                                        ) { onTodayClick() }
                                     } else {
                                         Modifier
                                     }
@@ -416,12 +416,12 @@ private fun Heatmap(cells: List<DayCell>, onTodayClick: () -> Unit) {
     }
 }
 
-/** 卡片里的格子配色（数据语义色，属于主题调色板的一部分，不是控件硬编码色）。 */
+/** 卡片里的格子配色，统一取主题层定义好的语义派生色。 */
 @Composable
 private fun cellColor(state: DayState?): Color = when (state) {
-    DayState.CLEAN -> NexioTheme.colorScheme.primary.copy(alpha = 0.55f)
+    DayState.CLEAN -> CellClean
     DayState.RELAPSE -> Scar
-    DayState.UNCONFIRMED -> NexioTheme.colorScheme.outline.copy(alpha = 0.55f)
+    DayState.UNCONFIRMED -> CellUnconfirmed
     else -> Color.Transparent
 }
 

@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +66,12 @@ import com.sunff.nosemorehealth.data.Granularity
 import com.sunff.nosemorehealth.domain.ALTERNATIVES
 import com.sunff.nosemorehealth.domain.RescueStep
 import com.sunff.nosemorehealth.ui.home.RelapseSheet
+import com.sunff.nosemorehealth.ui.theme.BarTrack
+import com.sunff.nosemorehealth.ui.theme.BreathFill
+import com.sunff.nosemorehealth.ui.theme.BreathRing
+import com.sunff.nosemorehealth.ui.theme.CountdownStyle
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
+import com.sunff.nosemorehealth.ui.theme.QuoteStyle
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -80,18 +84,6 @@ private const val DELAY_MINUTES = 10
 
 /** 赌类要写清楚的两个数：多少钱、输了会怎样。 */
 private const val COST_LINE_MIN_CHARS = 8
-
-/**
- * 倒计时用的数字样式。
- *
- * `tnum`（tabular numbers）不是装饰：默认的比例数字里 1 比 0 窄，秒数每跳一下就重新
- * 排版一次，居中显示时整行会左右抖。等宽之后只有字形在变，位置不动。
- */
-private val CountdownStyle = TextStyle(
-    fontSize = 44.sp,
-    fontWeight = FontWeight.Light,
-    fontFeatureSettings = "tnum"
-)
 
 /** 主按钮的固定高度。这一屏的按钮要能被「看不清东西的手」一次点中。 */
 private val PrimaryButtonHeight = 52.dp
@@ -308,17 +300,15 @@ private fun DrainingBar(progress: Float, fraction: Float, modifier: Modifier = M
             .continuousClip(2.dp),
         colors = ProgressIndicatorDefaults.progressIndicatorColors(
             foregroundColor = NexioTheme.colorScheme.primary,
-            backgroundColor = NexioTheme.colorScheme.outline.copy(alpha = 0.6f)
+            backgroundColor = BarTrack
         ),
         height = 3.dp
     )
 }
 
 /**
- * 纯文字链接。
- *
- * 必须显式给 `Color.Transparent`：`TextButton` 的默认容器是 `secondaryVariant`，
- * 不覆盖的话页面底部会多出几个灰药丸，跟主按钮抢视线。
+ * 纯文字链接。字号只从 NexioTheme.textStyles 取，不再临时改 fontSize。
+ * `alpha = 0f` 去掉 FlatTextButton 的容器填充，免得页面底部多出几个灰药丸跟主按钮抢视线。
  */
 @Composable
 private fun QuietLink(
@@ -326,7 +316,7 @@ private fun QuietLink(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color = NexioTheme.colorScheme.onSurfaceVariant,
-    fontSize: Int = 13
+    style: TextStyle = NexioTheme.textStyles.footnote1
 ) {
     FlatTextButton(
         text = text,
@@ -336,7 +326,7 @@ private fun QuietLink(
             alpha = 0f,
             textColor = color
         ),
-        textStyle = NexioTheme.textStyles.footnote1.copy(fontSize = fontSize.sp)
+        textStyle = style
     )
 }
 
@@ -348,7 +338,7 @@ private fun GiveUpLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
         onClick = onClick,
         modifier = modifier,
         color = NexioTheme.colorScheme.disabledOnSurface,
-        fontSize = 12
+        style = NexioTheme.textStyles.footnote2
     )
 }
 
@@ -403,8 +393,8 @@ private fun BreathePanel(
             modifier = Modifier
                 .size(210.dp)
                 .scale(scale)
-                .continuousSurface(NexioTheme.colorScheme.primary.copy(alpha = 0.09f), 105.dp)
-                .continuousBorder(1.dp, NexioTheme.colorScheme.primary.copy(alpha = 0.42f), 105.dp),
+                .continuousSurface(BreathFill, 105.dp)
+                .continuousBorder(1.dp, BreathRing, 105.dp),
             contentAlignment = Alignment.Center
         ) {
             NexioText(
@@ -509,7 +499,7 @@ private fun DelayPanel(
         NexioText(
             "锁屏或者切到别的应用都行，计时不会停。十分钟后回来看还想不想。",
             style = NexioTheme.textStyles.footnote2,
-            color = NexioTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            color = NexioTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 
@@ -639,10 +629,8 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         NexioText(
             text = text,
-            style = NexioTheme.textStyles.title2,
+            style = QuoteStyle,
             color = NexioTheme.colorScheme.onSurface,
-            // 中文长句在 24sp 上按默认行高会挤成一块；放到 36sp 才读得下去。
-            lineHeight = 36.sp,
             textAlign = TextAlign.Center
         )
         // 古文标出处：那不是装饰，是「这句话不是我们编的」。
@@ -713,7 +701,7 @@ private fun ExitPanel(
             text = if (daily) "今天还是失控了" else "我要记录破戒",
             onClick = onRelapse,
             modifier = Modifier.fillMaxWidth(),
-            fontSize = 14
+            style = NexioTheme.textStyles.body2
         )
         GiveUpLink(onGiveUp, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(14.dp))
@@ -763,7 +751,7 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
             text = "返回",
             onClick = onBack,
             modifier = Modifier.fillMaxWidth(),
-            fontSize = 12
+            style = NexioTheme.textStyles.footnote2
         )
         Spacer(Modifier.height(24.dp))
     }

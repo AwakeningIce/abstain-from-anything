@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
@@ -60,9 +59,14 @@ fun ImportBackupButton(
     val scope = rememberCoroutineScope()
     val dialogBackdrop = overlayDialogBackdrop(backdrop ?: requirePageBackdrop())
 
+    // 三个弹窗的 show 与数据分开存：手册 §14.12 要求先置 show = false 播完退场，
+    // 再在 onDismissFinished 里清数据，直接把数据置 null 会截断关闭动画。
     var pending by remember { mutableStateOf<Pending?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf<ImportReport?>(null) }
+    var confirmOpen by remember { mutableStateOf(false) }
+    var failureOpen by remember { mutableStateOf(false) }
+    var reportOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -75,6 +79,7 @@ fun ImportBackupButton(
             busy = false
             read.onFailure {
                 failure = "读不了这个文件：${it.message ?: "未知原因"}"
+                failureOpen = true
                 return@launch
             }
             when (val parsed = Importer.parse(read.getOrThrow())) {
@@ -83,16 +88,18 @@ fun ImportBackupButton(
                         runCatching { Graph.repo(context).hasAnyData() }.getOrDefault(true)
                     }
                     pending = Pending(parsed.snapshot, hasData)
+                    confirmOpen = true
                 }
 
-                is Importer.Result.Failed -> failure = parsed.reason
+                is Importer.Result.Failed -> {
+                    failure = parsed.reason
+                    failureOpen = true
+                }
             }
         }
     }
 
     val open = {
-        failure = null
-        report = null
         // 有的机型把 .json 识别成 octet-stream，只给 application/json 会看不到文件。
         picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
     }
@@ -118,8 +125,9 @@ fun ImportBackupButton(
 
     val plan = pending
     OverlayDialog(
-        show = plan != null,
-        onDismissRequest = { pending = null },
+        show = confirmOpen,
+        onDismissRequest = { confirmOpen = false },
+        onDismissFinished = { pending = null },
         liquidGlassBackdrop = dialogBackdrop,
         renderInRootScaffold = true,
         title = if (plan?.hasLocalData == true) "作为只读历史导入" else "恢复这份备份",
@@ -128,9 +136,9 @@ fun ImportBackupButton(
         if (plan != null) {
             ConfirmBody(
                 plan = plan,
-                onDismiss = { pending = null },
+                onDismiss = { confirmOpen = false },
                 onConfirm = {
-                    pending = null
+                    confirmOpen = false
                     busy = true
                     scope.launch {
                         val result = withContext(Dispatchers.IO) {
@@ -139,8 +147,12 @@ fun ImportBackupButton(
                         busy = false
                         // 先让人把「导入完成」看完再走：从引导页恢复时，
                         // 一旦触发 reload，这个按钮所在的整页就会被替换掉，弹窗也跟着没了。
-                        result.onSuccess { report = it }.onFailure {
+                        result.onSuccess {
+                            report = it
+                            reportOpen = true
+                        }.onFailure {
                             failure = "没有导入：${it.message ?: "未知原因"}"
+                            failureOpen = true
                         }
                     }
                 }
@@ -149,10 +161,13 @@ fun ImportBackupButton(
     }
 
     OverlayDialog(
-        show = report != null,
-        onDismissRequest = {
+        show = reportOpen,
+        onDismissRequest = { reportOpen = false },
+        onDismissFinished = {
+            val done = report != null
             report = null
-            onImported()
+            // 退场播完才 reload：从引导页恢复时不会把弹窗动画截掉。
+            if (done) onImported()
         },
         liquidGlassBackdrop = dialogBackdrop,
         renderInRootScaffold = true,
@@ -186,10 +201,7 @@ fun ImportBackupButton(
                 )
                 Spacer(Modifier.height(16.dp))
                 Button(
-                    onClick = {
-                        report = null
-                        onImported()
-                    },
+                    onClick = { reportOpen = false },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
@@ -200,8 +212,9 @@ fun ImportBackupButton(
     }
 
     OverlayDialog(
-        show = failure != null,
-        onDismissRequest = { failure = null },
+        show = failureOpen,
+        onDismissRequest = { failureOpen = false },
+        onDismissFinished = { failure = null },
         liquidGlassBackdrop = dialogBackdrop,
         renderInRootScaffold = true,
         title = "这个备份没有导入",
@@ -214,7 +227,7 @@ fun ImportBackupButton(
             )
             Spacer(Modifier.height(16.dp))
             Button(
-                onClick = { failure = null },
+                onClick = { failureOpen = false },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors()
             ) {
@@ -271,13 +284,12 @@ private fun ConfirmBody(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> U
     }
 }
 
-/** 对话框里的说明文字。比正文小一号，行高单独放到 19sp —— 这几段都是有换行的清单。 */
+/** 对话框里的说明文字，字号与行高统一走 footnote2。 */
 @Composable
 private fun DialogNote(text: String) {
     NexioText(
         text,
         style = NexioTheme.textStyles.footnote2,
-        lineHeight = 19.sp,
         color = NexioTheme.colorScheme.onSurfaceVariant
     )
 }

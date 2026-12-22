@@ -75,8 +75,9 @@ private val PAGES = listOf(
     ),
     Page(
         kicker = "如实",
-        title = "记录只能往后加",
-        body = "破戒记录没有编辑和删除入口，数据库里也没有这两个方法——不是藏起来不给点，是没有这条路。\n\n" +
+        title = "记录留痕，不抹掉",
+        body = "破戒记录没有删除入口，正文、标签、地点也一字不改；只有发生时间能往回改最近 3 天，" +
+            "改了哪一夜会重算天数，改动也会在记录链里留下一笔。\n\n" +
             "每条记录写入时会串一个摘要，改一个字就会断链，首页会直接告诉你「记录链断裂」。\n\n" +
             "漏掉的日子标成灰色，天数照涨，但数字会自己带上可信度。"
     ),
@@ -94,9 +95,9 @@ private val DISCLAIMERS = listOf(
     "数据只在这台手机上。卸载、刷机、换手机都会永久丢失——它能导出成一份明文 JSON，" +
         "但没有任何云端备份。这是纯本地的代价，不是 bug。" to
         "除此之外，它不联网、不登录、不上传，除可选的文案包外没有一次网络请求。",
-    "记录写入后不可修改、不可删除。数据库层面就没有 UPDATE / DELETE 这两个方法，" +
-        "档案也只能「结束」，不能「删除」。" to
-        "这是设计，不是权限没做全。你以后会想删掉某一段，那时候请记得这句话是你自己点过头的。",
+    "记录写入后不可删除，正文与标签也不可修改；只有发生时间可以往回改最近 3 天，每次改动都会留痕。" +
+        "数据库层面没有删除方法，档案也只能「结束」，不能「删除」。" to
+        "这是设计，不是权限没做全。你以后会想抹掉某一段，那时候请记得这句话是你自己点过头的。",
     "「成功」只是让你可以选择结束。达成之后接着攒，天数不会重算；" +
         "没达成就想换也可以，但要写一句为什么，那一段会永久标着「未成功」。" to
         "这个 app 不庆祝达标，也不显示进度条——终点一旦可见，人就会开始倒数。"
@@ -282,15 +283,12 @@ private fun TextPage(page: Page) {
         NexioText(
             page.title,
             style = NexioTheme.textStyles.title1,
-            lineHeight = 40.sp,
             color = NexioTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(20.dp))
         NexioText(
             page.body,
             style = NexioTheme.textStyles.paragraph,
-            // paragraph 自带 1.2em 行高，中文长段落挤在一起读着累，这里放到 28sp。
-            lineHeight = 28.sp,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
@@ -341,7 +339,6 @@ private fun PickPage(
         NexioText(
             "一次只戒一类。想换的时候结束这一段的记录会留着，新的一段从第 0 天算。",
             style = NexioTheme.textStyles.footnote1,
-            lineHeight = 21.sp,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
 
@@ -460,14 +457,12 @@ private fun DeclarePage(scroll: ScrollState) {
                 NexioText(
                     main,
                     style = NexioTheme.textStyles.body1,
-                    lineHeight = 24.sp,
                     color = NexioTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(8.dp))
                 NexioText(
                     note,
                     style = NexioTheme.textStyles.footnote1,
-                    lineHeight = 19.sp,
                     color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }

@@ -1,6 +1,7 @@
 package com.sunff.nosemorehealth.ui.journal
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,7 +36,6 @@ import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.scrolledge.scrollEdge
-import com.haooz.nexioui.segmentedcontrol.SegmentedControl
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.textfield.TextField
@@ -45,7 +45,6 @@ import com.sunff.nosemorehealth.data.JournalEntity
 import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.Quote
 import com.sunff.nosemorehealth.domain.Quotes
-import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.LocalTime
 
 private const val NOTE_MIN_CHARS = 10
@@ -191,13 +190,36 @@ private fun JournalEditor(
 
             Spacer(Modifier.height(12.dp))
 
-            SegmentedControl(
-                options = listOf("写一句", "读一条"),
-                selectedIndex = mode,
-                onSelect = { mode = it },
-                backdrop = requirePageBackdrop(),
-                modifier = Modifier.fillMaxWidth()
-            )
+            // 卡片里不能放带 backdrop 的 SegmentedControl：它画在整页 layerBackdrop
+            // 录制层内会采到自己（SoftGlass README §七.1，RootScreen 的统计页同理）。
+            // 两种模式都是表单动作，用库内 Button 切换，选中态走主色。
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = { mode = 0 },
+                    modifier = Modifier.weight(1f),
+                    colors = if (mode == 0) {
+                        ButtonDefaults.buttonColorsPrimary()
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    }
+                ) {
+                    NexioText("写一句", style = NexioTheme.textStyles.button)
+                }
+                Button(
+                    onClick = { mode = 1 },
+                    modifier = Modifier.weight(1f),
+                    colors = if (mode == 1) {
+                        ButtonDefaults.buttonColorsPrimary()
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    }
+                ) {
+                    NexioText("读一条", style = NexioTheme.textStyles.button)
+                }
+            }
 
             Spacer(Modifier.height(14.dp))
 

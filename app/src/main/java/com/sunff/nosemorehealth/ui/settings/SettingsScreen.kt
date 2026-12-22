@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -204,7 +203,6 @@ fun SettingsScreen(
                         "样本不足，暂时用下面两个时间点兜底 · 置信度 低"
                     },
                     style = NexioTheme.textStyles.footnote2,
-                    lineHeight = 19.sp,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
                 )
@@ -468,7 +466,6 @@ fun SettingsScreen(
                     "「当前周期」会归零，紧张感留着；「最长纪录」和「近 30 天次数」永不归零，真实进度留着。\n" +
                         "一次失误抹掉四十天，才是让人卸载这个 app 的真正原因。",
                     style = NexioTheme.textStyles.footnote2,
-                    lineHeight = 19.sp,
                     color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -527,10 +524,9 @@ private fun lastUpdateNexioText(at: Long): String =
 /**
  * 卡片里的「打开一个流程」行：标题 + 右箭头，和「重看一遍首次说明」同一形态。
  *
- * 这里本来放的是一个次要按钮，但实测 `ButtonDefaults.buttonColors()` 的默认容器
- * `secondaryVariant` 和 `GlassCard` 的填充**完全同值**（都是 `(40,40,44)`），
- * 按钮在卡片里退化成一行纯文字；换成 `surfaceContainerHigh` 也只差 1 个灰阶。
- * NexioTheme 的深色里这几档容器色本来就挤在一起，靠填充区分不出层级 —— 于是改用箭头行。
+ * 这里不用次要按钮：`ButtonDefaults.buttonColors()` 的容器色与 `Card` 底色
+ * 在深色主题里几乎同值，按钮在卡片里会退化成一行纯文字。改用箭头行，
+ * 与「重看一遍首次说明」保持同一形态。
  */
 @Composable
 internal fun ActionRow(
@@ -559,7 +555,6 @@ private fun NoteNexioText(text: String) {
     NexioText(
         text,
         style = NexioTheme.textStyles.footnote2,
-        lineHeight = 19.sp,
         color = NexioTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(NoteMargin)
     )
