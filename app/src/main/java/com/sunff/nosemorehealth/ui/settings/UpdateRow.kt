@@ -1,26 +1,16 @@
 package com.sunff.nosemorehealth.ui.settings
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import com.haooz.nexioui.arrowpreference.ArrowPreference
+import com.haooz.softglass.backdrop.GlassBackdrop
 import com.sunff.nosemorehealth.data.UpdateCenter
 import com.sunff.nosemorehealth.data.UpdateUi
 import com.sunff.nosemorehealth.data.Updates
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 「检查更新」这一行。点开是一个弹窗，内容全在 [UpdateDialog] 里。
@@ -32,12 +22,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 用户切个页回来进度不能归零。
  */
 @Composable
-fun UpdateRow(backdrop: Backdrop? = null) {
+fun UpdateRow(backdrop: GlassBackdrop? = null) {
     val state by UpdateCenter.state.collectAsState()
     val percent by UpdateCenter.percent.collectAsState()
     var show by remember { mutableStateOf(false) }
 
-    BasicComponent(
+    ArrowPreference(
         title = "检查更新",
         summary = summaryOf(state, percent),
         onClick = {
@@ -48,16 +38,6 @@ fun UpdateRow(backdrop: Backdrop? = null) {
                 is UpdateUi.Available, is UpdateUi.Downloading, is UpdateUi.Ready -> Unit
                 is UpdateUi.Error -> if (!s.duringDownload) UpdateCenter.check()
                 else -> UpdateCenter.check()
-            }
-        },
-        endActions = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    modifier = Modifier.size(16.dp)
-                )
             }
         }
     )

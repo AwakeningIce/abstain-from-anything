@@ -18,25 +18,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.haooz.nexioui.icon.extended.Close
+import com.haooz.nexioui.blurbottomsheet.BlurBottomSheet
+import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
+import com.haooz.nexioui.button.Button
+import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.icon.NexioIcons
+import com.haooz.nexioui.iconbutton.IconButton
+import com.haooz.nexioui.numberpicker.NumberPicker
+import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.softglass.backdrop.GlassBackdrop
 import com.sunff.nosemorehealth.data.RelapseEntity
 import com.sunff.nosemorehealth.domain.AmendWindow
 import com.sunff.nosemorehealth.domain.DayCut
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NumberPicker
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 
-private val SheetInside = DpSize(16.dp, 0.dp)
 private val WEEKDAYS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
 /**
@@ -60,10 +58,11 @@ fun RelapseTimeSheet(
     row: RelapseEntity?,
     today: Long,
     amendableFrom: Long,
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit
 ) {
+    val sheetBackdrop = backdrop ?: requirePageBackdrop()
     // 收起动画要在场：关掉时 `row` 先变 null，这里留一份上一帧的记录。
     var lastRow by remember { mutableStateOf<RelapseEntity?>(null) }
     LaunchedEffect(row) { if (row != null) lastRow = row }
@@ -119,41 +118,40 @@ fun RelapseTimeSheet(
     val pickedNight = DayCut.localDateOf(DayCut.dayIndexOf(picked))
     val pickedClock = DayCut.localDateOf(pickedDay)
 
-    GlassBottomSheet(
+    BlurBottomSheet(
         show = show,
-        onDismissRequest = onDismiss,
-        backdrop = backdrop,
         title = "改发生时间",
-        insideMargin = SheetInside,
+        dimBackground = false,
+        liquidGlassBackdrop = overlayDialogBackdrop(sheetBackdrop),
+        onDismissRequest = onDismiss,
         endAction = {
-            GlassIconButton(onClick = onDismiss) {
-                Icon(
-                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
-                    contentDescription = "关闭",
-                    tint = MiuixTheme.colorScheme.onBackground
-                )
-            }
+            IconButton(
+                onClick = onDismiss,
+                backdrop = sheetBackdrop,
+                icon = NexioIcons.Close,
+                contentDescription = "关闭"
+            )
         }
-    ) { padding ->
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(top = padding.calculateTopPadding())
+                .padding(horizontal = 16.dp)
         ) {
-            Text(
+            NexioText(
                 when {
                     dayMoved -> "改到别的夜晚会重算天数，改动会写进记录链。"
                     else -> "只改时间。正文和标签不动，天数也不变；改动会写进记录链。"
                 },
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant
+                style = NexioTheme.textStyles.footnote2,
+                color = NexioTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(4.dp))
-            Text(
+            NexioText(
                 "最多往回改 ${DayCut.EDIT_WINDOW_DAYS} 天（今天也算一天），不能改到未来。",
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant.copy(alpha = 0.8f)
+                style = NexioTheme.textStyles.footnote2,
+                color = NexioTheme.colorScheme.onSurfaceVariantSummary
             )
 
             // 只有一天可选时（刚装上）不画这一行 —— 一个按钮的"选择"没有意义。
@@ -174,9 +172,9 @@ fun RelapseTimeSheet(
                                 ButtonDefaults.buttonColors()
                             }
                         ) {
-                            Text(
+                            NexioText(
                                 relativeLabel(d, DayCut.calendarDayOf(now)),
-                                style = MiuixTheme.textStyles.button,
+                                style = NexioTheme.textStyles.button,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -185,14 +183,14 @@ fun RelapseTimeSheet(
             }
 
             Spacer(Modifier.height(12.dp))
-            Text(
+            NexioText(
                 "存为 ${dayLabel(pickedDay)} %02d:%02d".format(hour, minute),
-                style = MiuixTheme.textStyles.subtitle,
-                color = MiuixTheme.colorScheme.primary
+                style = NexioTheme.textStyles.subtitle,
+                color = NexioTheme.colorScheme.primary
             )
 
             Spacer(Modifier.height(4.dp))
-            Text(
+            NexioText(
                 // 说清"表盘时刻"和"算哪一夜"的关系，否则热力图和这里有 1 天的错觉。
                 if (pickedNight != pickedClock) {
                     "凌晨 04:00 前算前一晚：这一条记在 ${pickedNight.monthValue} 月 " +
@@ -200,8 +198,8 @@ fun RelapseTimeSheet(
                 } else {
                     "选 00:00–03:59 会算进前一晚，天数与热力图按那一夜走。"
                 },
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant.copy(alpha = 0.7f)
+                style = NexioTheme.textStyles.footnote2,
+                color = NexioTheme.colorScheme.onSurfaceVariantSummary
             )
 
             Spacer(Modifier.height(8.dp))
@@ -210,17 +208,17 @@ fun RelapseTimeSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
+                NexioText(
                     "时",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    style = NexioTheme.textStyles.footnote2,
+                    color = NexioTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
-                Text(
+                NexioText(
                     "分",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    style = NexioTheme.textStyles.footnote2,
+                    color = NexioTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
@@ -237,10 +235,10 @@ fun RelapseTimeSheet(
                     label = { "%02d".format(it) },
                     modifier = Modifier.weight(1f)
                 )
-                Text(
+                NexioText(
                     ":",
-                    style = MiuixTheme.textStyles.title1,
-                    color = MiuixTheme.colorScheme.onBackground
+                    style = NexioTheme.textStyles.title1,
+                    color = NexioTheme.colorScheme.onBackground
                 )
                 NumberPicker(
                     value = minute,
@@ -259,7 +257,7 @@ fun RelapseTimeSheet(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors()
                 ) {
-                    Text("取消", style = MiuixTheme.textStyles.button)
+                    NexioText("取消", style = NexioTheme.textStyles.button)
                 }
                 Button(
                     onClick = { onConfirm(picked) },
@@ -267,7 +265,7 @@ fun RelapseTimeSheet(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
-                    Text("保存", style = MiuixTheme.textStyles.button)
+                    NexioText("保存", style = NexioTheme.textStyles.button)
                 }
             }
 

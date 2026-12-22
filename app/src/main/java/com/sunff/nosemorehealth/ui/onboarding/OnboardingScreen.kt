@@ -12,16 +12,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,23 +30,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.haooz.nexioui.button.Button
+import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.button.FlatTextButton
+import com.haooz.nexioui.card.Card
+import com.haooz.nexioui.divider.HorizontalDivider
+import com.haooz.nexioui.dropdown.DropdownEntry
+import com.haooz.nexioui.dropdown.DropdownItem
+import com.haooz.nexioui.dropdown.OptionDropdownMenu
+import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
+import com.haooz.nexioui.scaffold.Scaffold
+import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.softglass.backdrop.backdrops.layerBackdrop
+import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
+import com.haooz.softglass.shape.continuousSurface
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.ui.settings.ImportBackupButton
+import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 
 /** 用户在第一页选完的东西，结束时交给外面去开档案。 */
 data class OnboardingChoice(
@@ -102,10 +105,7 @@ private val DISCLAIMERS = listOf(
 /** 表单卡片里两行之间的分隔线，左右留出与行内容一致的 16dp。 */
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(
-        color = MiuixTheme.colorScheme.dividerLine,
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 }
 
 /**
@@ -115,9 +115,8 @@ private fun RowDivider() {
  * 也不允许改类目 —— 声明可以复读，已经开出去的一段不能被引导页悄悄换掉。
  * 复读时只有三页正文，选择页和声明页都不出现（都带副作用，复读没有它们的份）。
  *
- * 外面套一层 miuix `Scaffold` 不是为了栏，是为了托管：选择页的下拉弹层要注册进
- * 「最近的 miuix Scaffold」才画得出来，而这一屏是从 `RootScreen` 提前 return 的
- * 独立全屏，外面没有别的宿主。容器色直接用 `surface`，和其余各页的页面底同色。
+ * 这一屏是从 `RootScreen` 提前 return 的独立全屏，因此自己建一份整页采样层 +
+ * `Scaffold`（内置 `NexioPopupHost`）托管选择页的下拉与导入确认弹窗。
  */
 @Composable
 fun OnboardingScreen(
@@ -125,6 +124,7 @@ fun OnboardingScreen(
     onDone: (OnboardingChoice?) -> Unit,
     onImported: () -> Unit = {}
 ) {
+    val backdrop = rememberLayerBackdrop()
     val pages = if (replay) PAGES.size else PAGES.size + 2
     val pager = rememberPagerState(pageCount = { pages })
     val scope = rememberCoroutineScope()
@@ -147,110 +147,114 @@ fun OnboardingScreen(
         }
     }
 
-    MiuixScaffold(
-        containerColor = MiuixTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { _ ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-        ) {
-            Spacer(Modifier.height(16.dp))
-
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.weight(1f),
-                userScrollEnabled = true,
-                verticalAlignment = Alignment.Top
-            ) { index ->
-                when (index) {
-                    in PAGES.indices -> TextPage(PAGES[index])
-
-                    pickPage -> PickPage(
-                        categoryId = categoryId,
-                        subTagId = subTagId,
-                        goalDays = goalDays,
-                        onCategory = {
-                            categoryId = it
-                            subTagId = null
-                        },
-                        onSubTag = { subTagId = it },
-                        onGoal = { goalDays = it }
-                    )
-
-                    declarePage -> DeclarePage(declScroll)
-                }
-            }
-
-            PageDots(total = pages, current = pager.currentPage)
-
-            Spacer(Modifier.height(24.dp))
-
-            val blockedByChoice = pager.currentPage == pickPage && !chosen && !replay
-            val blockedByScroll = last && !replay && !scrolledToEnd
-
-            Button(
-                onClick = {
-                    if (last) {
-                        onDone(
-                            if (replay) null else OnboardingChoice(
-                                categoryId = cat.id,
-                                subTagId = cat.subTag(subTagId)?.id,
-                                displayName = cat.displayNameOf(subTagId),
-                                goalDays = goalDays
-                            )
-                        )
-                    } else {
-                        scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-                    }
-                },
-                enabled = !blockedByChoice && !blockedByScroll,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary()
+    CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = NexioTheme.colorScheme.surface,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { inner ->
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = true)) {
+                Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(inner)
+                    .padding(horizontal = 24.dp)
             ) {
-                val label = when {
-                    last && blockedByScroll -> "滑到底再继续"
-                    // 复读走到最后一页时按下去只是关掉这一屏。写「开始」会让人以为
-                    // 又要开一段新的，写「看完了」才对应它真正做的事。
-                    last && replay -> "看完了"
-                    last -> "开始"
-                    blockedByChoice -> "先选到具体哪一类"
-                    else -> "继续"
+                Spacer(Modifier.height(16.dp))
+
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.weight(1f),
+                    userScrollEnabled = true,
+                    verticalAlignment = Alignment.Top
+                ) { index ->
+                    when (index) {
+                        in PAGES.indices -> TextPage(PAGES[index])
+
+                        pickPage -> PickPage(
+                            categoryId = categoryId,
+                            subTagId = subTagId,
+                            goalDays = goalDays,
+                            backdrop = backdrop,
+                            onCategory = {
+                                categoryId = it
+                                subTagId = null
+                            },
+                            onSubTag = { subTagId = it },
+                            onGoal = { goalDays = it }
+                        )
+
+                        declarePage -> DeclarePage(declScroll)
+                    }
                 }
-                Text(label, style = MiuixTheme.textStyles.button)
-            }
 
-            if (last) {
-                Spacer(Modifier.height(6.dp))
-            } else {
-                TextButton(
-                    text = "跳过",
-                    onClick = { onDone(null) },
+                PageDots(total = pages, current = pager.currentPage)
+
+                Spacer(Modifier.height(24.dp))
+
+                val blockedByChoice = pager.currentPage == pickPage && !chosen && !replay
+                val blockedByScroll = last && !replay && !scrolledToEnd
+
+                Button(
+                    onClick = {
+                        if (last) {
+                            onDone(
+                                if (replay) null else OnboardingChoice(
+                                    categoryId = cat.id,
+                                    subTagId = cat.subTag(subTagId)?.id,
+                                    displayName = cat.displayNameOf(subTagId),
+                                    goalDays = goalDays
+                                )
+                            )
+                        } else {
+                            scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                        }
+                    },
+                    enabled = !blockedByChoice && !blockedByScroll,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = MiuixTheme.textStyles.footnote1,
-                    // 底色必须显式给透明：TextButton 默认填 secondaryVariant，
-                    // 在这块页面上会多出一个和主按钮抢视线的灰药丸（P8 的教训）。
-                    colors = ButtonDefaults.textButtonColors(
-                        color = Color.Transparent,
-                        disabledColor = Color.Transparent,
-                        textColor = MiuixTheme.colorScheme.onSurfaceSecondary
-                    )
-                )
-            }
+                    colors = ButtonDefaults.buttonColorsPrimary()
+                ) {
+                    val label = when {
+                        last && blockedByScroll -> "滑到底再继续"
+                        // 复读走到最后一页时按下去只是关掉这一屏。写「开始」会让人以为
+                        // 又要开一段新的，写「看完了」才对应它真正做的事。
+                        last && replay -> "看完了"
+                        last -> "开始"
+                        blockedByChoice -> "先选到具体哪一类"
+                        else -> "继续"
+                    }
+                    NexioText(label, style = NexioTheme.textStyles.button)
+                }
 
-            // 换机的人只有这一个入口：一旦走完引导，库就不是空的，
-            // 「恢复成当前档案」这条路就永远关上了。所以这里必须留一个。
-            if (!replay) {
-                ImportBackupButton(
-                    subtle = true,
-                    label = "已经有备份？从备份恢复",
-                    onImported = onImported
-                )
-            } else {
-                Spacer(Modifier.height(8.dp))
+                if (last) {
+                    Spacer(Modifier.height(6.dp))
+                } else {
+                    FlatTextButton(
+                        text = "跳过",
+                        onClick = { onDone(null) },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = NexioTheme.textStyles.footnote1,
+                        colors = ButtonDefaults.textButtonColors(
+                            alpha = 0f,
+                            textColor = NexioTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+
+                // 换机的人只有这一个入口：一旦走完引导，库就不是空的，
+                // 「恢复成当前档案」这条路就永远关上了。所以这里必须留一个。
+                if (!replay) {
+                    ImportBackupButton(
+                        subtle = true,
+                        label = "已经有备份？从备份恢复",
+                        backdrop = backdrop,
+                        onImported = onImported
+                    )
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
             }
         }
     }
@@ -268,26 +272,26 @@ private fun TextPage(page: Page) {
             .verticalScroll(rememberScrollState())
             .padding(top = 40.dp)
     ) {
-        Text(
+        NexioText(
             page.kicker,
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.primary,
+            style = NexioTheme.textStyles.footnote1,
+            color = NexioTheme.colorScheme.primary,
             letterSpacing = 3.sp
         )
         Spacer(Modifier.height(16.dp))
-        Text(
+        NexioText(
             page.title,
-            style = MiuixTheme.textStyles.title1,
+            style = NexioTheme.textStyles.title1,
             lineHeight = 40.sp,
-            color = MiuixTheme.colorScheme.onSurface
+            color = NexioTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(20.dp))
-        Text(
+        NexioText(
             page.body,
-            style = MiuixTheme.textStyles.paragraph,
+            style = NexioTheme.textStyles.paragraph,
             // paragraph 自带 1.2em 行高，中文长段落挤在一起读着累，这里放到 28sp。
             lineHeight = 28.sp,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
     }
@@ -305,6 +309,7 @@ private fun PickPage(
     categoryId: String,
     subTagId: String?,
     goalDays: Int,
+    backdrop: com.haooz.softglass.backdrop.GlassBackdrop,
     onCategory: (String) -> Unit,
     onSubTag: (String?) -> Unit,
     onGoal: (Int) -> Unit
@@ -312,6 +317,7 @@ private fun PickPage(
     val cat = Categories.byId(categoryId)
     val presets = Category.GOAL_PRESETS
     val needSub = cat.requiresSubTag && cat.subTag(subTagId) == null
+    val dropdownBackdrop = overlayDialogBackdrop(backdrop)
 
     Column(
         modifier = Modifier
@@ -319,74 +325,89 @@ private fun PickPage(
             .verticalScroll(rememberScrollState())
             .padding(top = 36.dp)
     ) {
-        Text(
+        NexioText(
             "先选一类",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.primary,
+            style = NexioTheme.textStyles.footnote1,
+            color = NexioTheme.colorScheme.primary,
             letterSpacing = 3.sp
         )
         Spacer(Modifier.height(16.dp))
-        Text(
+        NexioText(
             "这次要戒什么",
-            style = MiuixTheme.textStyles.title1,
-            color = MiuixTheme.colorScheme.onSurface
+            style = NexioTheme.textStyles.title1,
+            color = NexioTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(12.dp))
-        Text(
+        NexioText(
             "一次只戒一类。想换的时候结束这一段的记录会留着，新的一段从第 0 天算。",
-            style = MiuixTheme.textStyles.footnote1,
+            style = NexioTheme.textStyles.footnote1,
             lineHeight = 21.sp,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(Modifier.height(20.dp))
 
-        GlassCard(
+        Card(
             modifier = Modifier.fillMaxWidth(),
             insideMargin = PaddingValues(vertical = 4.dp)
         ) {
-            GlassDropdownPreference(
-                onSelectedIndexChange = { onCategory(Categories.ALL[it].id) },
-                items = Categories.ALL.map { it.name },
-                selectedIndex = Categories.ALL
-                    .indexOfFirst { it.id == categoryId }
-                    .coerceAtLeast(0),
+            OptionDropdownMenu(
+                entry = DropdownEntry(
+                    items = Categories.ALL.mapIndexed { index, c ->
+                        DropdownItem(
+                            text = c.name,
+                            selected = c.id == categoryId,
+                            onClick = { onCategory(Categories.ALL[index].id) }
+                        )
+                    }
+                ),
                 title = "戒什么",
-                backdrop = null
+                liquidGlassBackdrop = dropdownBackdrop
             )
 
             if (cat.requiresSubTag) {
                 RowDivider()
-                GlassDropdownPreference(
-                    onSelectedIndexChange = { onSubTag(cat.subTags[it].id) },
-                    items = cat.subTags.map { it.name },
-                    // -1 = 还没选。下拉内部用 getOrNull 取值，-1 就是空着，不会越界。
-                    selectedIndex = cat.subTags.indexOfFirst { it.id == subTagId },
+                OptionDropdownMenu(
+                    entry = DropdownEntry(
+                        items = cat.subTags.map { tag ->
+                            DropdownItem(
+                                text = tag.name,
+                                selected = tag.id == subTagId,
+                                onClick = { onSubTag(tag.id) }
+                            )
+                        }
+                    ),
                     title = "具体是哪个",
                     summary = if (needSub) {
                         "「${cat.name}」本身没有判定标准，得选到具体哪一类。"
                     } else {
                         null
                     },
-                    backdrop = null
+                    liquidGlassBackdrop = dropdownBackdrop
                 )
             }
 
             RowDivider()
-            GlassDropdownPreference(
-                onSelectedIndexChange = { onGoal(presets[it]) },
-                items = presets.map { "$it 天" },
-                selectedIndex = presets.indexOf(goalDays).coerceAtLeast(0),
+            OptionDropdownMenu(
+                entry = DropdownEntry(
+                    items = presets.map { days ->
+                        DropdownItem(
+                            text = "$days 天",
+                            selected = days == goalDays,
+                            onClick = { onGoal(days) }
+                        )
+                    }
+                ),
                 title = "多少天算戒住",
-                backdrop = null
+                liquidGlassBackdrop = dropdownBackdrop
             )
         }
 
         Spacer(Modifier.height(10.dp))
-        Text(
+        NexioText(
             "开档后这个数不能改小。达成那天它只提示一次，不庆祝。",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
     }
@@ -404,59 +425,59 @@ private fun DeclarePage(scroll: ScrollState) {
             .verticalScroll(scroll)
             .padding(top = 36.dp)
     ) {
-        Text(
+        NexioText(
             "三件事",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.primary,
+            style = NexioTheme.textStyles.footnote1,
+            color = NexioTheme.colorScheme.primary,
             letterSpacing = 3.sp
         )
         Spacer(Modifier.height(16.dp))
-        Text(
+        NexioText(
             "开始之前，先确认",
-            style = MiuixTheme.textStyles.title1,
-            color = MiuixTheme.colorScheme.onSurface
+            style = NexioTheme.textStyles.title1,
+            color = NexioTheme.colorScheme.onSurface
         )
 
         Spacer(Modifier.height(20.dp))
 
-        GlassCard(
+        Card(
             modifier = Modifier.fillMaxWidth(),
             insideMargin = PaddingValues(18.dp)
         ) {
             DISCLAIMERS.forEachIndexed { i, (main, note) ->
                 if (i > 0) {
                     Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
+                    HorizontalDivider()
                     Spacer(Modifier.height(16.dp))
                 }
-                Text(
+                NexioText(
                     "0${i + 1}",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.primary,
+                    style = NexioTheme.textStyles.footnote1,
+                    color = NexioTheme.colorScheme.primary,
                     letterSpacing = 2.sp
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(
+                NexioText(
                     main,
-                    style = MiuixTheme.textStyles.body1,
+                    style = NexioTheme.textStyles.body1,
                     lineHeight = 24.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer
+                    color = NexioTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(
+                NexioText(
                     note,
-                    style = MiuixTheme.textStyles.footnote1,
+                    style = NexioTheme.textStyles.footnote1,
                     lineHeight = 19.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                    color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
         Spacer(Modifier.height(14.dp))
-        Text(
+        NexioText(
             "这三条不是免责声明，是这个工具成立的前提。",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            style = NexioTheme.textStyles.footnote1,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(40.dp))
     }
@@ -475,10 +496,10 @@ private fun PageDots(total: Int, current: Int) {
                 Modifier
                     .padding(horizontal = 4.dp)
                     .size(if (active) 18.dp else 6.dp, 6.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (active) MiuixTheme.colorScheme.primary
-                        else MiuixTheme.colorScheme.outline
+                    .continuousSurface(
+                        if (active) NexioTheme.colorScheme.primary
+                        else NexioTheme.colorScheme.outline,
+                        3.dp
                     )
             )
         }

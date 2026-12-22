@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -25,29 +23,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.haooz.nexioui.basiccomponent.BasicComponent
+import com.haooz.nexioui.button.Button
+import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.button.FlatTextButton
+import com.haooz.nexioui.card.Card
+import com.haooz.nexioui.divider.HorizontalDivider
+import com.haooz.nexioui.scrolledge.scrollEdge
+import com.haooz.nexioui.segmentedcontrol.SegmentedControl
+import com.haooz.nexioui.smalltitle.SmallTitle
+import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textfield.TextField
+import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.nexioui.topappbar.SharedScrollBehavior
 import com.sunff.nosemorehealth.data.JournalEntity
 import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.Quote
 import com.sunff.nosemorehealth.domain.Quotes
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TabRow
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.LocalTime
 
 private const val NOTE_MIN_CHARS = 10
@@ -58,14 +56,7 @@ private val CardInside = PaddingValues(18.dp)
 fun JournalScreen(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
-    topPadding: Dp = 0.dp,
-    bottomPadding: Dp = 0.dp,
-    // 滚动内容的最小高度。由 `RootScreen` 传视口高度 + 1dp 进来。
-    //
-    // 为什么需要：`verticalScroll` 的滚动余量是「内容高 − 视口高」。内容不足一屏时
-    // 余量是 0，拖动整段被丢弃 —— 页面看着是死的（不滚、也不回弹），
-    // 和内容较长的设置页完全是两种手感。补 1dp 余量之后拖动会被交给 overscroll，
-    // 短页面也能像长页面那样有拉伸回弹。
+    scrollBehavior: SharedScrollBehavior? = null,
     minContentHeight: Dp = 0.dp,
 ) {
     val vm: JournalViewModel = viewModel()
@@ -78,22 +69,22 @@ fun JournalScreen(
             .fillMaxSize()
             .verticalScroll(scrollState)
             .heightIn(min = minContentHeight)
+            .scrollEdge(scrollState, scrollBehavior)
             .padding(horizontal = 16.dp)
     ) {
-        // 顶栏那份留白进滚动内侧：内容从玻璃顶栏底下穿过去（同首页）。
-        Spacer(Modifier.height(topPadding + 16.dp))
+        Spacer(Modifier.height(16.dp))
 
-        Text(
+        NexioText(
             text = if (ui.unconfirmed > 0) {
                 "还有 ${ui.unconfirmed} 天没有任何记录，那几天的天数是虚的。"
             } else {
                 "每天留一句，或者读完一条就走。"
             },
-            style = MiuixTheme.textStyles.footnote1,
+            style = NexioTheme.textStyles.footnote1,
             color = if (ui.unconfirmed > 0) {
-                MiuixTheme.colorScheme.onBackground
+                NexioTheme.colorScheme.onBackground
             } else {
-                MiuixTheme.colorScheme.onBackgroundVariant
+                NexioTheme.colorScheme.onSurfaceVariant
             },
             modifier = Modifier.padding(horizontal = 6.dp)
         )
@@ -105,10 +96,10 @@ fun JournalScreen(
             SealedCard(todayEntry, "今天")
         } else {
             if (ui.relapseToday) {
-                Text(
+                NexioText(
                     "今天已经通过破戒记录留过字了，这里可以空着。",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    style = NexioTheme.textStyles.footnote2,
+                    color = NexioTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp)
                 )
             }
@@ -126,15 +117,11 @@ fun JournalScreen(
         if (ui.yesterday == null) {
             Spacer(Modifier.height(4.dp))
             if (!backfillOpen) {
-                TextButton(
+                FlatTextButton(
                     text = "补一句昨天的",
                     onClick = { backfillOpen = true },
-                    textStyle = MiuixTheme.textStyles.footnote1,
-                    colors = MiuixTheme.colorScheme.let {
-                        top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(
-                            textColor = it.primary
-                        )
-                    }
+                    textStyle = NexioTheme.textStyles.footnote1,
+                    textColor = NexioTheme.colorScheme.primary
                 )
             } else {
                 key(ui.yesterdayIndex) {
@@ -156,10 +143,10 @@ fun JournalScreen(
         )
 
         if (ui.history.isEmpty()) {
-            Text(
+            NexioText(
                 "还没有记录。",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                style = NexioTheme.textStyles.footnote1,
+                color = NexioTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
             )
         } else {
@@ -167,10 +154,7 @@ fun JournalScreen(
                 Column {
                     ui.history.forEachIndexed { index, entry ->
                         if (index > 0) {
-                            HorizontalDivider(
-                                color = MiuixTheme.colorScheme.dividerLine,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                         }
                         HistoryRow(entry)
                     }
@@ -178,7 +162,7 @@ fun JournalScreen(
             }
         }
 
-        Spacer(Modifier.height(28.dp + bottomPadding))
+        Spacer(Modifier.height(28.dp))
     }
 }
 
@@ -191,76 +175,69 @@ private fun JournalEditor(
     onReadQuote: () -> Unit
 ) {
     var mode by rememberSaveable { mutableIntStateOf(0) }
-    val state = rememberTextFieldState("")
+    var text by rememberSaveable(dayIndex) { mutableStateOf("") }
     val quote: Quote = remember(dayIndex) {
         Quotes.pickForHour(LocalTime.now().hour, seedMinute = dayIndex * 37 + 11)
     }
-    val length = state.text.trim().length
+    val length = text.trim().length
 
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardInside)) {
-            Text(
+            NexioText(
                 title,
-                style = MiuixTheme.textStyles.title4,
-                color = MiuixTheme.colorScheme.onSurfaceContainer
+                style = NexioTheme.textStyles.title4,
+                color = NexioTheme.colorScheme.onSurface
             )
 
             Spacer(Modifier.height(12.dp))
 
-            // TabRow 的默认配色是按「坐在页面底色上」设计的：未选中项填 surface（= 页面底）
-            // 再描 1dp outline。放进卡片里就会变成两个洞。这里改成透明底 + 声调色选中。
-            TabRow(
-                tabs = listOf("写一句", "读一条"),
-                selectedTabIndex = mode,
-                onTabSelected = { mode = it },
-                modifier = Modifier.fillMaxWidth(),
-                colors = TabRowDefaults.tabRowColors(
-                    backgroundColor = Color.Transparent,
-                    selectedBackgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                    contentColor = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                    selectedContentColor = MiuixTheme.colorScheme.onSurfaceContainer,
-                )
+            SegmentedControl(
+                options = listOf("写一句", "读一条"),
+                selectedIndex = mode,
+                onSelect = { mode = it },
+                backdrop = requirePageBackdrop(),
+                modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(Modifier.height(14.dp))
 
             if (mode == 0) {
-                GlassTextField(
-                    state = state,
+                TextField(
+                    value = text,
+                    onValueChange = { text = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = "今天什么感觉？一句话就够。",
                     useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.MultiLine(
-                        minHeightInLines = 3,
-                        maxHeightInLines = 6
-                    )
+                    textStyle = NexioTheme.textStyles.body2,
+                    minLines = 3,
+                    maxLines = 6
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                    NexioText(
                         "$length / $NOTE_MIN_CHARS",
-                        style = MiuixTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote2,
                         color = if (length >= NOTE_MIN_CHARS) {
-                            MiuixTheme.colorScheme.primary
+                            NexioTheme.colorScheme.primary
                         } else {
-                            MiuixTheme.colorScheme.onSurfaceContainerVariant
+                            NexioTheme.colorScheme.onSurfaceVariant
                         }
                     )
                 }
                 Spacer(Modifier.height(10.dp))
                 Button(
-                    onClick = { onWriteText(state.text.toString()) },
+                    onClick = { onWriteText(text.trim()) },
                     enabled = length >= NOTE_MIN_CHARS,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
-                    Text(commitLabel, style = MiuixTheme.textStyles.button)
+                    NexioText(commitLabel, style = NexioTheme.textStyles.button)
                 }
             } else {
-                Text(
+                NexioText(
                     text = quote.text,
-                    style = MiuixTheme.textStyles.paragraph,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer,
+                    style = NexioTheme.textStyles.paragraph,
+                    color = NexioTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center
                 )
@@ -270,7 +247,7 @@ private fun JournalEditor(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
-                    Text("读完了", style = MiuixTheme.textStyles.button)
+                    NexioText("读完了", style = NexioTheme.textStyles.button)
                 }
             }
         }
@@ -279,19 +256,19 @@ private fun JournalEditor(
 
 @Composable
 private fun SealedCard(entry: JournalEntity, label: String) {
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardInside)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
+                NexioText(
                     label,
-                    style = MiuixTheme.textStyles.title4,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer
+                    style = NexioTheme.textStyles.title4,
+                    color = NexioTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.weight(1f))
-                Text(
+                NexioText(
                     if (entry.backfilled) "补写 · 已封存" else "已封存",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                    style = NexioTheme.textStyles.footnote2,
+                    color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -300,10 +277,10 @@ private fun SealedCard(entry: JournalEntity, label: String) {
             } else {
                 "读完了 ${entry.quotesRead} 条文案。"
             }
-            Text(
+            NexioText(
                 body,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceContainer
+                style = NexioTheme.textStyles.body2,
+                color = NexioTheme.colorScheme.onSurface
             )
         }
     }
@@ -319,26 +296,26 @@ private fun HistoryRow(entry: JournalEntity) {
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         endActions = if (entry.backfilled) {
             {
-                Text(
+                NexioText(
                     "补写",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                    style = NexioTheme.textStyles.footnote2,
+                    color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
         } else {
             null
         }
     ) {
-        Text(
+        NexioText(
             "${date.monthValue} 月 ${date.dayOfMonth} 日 · $weekday",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(3.dp))
-        Text(
+        NexioText(
             body,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceContainer,
+            style = NexioTheme.textStyles.body2,
+            color = NexioTheme.colorScheme.onSurface,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )

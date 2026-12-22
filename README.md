@@ -15,6 +15,21 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.08（当前测试线：全 UI 换到 NexioUI + SoftGlass）
+
+当前 `main` 分支把全部界面从 miuix 迁到了 **NexioUI 0.1.13 + SoftGlass 0.1.11**（JitPack 公开坐标），
+`versionCode 9` / `versionName beta-2.08`。业务逻辑一行没动，改动留痕、日历日选时、应用内更新都保持原样。
+这一版以 **pre-release** 发布，不占 `/releases/latest`；正式版仍是 `v1.6.0`，测试包不参与正式版更新。
+
+- **12.4 MB**（13,058,244 字节），`minSdk 33` / `targetSdk 37`，87 个单元测试全绿。
+- 签名证书与 `v1.6.0` 相同（SHA-256 指纹 `b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653`），可直接盖装在正式版上。
+- 依赖全部走 JitPack，**不再需要先在本地 `publishToMavenLocal` 灌 miuix**；clone 下来即可构建。
+- 与组件库手册对齐：根节点 `NexioTheme`、文本 `NexioText`、G2 连续圆角、真实 `GlassBackdrop`、
+  弹层由 `Scaffold.popupHost` 托管。因 `HorizontalPager` 放在 `layerBackdrop` 录制层内会引发
+  HWUI 渲染树递归栈溢出，四个页签改为直接切换，滚动位置仍由 `RootScreen` 保存。
+- R8 只优化 `androidx.**`，放行 `kotlin.**` / `kotlinx.**`：Kotlin 2.5.0 stdlib 的内部类在 full mode 下
+  会被降权，导致启动时 `IllegalAccessError`。
+
 ## 安装
 
 | 装法 | 怎么做 | 代价 |
@@ -248,9 +263,9 @@ app/src/main/java/com/sunff/nosemorehealth/
 │   ├── QuoteLibrary    160 条内置文案，逐条带 source 与出处
 │   └── DayCut          切日：凌晨 04:00 之前算前一天；可改期的窗口也定在这里
 ├── alarm/         AlarmManager 精确闹钟 + 开机/改时间后重排
-├── ui/            Compose + miuix：四页横滑（HorizontalPager）+ 玻璃顶栏/底栏 + 全屏救援页
+├── ui/            Compose + NexioUI / SoftGlass：四页直接切换 + 玻璃顶栏/底栏 + 全屏救援页
 │   ├── RootScreen      外层骨架：pager、折叠顶栏、底栏胶囊、切页时 chrome 怎么跟着换
-│   ├── theme/          miuix 主题（Monet 取色）+ 从旧 Material3 配色过渡的桥
+│   ├── theme/          NexioTheme 语义 token + 整页 GlassBackdrop 下发
 │   ├── home|stats|journal|settings   四页
 │   ├── settings/UpdateDialog  检查更新的弹窗：四种结论 + 下载进度条
 │   └── rescue/         救援页：中段动作按类目换（呼吸 / 十分钟 / 算账）
@@ -258,12 +273,12 @@ app/src/main/java/com/sunff/nosemorehealth/
 
 | | |
 |---|---|
-| 语言 / UI | Kotlin 2.5.0、Jetpack Compose、miuix 0.9.5（MIUI / HyperOS 的玻璃材质与组件） |
+| 语言 / UI | Kotlin 2.5.0、Jetpack Compose、NexioUI 0.1.13 + SoftGlass 0.1.11（柔光玻璃与 G2 圆角） |
 | 最低版本 | Android 13（API 33），targetSdk 37 |
 | 存储 | Room 2.8.5 + KSP，六张表 |
 | 定时 | `AlarmManager.setExactAndAllowWhileIdle`，不用 WorkManager（Doze 下会延迟几十分钟） |
 | 网络 | 默认零请求；两处都要手动触发：检查更新（GET 最新 release）、文案包（GET 一个 JSON），都不带任何标识 |
-| 第三方依赖 | miuix（Apache-2.0）。没别的了，没有统计 SDK、没有广告 |
+| 第三方依赖 | NexioUI + SoftGlass（JitPack）。没别的了，没有统计 SDK、没有广告 |
 
 一个刻意的取舍：**切日时间是凌晨 04:00**，不是零点。熬夜到 1 点的那次破戒算前一个夜晚，
 而不是割裂成"第二天一开始就失败了"。
@@ -290,22 +305,22 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | JDK | **21**（Gradle 与 Kotlin 工具链都用它；实测 21.0.13 可以，不需要 17） |
 | Gradle | 9.6.0（wrapper 自带，无需预装） |
 | Android Gradle Plugin | 9.5.1 |
-| Kotlin / KSP | 2.5.0 / 2.3.15（miuix 的 klib 就是 2.5.0 编的，低一档直接报 `compiled with a newer Kotlin`） |
+| Kotlin / KSP | 2.5.0 / 2.3.15（NexioUI 的 klib 就是 2.5.0 编的，低一档直接报 `compiled with a newer Kotlin`） |
 | compileSdk | **37.2**（`release(37) { minorApiLevel = 2 }`；miuix 的 AAR 编在 37.2 上） |
 | minSdk / targetSdk | **33** / 37 |
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
-| miuix | 0.9.5-`16612b4c`-SNAPSHOT（本机 `publishToMavenLocal` 灌进去的，见下一步） |
+| NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 8 / 1.6.0 |
+| versionCode / versionName | 9 / beta-2.08（当前 `main`；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
-会被 AGP 直接拒绝，miuix 又要求 37.2，报错信息不会告诉你缺的是 minor 版本。
+会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
-### 步骤 0：先把 miuix 灌进本地 Maven（只有第一次要做）
+### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**这一版开始，光 clone 这个仓库是编不出来的。** 界面整套建在 miuix 上，而 miuix 没有进库
-（3.4 万行第三方代码，进库就等于我 fork 它、我来维护它），用的是本机 mavenLocal 里的快照。
-仓库里 `patches/` 只放我们对它唯一的一处改动：
+**当前 `main`（beta-2.08）直接走 JitPack，clone 下来就能编。**
+下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
+要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 
 ```bash
 git clone https://github.com/compose-miuix-ui/miuix.git

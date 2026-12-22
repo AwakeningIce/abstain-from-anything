@@ -17,26 +17,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.haooz.nexioui.button.Button
+import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.button.FlatTextButton
+import com.haooz.nexioui.overlaydialog.OverlayDialog
+import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
+import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.softglass.backdrop.GlassBackdrop
 import com.sunff.nosemorehealth.data.Graph
 import com.sunff.nosemorehealth.data.ImportReport
 import com.sunff.nosemorehealth.data.Importer
 import com.sunff.nosemorehealth.data.Snapshot
+import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDialogButton
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 「从备份恢复」整套流程：选文件 → 校验 → 说清楚会发生什么 → 才写库。
@@ -46,19 +46,19 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 那是 app 唯一还没逼你开新档案的时刻；一旦走完引导，库就不再是空的了，
  * 「恢复成当前档案」这条路也就永远关上了。
  *
- * `backdrop` 只影响三个对话框磨的是谁：传 null 时对话框是不透明底，
- * 在引导页那样没有记录层的独立全屏里就靠这个兜底。
+ * `backdrop` 只影响三个对话框磨的是谁；留空时取当前页面的整页采样层。
  */
 @Composable
 fun ImportBackupButton(
     modifier: Modifier = Modifier,
     label: String = "从备份恢复（JSON）",
     subtle: Boolean = false,
-    backdrop: Backdrop? = null,
+    backdrop: GlassBackdrop? = null,
     onImported: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val dialogBackdrop = overlayDialogBackdrop(backdrop ?: requirePageBackdrop())
 
     var pending by remember { mutableStateOf<Pending?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
@@ -98,17 +98,12 @@ fun ImportBackupButton(
     }
 
     if (subtle) {
-        TextButton(
+        FlatTextButton(
             text = label,
             onClick = { open() },
             modifier = modifier.fillMaxWidth(),
-            textStyle = MiuixTheme.textStyles.footnote2,
-            // 透明底：默认填 secondaryVariant，在引导页会多出一个灰药丸（P8 的教训）。
-            colors = ButtonDefaults.textButtonColors(
-                color = Color.Transparent,
-                disabledColor = Color.Transparent,
-                textColor = MiuixTheme.colorScheme.onSurfaceSecondary
-            )
+            textStyle = NexioTheme.textStyles.footnote2,
+            textColor = NexioTheme.colorScheme.onSurfaceVariant
         )
     } else {
         // 默认形态是「箭头行」而不是按钮：这个动作在设置页的卡片里，
@@ -122,10 +117,11 @@ fun ImportBackupButton(
     }
 
     val plan = pending
-    GlassDialog(
+    OverlayDialog(
         show = plan != null,
         onDismissRequest = { pending = null },
-        backdrop = backdrop,
+        liquidGlassBackdrop = dialogBackdrop,
+        renderInRootScaffold = true,
         title = if (plan?.hasLocalData == true) "作为只读历史导入" else "恢复这份备份",
         summary = plan?.snapshot?.countLabel
     ) {
@@ -152,13 +148,14 @@ fun ImportBackupButton(
         }
     }
 
-    GlassDialog(
+    OverlayDialog(
         show = report != null,
         onDismissRequest = {
             report = null
             onImported()
         },
-        backdrop = backdrop,
+        liquidGlassBackdrop = dialogBackdrop,
+        renderInRootScaffold = true,
         title = "导入完成",
         summary = report?.let {
             "档案 ${it.profiles} 段 · 破戒 ${it.relapses} 条 · " +
@@ -182,30 +179,31 @@ fun ImportBackupButton(
                     }
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(
+                NexioText(
                     "记录链：完整（链头 ${r.head.take(8)}…）",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.primary
+                    style = NexioTheme.textStyles.footnote2,
+                    color = NexioTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(16.dp))
-                GlassDialogButton(
+                Button(
                     onClick = {
                         report = null
                         onImported()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    role = GlassDialogButtonRole.Primary
+                    colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
-                    Text("好", style = MiuixTheme.textStyles.button)
+                    NexioText("好", style = NexioTheme.textStyles.button)
                 }
             }
         }
     }
 
-    GlassDialog(
+    OverlayDialog(
         show = failure != null,
         onDismissRequest = { failure = null },
-        backdrop = backdrop,
+        liquidGlassBackdrop = dialogBackdrop,
+        renderInRootScaffold = true,
         title = "这个备份没有导入",
         summary = failure
     ) {
@@ -215,12 +213,12 @@ fun ImportBackupButton(
                     "或者不是这个 app 导出的。"
             )
             Spacer(Modifier.height(16.dp))
-            GlassDialogButton(
+            Button(
                 onClick = { failure = null },
                 modifier = Modifier.fillMaxWidth(),
-                role = GlassDialogButtonRole.Normal
+                colors = ButtonDefaults.buttonColors()
             ) {
-                Text("知道了", style = MiuixTheme.textStyles.button)
+                NexioText("知道了", style = NexioTheme.textStyles.button)
             }
         }
     }
@@ -232,10 +230,10 @@ private data class Pending(val snapshot: Snapshot, val hasLocalData: Boolean)
 private fun ConfirmBody(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val s = plan.snapshot
     Column(Modifier.fillMaxWidth()) {
-        Text(
+        NexioText(
             "记录链 ${s.chain.size} 条，校验通过（链头 ${s.head.take(8)}…）",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.primary
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.primary
         )
         Spacer(Modifier.height(10.dp))
         DialogNote(
@@ -255,19 +253,19 @@ private fun ConfirmBody(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> U
         DialogNote("文件是完整明文，导入后它就变成了这台设备上的数据 —— 原来那份记得删掉。")
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassDialogButton(
+            Button(
                 onClick = onDismiss,
                 modifier = Modifier.weight(1f),
-                role = GlassDialogButtonRole.Normal
+                colors = ButtonDefaults.buttonColors()
             ) {
-                Text("取消", style = MiuixTheme.textStyles.button)
+                NexioText("取消", style = NexioTheme.textStyles.button)
             }
-            GlassDialogButton(
+            Button(
                 onClick = onConfirm,
                 modifier = Modifier.weight(1f),
-                role = GlassDialogButtonRole.Primary
+                colors = ButtonDefaults.buttonColorsPrimary()
             ) {
-                Text("导入", style = MiuixTheme.textStyles.button)
+                NexioText("导入", style = NexioTheme.textStyles.button)
             }
         }
     }
@@ -276,11 +274,11 @@ private fun ConfirmBody(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> U
 /** 对话框里的说明文字。比正文小一号，行高单独放到 19sp —— 这几段都是有换行的清单。 */
 @Composable
 private fun DialogNote(text: String) {
-    Text(
+    NexioText(
         text,
-        style = MiuixTheme.textStyles.footnote2,
+        style = NexioTheme.textStyles.footnote2,
         lineHeight = 19.sp,
-        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+        color = NexioTheme.colorScheme.onSurfaceVariant
     )
 }
 

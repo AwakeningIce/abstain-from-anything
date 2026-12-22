@@ -1,6 +1,5 @@
 package com.sunff.nosemorehealth.ui.rescue
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -9,27 +8,23 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,33 +36,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.haooz.nexioui.button.Button
+import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.button.FlatTextButton
+import com.haooz.nexioui.card.Card
+import com.haooz.nexioui.navigationback.NavigationBackHandlerFor
+import com.haooz.nexioui.overlaydialog.OverlayDialog
+import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
+import com.haooz.nexioui.progressindicator.LinearProgressIndicator
+import com.haooz.nexioui.progressindicator.ProgressIndicatorDefaults
+import com.haooz.nexioui.scaffold.Scaffold
+import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textfield.TextField
+import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.softglass.backdrop.backdrops.layerBackdrop
+import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
+import com.haooz.softglass.shape.continuousBackground
+import com.haooz.softglass.shape.continuousBorder
+import com.haooz.softglass.shape.continuousSurface
+import com.haooz.softglass.shape.continuousClip
 import com.sunff.nosemorehealth.data.Granularity
 import com.sunff.nosemorehealth.domain.ALTERNATIVES
 import com.sunff.nosemorehealth.domain.RescueStep
 import com.sunff.nosemorehealth.ui.home.RelapseSheet
+import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDialogButton
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 private enum class Phase { MIDDLE, QUOTE, EXIT, ALTERNATIVES }
@@ -124,18 +125,30 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
 
     fun elapsed() = System.currentTimeMillis() - startedAt
 
-    BackHandler { confirmQuit = true }
+    val backdrop = rememberLayerBackdrop()
+    NavigationBackHandlerFor(
+        enabled = true,
+        onBackCompleted = { confirmQuit = true },
+        onBackCancelled = {}
+    )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MiuixTheme.colorScheme.surface)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            // 中段要能一边计时一边打字；键盘弹起来时把内容顶上去，别让输入框被压在下面。
-            .imePadding()
-            .padding(horizontal = 24.dp)
-    ) {
+    // 救援页是独立全屏，自带一份整页采样层和 Scaffold 弹层宿主（内置 NexioPopupHost）。
+    CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = NexioTheme.colorScheme.surface,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { inner ->
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = true)) {
+                Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(inner)
+                    // 中段要能一边计时一边打字；键盘弹起来时把内容顶上去，别让输入框被压在下面。
+                    .imePadding()
+                    .padding(horizontal = 24.dp)
+            ) {
         when (phase) {
             Phase.MIDDLE -> {
                 val r = resolved
@@ -211,14 +224,16 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
             )
         }
     }
+    }
+    }
+    }
 
-    if (confirmQuit) {
-        GlassDialog(
-            show = true,
-            onDismissRequest = { confirmQuit = false },
-            // 救援页是独立全屏，外面没有记录层；给 null 走不透明底。
-            backdrop = null,
-            title = "现在就退出？",
+    OverlayDialog(
+        show = confirmQuit,
+        onDismissRequest = { confirmQuit = false },
+        liquidGlassBackdrop = overlayDialogBackdrop(backdrop),
+        renderInRootScaffold = true,
+        title = "现在就退出？",
             summary = if (phase == Phase.MIDDLE && resolved?.category?.rescueStep == RescueStep.DELAY_10) {
                 "锁屏或者切到别的应用不算，回来接着计时。点下面这个才算记成「我放弃」。"
             } else {
@@ -230,35 +245,30 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 「继续」放右边并做成主按钮：这一屏要推的是回去，不是放弃。
-                GlassDialogButton(
+                Button(
                     onClick = {
                         confirmQuit = false
                         vm.finish(OUTCOME_GAVE_UP, elapsed(), typed)
                         onClose()
                     },
                     modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Normal
+                    colors = ButtonDefaults.buttonColors()
                 ) {
-                    Text("算我放弃", style = MiuixTheme.textStyles.button)
+                    NexioText("算我放弃", style = NexioTheme.textStyles.button)
                 }
-                GlassDialogButton(
+                Button(
                     onClick = { confirmQuit = false },
                     modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Primary
+                    colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
-                    Text("继续", style = MiuixTheme.textStyles.button)
+                    NexioText("继续", style = NexioTheme.textStyles.button)
                 }
             }
         }
-    }
 
-    // 破戒表单已经是 miuix 玻璃面板，需要「最近的一个 miuix Scaffold」当浮层宿主。
-    // 救援页的宿主由 RootScreen 补上（它在这里的上一层套了一个透明空壳）。
     RelapseSheet(
         show = showRelapse,
-        // 救援页背景是它自己的整屏内容，不在 RootScreen 的记录层里，所以玻璃采不到东西；
-        // 给 null 走不透明兜底，比给一个错的 backdrop 磨出一片糊更好。
-        backdrop = null,
+        backdrop = backdrop,
         onDismiss = { showRelapse = false },
         // 救援流程里的破戒就是「刚才」发生的，表单上那个时刻不改写 —
         // `relapseAndFinish` 自己取当刻，第四条参数只对首页那张表有意义。
@@ -280,10 +290,10 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
  */
 @Composable
 private fun Kicker(text: String, letterSpacing: Int = 2) {
-    Text(
+    NexioText(
         text,
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceSecondary,
+        style = NexioTheme.textStyles.footnote1,
+        color = NexioTheme.colorScheme.onSurfaceVariant,
         letterSpacing = letterSpacing.sp
     )
 }
@@ -292,14 +302,13 @@ private fun Kicker(text: String, letterSpacing: Int = 2) {
 @Composable
 private fun DrainingBar(progress: Float, fraction: Float, modifier: Modifier = Modifier) {
     LinearProgressIndicator(
-        progress = { progress.coerceIn(0f, 1f) },
+        progress = progress.coerceIn(0f, 1f),
         modifier = modifier
             .fillMaxWidth(fraction)
-            .height(3.dp)
-            .clip(RoundedCornerShape(2.dp)),
+            .continuousClip(2.dp),
         colors = ProgressIndicatorDefaults.progressIndicatorColors(
-            foregroundColor = MiuixTheme.colorScheme.primary,
-            backgroundColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.6f)
+            foregroundColor = NexioTheme.colorScheme.primary,
+            backgroundColor = NexioTheme.colorScheme.outline.copy(alpha = 0.6f)
         ),
         height = 3.dp
     )
@@ -316,18 +325,18 @@ private fun QuietLink(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    color: Color = MiuixTheme.colorScheme.onSurfaceSecondary,
+    color: Color = NexioTheme.colorScheme.onSurfaceVariant,
     fontSize: Int = 13
 ) {
-    TextButton(
+    FlatTextButton(
         text = text,
         onClick = onClick,
         modifier = modifier,
         colors = ButtonDefaults.textButtonColors(
-            color = Color.Transparent,
+            alpha = 0f,
             textColor = color
         ),
-        textStyle = MiuixTheme.textStyles.footnote1.copy(fontSize = fontSize.sp)
+        textStyle = NexioTheme.textStyles.footnote1.copy(fontSize = fontSize.sp)
     )
 }
 
@@ -338,7 +347,7 @@ private fun GiveUpLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
         text = "我放弃",
         onClick = onClick,
         modifier = modifier,
-        color = MiuixTheme.colorScheme.disabledOnSurface,
+        color = NexioTheme.colorScheme.disabledOnSurface,
         fontSize = 12
     )
 }
@@ -394,39 +403,38 @@ private fun BreathePanel(
             modifier = Modifier
                 .size(210.dp)
                 .scale(scale)
-                .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.09f))
-                .border(1.dp, MiuixTheme.colorScheme.primary.copy(alpha = 0.42f), CircleShape),
+                .continuousSurface(NexioTheme.colorScheme.primary.copy(alpha = 0.09f), 105.dp)
+                .continuousBorder(1.dp, NexioTheme.colorScheme.primary.copy(alpha = 0.42f), 105.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
+            NexioText(
                 text = if (cycle < 0.5f) "吸气" else "呼气",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.primary,
+                style = NexioTheme.textStyles.footnote1,
+                color = NexioTheme.colorScheme.primary,
                 letterSpacing = 4.sp
             )
         }
 
         Spacer(Modifier.height(20.dp))
 
-        Text(
+        NexioText(
             "$remaining 秒",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            style = NexioTheme.textStyles.footnote1,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(10.dp))
         DrainingBar(progress = remaining / BREATHE_SECONDS.toFloat(), fraction = 0.6f)
 
         Spacer(Modifier.height(36.dp))
 
-        Text(
+        NexioText(
             "这一分钟，写一句也行",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary,
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
-        GlassTextField(
+        TextField(
             value = typed,
             onValueChange = onTypedChange,
             modifier = Modifier.fillMaxWidth(),
@@ -481,39 +489,39 @@ private fun DelayPanel(
         Spacer(Modifier.height(56.dp))
         Kicker("先放十分钟")
         Spacer(Modifier.height(10.dp))
-        Text(
+        NexioText(
             "手已经伸过去了，那就先别动十分钟。",
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary,
+            style = NexioTheme.textStyles.body2,
+            color = NexioTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 
         Spacer(Modifier.height(34.dp))
-        Text(
+        NexioText(
             String.format(Locale.US, "%02d:%02d", minutes, seconds),
             style = CountdownStyle,
-            color = MiuixTheme.colorScheme.onSurface
+            color = NexioTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(14.dp))
         DrainingBar(progress = shown.toFloat() / total, fraction = 0.7f)
 
         Spacer(Modifier.height(28.dp))
-        Text(
+        NexioText(
             "锁屏或者切到别的应用都行，计时不会停。十分钟后回来看还想不想。",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary.copy(alpha = 0.8f),
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
             textAlign = TextAlign.Center
         )
 
         Spacer(Modifier.height(28.dp))
-        Text(
+        NexioText(
             "现在特别想看什么",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary,
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
-        GlassTextField(
+        TextField(
             value = typed,
             onValueChange = onTypedChange,
             modifier = Modifier.fillMaxWidth(),
@@ -551,37 +559,36 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
         Spacer(Modifier.height(56.dp))
         Kicker("先算一笔账")
         Spacer(Modifier.height(10.dp))
-        Text(
+        NexioText(
             "在下注之前，把这两个数写清楚。",
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            style = NexioTheme.textStyles.body2,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(Modifier.height(26.dp))
-        Text(
+        NexioText(
             "这次准备输多少（元）",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
-        GlassTextField(
+        TextField(
             value = amount,
             onValueChange = { input -> amount = input.filter { it.isDigit() }.take(7) },
             modifier = Modifier.fillMaxWidth(),
             label = "写你真实打算押的数",
             useLabelAsPlaceholder = true,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            singleLine = true
         )
 
         Spacer(Modifier.height(20.dp))
-        Text(
+        NexioText(
             "如果全输了，接下来一周会怎样（至少 $COST_LINE_MIN_CHARS 字）",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
-        GlassTextField(
+        TextField(
             value = consequence,
             onValueChange = { consequence = it },
             modifier = Modifier.fillMaxWidth(),
@@ -599,18 +606,18 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             minHeight = PrimaryButtonHeight,
             // 这个按钮在没填完时**换了文案**（"先把两个框填了"），那句话本身就是提示，
-            // 所以禁用态得读得清。miuix 默认的禁用配色实测是填充 (56,57,61)、文字 (101,101,106)，
+            // 所以禁用态得读得清。NexioTheme 的禁用配色偏暗，
             // 对比度约 2:1 —— 提示等于没说。改成中性灰底 + 50% 白字（约 3.4:1）。
             colors = ButtonDefaults.buttonColors(
-                color = MiuixTheme.colorScheme.primary,
-                contentColor = MiuixTheme.colorScheme.onPrimary,
-                disabledColor = MiuixTheme.colorScheme.secondaryVariant,
-                disabledContentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                color = NexioTheme.colorScheme.primary,
+                contentColor = NexioTheme.colorScheme.onPrimary,
+                disabledColor = NexioTheme.colorScheme.secondaryVariant,
+                disabledContentColor = NexioTheme.colorScheme.onSurfaceVariant
             )
         ) {
-            Text(
+            NexioText(
                 if (valid) "我算完了" else "先把两个框填了",
-                style = MiuixTheme.textStyles.button
+                style = NexioTheme.textStyles.button
             )
         }
 
@@ -630,10 +637,10 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
     ) {
         Kicker("读一条", letterSpacing = 3)
         Spacer(Modifier.height(24.dp))
-        Text(
+        NexioText(
             text = text,
-            style = MiuixTheme.textStyles.title2,
-            color = MiuixTheme.colorScheme.onSurface,
+            style = NexioTheme.textStyles.title2,
+            color = NexioTheme.colorScheme.onSurface,
             // 中文长句在 24sp 上按默认行高会挤成一块；放到 36sp 才读得下去。
             lineHeight = 36.sp,
             textAlign = TextAlign.Center
@@ -641,10 +648,10 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
         // 古文标出处：那不是装饰，是「这句话不是我们编的」。
         if (from != null) {
             Spacer(Modifier.height(12.dp))
-            Text(
+            NexioText(
                 "—— $from",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceSecondary
+                style = NexioTheme.textStyles.footnote1,
+                color = NexioTheme.colorScheme.onSurfaceVariant
             )
         }
         Spacer(Modifier.height(40.dp))
@@ -654,7 +661,7 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
             minHeight = PrimaryButtonHeight,
             colors = ButtonDefaults.buttonColorsPrimary()
         ) {
-            Text("读完了", style = MiuixTheme.textStyles.button)
+            NexioText("读完了", style = NexioTheme.textStyles.button)
         }
         Spacer(Modifier.height(36.dp))
     }
@@ -670,16 +677,16 @@ private fun ExitPanel(
 ) {
     Column(Modifier.fillMaxSize()) {
         Spacer(Modifier.weight(1f))
-        Text(
+        NexioText(
             "刚才那阵过去了",
-            style = MiuixTheme.textStyles.title2,
-            color = MiuixTheme.colorScheme.onSurface
+            style = NexioTheme.textStyles.title2,
+            color = NexioTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(8.dp))
-        Text(
+        NexioText(
             "现在做什么都行，除了刚才那件事。",
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceSecondary
+            style = NexioTheme.textStyles.body2,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.weight(1f))
 
@@ -689,17 +696,17 @@ private fun ExitPanel(
             minHeight = PrimaryButtonHeight,
             colors = ButtonDefaults.buttonColorsPrimary()
         ) {
-            Text("忍住了", style = MiuixTheme.textStyles.button)
+            NexioText("忍住了", style = NexioTheme.textStyles.button)
         }
         Spacer(Modifier.height(10.dp))
-        // 次要动作就用 miuix 的默认按钮：`secondaryVariant` 填底、浅字，
+        // 次要动作就用 NexioTheme 的次要容器色填底、浅字，
         // 在纯黑页面上比卡片里明显得多（P10 那个「按钮消失」的问题只发生在卡片内）。
         Button(
             onClick = onAlternatives,
             modifier = Modifier.fillMaxWidth(),
             minHeight = 46.dp
         ) {
-            Text("看看替代清单", style = MiuixTheme.textStyles.button)
+            NexioText("看看替代清单", style = NexioTheme.textStyles.button)
         }
         Spacer(Modifier.height(6.dp))
         QuietLink(
@@ -721,24 +728,24 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
     ) {
         Spacer(Modifier.height(64.dp))
-        Text(
+        NexioText(
             "挑一件，现在就做",
-            style = MiuixTheme.textStyles.title2,
-            color = MiuixTheme.colorScheme.onSurface
+            style = NexioTheme.textStyles.title2,
+            color = NexioTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(20.dp))
 
         ALTERNATIVES.forEach { item ->
-            GlassCard(
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp),
                 insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Text(
+                NexioText(
                     item,
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurface
+                    style = NexioTheme.textStyles.body1,
+                    color = NexioTheme.colorScheme.onSurface
                 )
             }
         }
@@ -750,7 +757,7 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
             minHeight = PrimaryButtonHeight,
             colors = ButtonDefaults.buttonColorsPrimary()
         ) {
-            Text("忍住了", style = MiuixTheme.textStyles.button)
+            NexioText("忍住了", style = NexioTheme.textStyles.button)
         }
         QuietLink(
             text = "返回",

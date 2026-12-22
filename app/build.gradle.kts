@@ -17,28 +17,20 @@ android {
     namespace = "com.sunff.nosemorehealth"
     compileSdk {
         // Compose 1.13 起要求至少编译在 API 37.1 上，只是 37.0 会被 AGP 直接拒绝。
-        // 37.2 是因为 miuix 0.9.5 的 AAR 就编在 37.2，消费方低于它会直接被 AGP 拒绝。
+        // 37.2 是 Compose 1.13 / NexioUI 依赖的编译下限，消费方低于它会直接被 AGP 拒绝。
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
         applicationId = "com.sunff.nosemorehealth"
-        // 26 → 33：miuix-blur 的 AAR 里写死 minSdkVersion=33（它的 Android 实现直接调
-        // RenderEffect API 31 与 createRuntimeShaderEffect API 33，没有任何低版本分支），
-        // miuix-glass api 依赖 blur，所以引 Glass 就必须放弃 Android 8.0–12L。
+        // 33 是上一轮 miuix-blur 顶上去的下限，这一轮只换 UI 库、暂不动设备门槛；
+        // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 5 → 6/7：1.5.0 之后那两轮 beta 测试包（beta-2.06 / 2.07）必须能盖在 1.5.0 上，
-        // 所以 5 之后先借了 6、7 两个号。beta 包发出去就会被装，号就占了。
-        // 7 → 8：1.6.0 正式版。不沿用 7：beta-2.07 已经在外面，同一个 versionCode
-        // 装着不同内容，系统分辨不出谁新，盖上会得到「未安装」或装回旧包。
-        versionCode = 8
-        // 1.6.0：beta 线收尾，功能一次性转正。这一版相比 1.5.0 加的东西：
-        // - 破戒记录可改时刻、再改日期（窗口最近 3 天，跨 04:00 切日算「改期」，改动进哈希链）。
-        // - 时间按**日历日**选：日期行是今天/昨天/前天，滚轮 00–23。之前按 04:00 切日编号，
-        //   凌晨 1 点在「今天」里根本不存在（beta-2.07 修的就是这个）。
-        // - 设置里能查 GitHub 最新 release、下载、校验 sha256、交给系统安装器（弹窗 + 进度条）。
-        versionName = "1.6.0"
+        // 8 → 9：1.6.0 之后的全 UI 替换用 beta 前缀发，不能沿用 8。
+        versionCode = 9
+        // beta-2.08：全部 UI 从 miuix 迁到 NexioUI + SoftGlass，业务逻辑不动。
+        versionName = "beta-2.08"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -59,7 +51,9 @@ android {
             signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                // Kotlin 2.5 stdlib 的内部类在 R8 full mode 下会被降权，导致运行时 IllegalAccessError；
+// 只优化 androidx，放行 kotlin / kotlinx。
+packageScope = setOf("androidx.**")
             }
         }
     }
@@ -78,17 +72,11 @@ android {
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.compose.material3)
-    // miuix：本地 mavenLocal 的 0.9.5-SNAPSHOT，坐标与来源见 gradle/libs.versions.toml 的注释。
-    // P0 阶段只把它挂上依赖、不写一行 UI —— 目的是让「工具链 + 依赖解析」先单独过一遍，
-    // 出问题时可确定是工具链的问题，不是某屏迁移写坏了。
-    implementation(libs.miuix.ui)
-    // miuix-glass：浮层与底部导航的玻璃材质。带上 blur + material，minSdk 因此是 33。
-    // 同样只挂依赖不写 UI —— 先证明「玻璃这条链能不能编过」，再动界面。
-    implementation(libs.miuix.glass)
-    // miuix 自带的那套系统图标（MiuixIcons.Symbol.*，MIUI 的字形）。glass 只在 runtime
-    // 作用域带它进来，编译期得自己声明一次 —— 否则顶栏返回箭头那种地方编不过。
-    implementation(libs.miuix.icons.symbol)
+    // NexioUI（控件）+ SoftGlass（G2 圆角与柔光玻璃），JitPack 公开坐标。
+    // CMP 1.13.0 通过 NexioUI 以 api 带进 material3 / foundation / ui，
+    // 所以这里不再单独声明 androidx.compose.material3，避免同包类重复。
+    implementation(libs.nexio.ui)
+    implementation(libs.soft.glass)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)

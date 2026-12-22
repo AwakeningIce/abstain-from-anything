@@ -7,7 +7,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,8 +17,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sunff.nosemorehealth.ui.AppViewModel
 import com.sunff.nosemorehealth.ui.RootScreen
+import com.haooz.nexioui.surface.Surface
+import com.haooz.nexioui.theme.NexioTheme
 import com.sunff.nosemorehealth.ui.theme.NoSeMoreHealthTheme
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                  * 一档近黑深灰，导航栏还留纯黑就会在屏幕最下面横出一条比页面更黑的带子，
                  * 三键导航时那三个按钮也压在它上面，颜色得跟页面一致才不突兀。
                  */
-                val surface = MiuixTheme.colorScheme.surface
+                val surface = NexioTheme.colorScheme.surface
                 LaunchedEffect(surface) {
                     enableEdgeToEdge(
                         statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

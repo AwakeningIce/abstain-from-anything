@@ -17,13 +17,12 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // miuix 0.9.5 是本地源码用 publishToMavenLocal 灌进来的 SNAPSHOT，
-        // Maven Central 上没有 0.9.5（只有 0.9.4），所以必须先查本地仓库。
-        // 代价：别人 clone 这个库之后编不出来，得自己先跑一遍 miuix 的 publishToMavenLocal。
-        // 这件事写在 README 的「构建」一节，不许假装不存在。
-        mavenLocal()
         google()
         mavenCentral()
+        // NexioUI 与 SoftGlass 的公开产物在 JitPack；按 group 限定，避免把整个 JitPack 放给别的依赖。
+        maven("https://jitpack.io") {
+            content { includeGroupByRegex("com\\.github\\.HaoZai000.*") }
+        }
     }
 }
 

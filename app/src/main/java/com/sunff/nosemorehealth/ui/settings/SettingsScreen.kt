@@ -7,6 +7,7 @@ import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -34,15 +32,37 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.haooz.nexioui.arrowpreference.ArrowPreference
+import com.haooz.nexioui.basiccomponent.BasicComponent
+import com.haooz.nexioui.blurbottomsheet.BlurBottomSheet
+import com.haooz.nexioui.button.Button
+import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.button.FlatTextButton
+import com.haooz.nexioui.card.Card
+import com.haooz.nexioui.divider.HorizontalDivider
+import com.haooz.nexioui.dropdown.DropdownEntry
+import com.haooz.nexioui.dropdown.DropdownItem
+import com.haooz.nexioui.dropdown.OptionDropdownMenu
+import com.haooz.nexioui.icon.NexioIcons
+import com.haooz.nexioui.icon.extended.ChevronForward
+import com.haooz.nexioui.icon.extended.Close
+import com.haooz.nexioui.iconbutton.IconButton
+import com.haooz.nexioui.numberpicker.NumberPicker
+import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
+import com.haooz.nexioui.scrolledge.scrollEdge
+import com.haooz.nexioui.smalltitle.SmallTitle
+import com.haooz.nexioui.switch.Switch
+import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textfield.TextField
+import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.nexioui.topappbar.SharedScrollBehavior
+import com.haooz.softglass.backdrop.GlassBackdrop
 import com.sunff.nosemorehealth.BuildConfig
 import com.sunff.nosemorehealth.alarm.ReminderCenter
 import com.sunff.nosemorehealth.data.Exporter
@@ -54,27 +74,6 @@ import com.sunff.nosemorehealth.domain.ReminderPlanner
 import com.sunff.nosemorehealth.domain.RiskWindow
 import com.sunff.nosemorehealth.ui.AppViewModel
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NumberPicker
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 页面横向内边距。卡片外边距与它对齐，段标题再多缩进 4dp。 */
 private val PagePadding = 16.dp
@@ -88,24 +87,13 @@ private val SectionTitle = PaddingValues(start = 2.dp, end = 2.dp, top = 18.dp, 
 /** 卡片里单独成段的说明文字，左边缘与 `BasicComponent` 的标题对齐。 */
 private val NoteMargin = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
 
-/** 时间面板内容统一用 16dp 横向内边距。 */
-private val SheetInside = DpSize(16.dp, 0.dp)
-
 @Composable
 fun SettingsScreen(
     onReplayIntro: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
-    backdrop: Backdrop? = null,
+    backdrop: GlassBackdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
-    topPadding: Dp = 0.dp,
-    bottomPadding: Dp = 0.dp,
-    // 滚动内容的最小高度。由 `RootScreen` 传视口高度 + 1dp 进来。
-    //
-    // 为什么需要：`verticalScroll` 的滚动余量是「内容高 − 视口高」。内容不足一屏时
-    // 余量是 0，拖动整段被丢弃 —— 页面看着是死的（不滚、也不回弹），
-    // 和内容较长的设置页完全是两种手感。补 1dp 余量之后拖动会被交给 overscroll，
-    // 短页面也能像长页面那样有拉伸回弹。
-    minContentHeight: Dp = 0.dp,
+    scrollBehavior: SharedScrollBehavior? = null,
     modifier: Modifier = Modifier
 ) {
     val vm: AppViewModel = viewModel()
@@ -114,6 +102,7 @@ fun SettingsScreen(
     val profile by vm.profile.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val dialogBackdrop = overlayDialogBackdrop(backdrop ?: com.sunff.nosemorehealth.ui.theme.requirePageBackdrop())
 
     // 导出：先在后台拼好 JSON，再交给系统文件选择器落地。
     // 这样即使选目录时卡住，也不会持有一个打开的输出流。
@@ -167,17 +156,16 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .heightIn(min = minContentHeight)
+            .scrollEdge(scrollState, scrollBehavior)
             .padding(horizontal = PagePadding)
     ) {
-        // 顶栏那份留白进滚动内侧：往下滚时「预警」这张卡会从玻璃顶栏底下穿过去。
         // 大标题下面留一口气：0 的话展开态「设置」两个字几乎是贴着「预警」的。
-        Spacer(Modifier.height(topPadding + 10.dp))
+        Spacer(Modifier.height(10.dp))
 
         // ---------- 预警 ----------
         SmallTitle("预警", insideMargin = SectionTitle)
 
-        GlassCard(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth()) {
             BasicComponent(
                 title = "高危时段提醒",
                 summary = "在你统计出来的时段前 30 分钟推一条",
@@ -194,26 +182,30 @@ fun SettingsScreen(
 
                 // 两个选项用下拉，不用分段按钮：分段按钮在这里放不下「数据统计」四个字，
                 // 还会在卡片里多出一条和卡片边框打架的描边。
-                GlassDropdownPreference(
-                    onSelectedIndexChange = { index ->
-                        vm.update { it.copy(alertsFromData = index == 0) }
-                    },
-                    items = listOf("数据统计", "手动指定"),
-                    selectedIndex = if (settings.alertsFromData) 0 else 1,
+                OptionDropdownMenu(
                     title = "时段来源",
-                    backdrop = backdrop
+                    entry = DropdownEntry(
+                        items = listOf("数据统计", "手动指定").mapIndexed { index, name ->
+                            DropdownItem(
+                                text = name,
+                                selected = (index == 0) == settings.alertsFromData,
+                                onClick = { vm.update { it.copy(alertsFromData = index == 0) } }
+                            )
+                        }
+                    ),
+                    liquidGlassBackdrop = dialogBackdrop
                 )
 
                 val usingData = settings.alertsFromData && profile.confidence != Confidence.LOW
-                Text(
+                NexioText(
                     text = if (usingData) {
                         "按样本算出的时段：${profile.windows.size} 个 · 置信度 ${profile.confidence.label}"
                     } else {
                         "样本不足，暂时用下面两个时间点兜底 · 置信度 低"
                     },
-                    style = MiuixTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote2,
                     lineHeight = 19.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                    color = NexioTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
                 )
 
@@ -234,7 +226,7 @@ fun SettingsScreen(
                     onClick = { editingIndex = 1 }
                 )
 
-                NoteText(
+                NoteNexioText(
                     "这两个时间只在样本不足时使用。数据够了会自动切到统计时段，不会悄悄改掉你手填的值。"
                 )
 
@@ -267,7 +259,7 @@ fun SettingsScreen(
         // ---------- 数据 ----------
         SmallTitle("数据", insideMargin = SectionTitle)
 
-        GlassCard(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth()) {
             BasicComponent(title = "切日时间", summary = "凌晨 04:00 之前算前一天，熬夜不切两天")
             BasicComponent(
                 title = "记录链",
@@ -297,7 +289,7 @@ fun SettingsScreen(
 
             RowDivider()
 
-            NoteText(
+            NoteNexioText(
                 "手机丢了、刷机、误卸载，数据就是一次性消失——这是「不进系统备份」的代价。所以要留一份在外面。"
             )
 
@@ -324,20 +316,20 @@ fun SettingsScreen(
                     // （次要色不能用：它和卡片底色同值，按钮会看不见，见 ActionRow 的注释。）
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
-                    Text("导出快照（JSON）", style = MiuixTheme.textStyles.button)
+                    NexioText("导出快照（JSON）", style = NexioTheme.textStyles.button)
                 }
             }
 
             if (exportMsg != null) {
-                Text(
+                NexioText(
                     exportMsg!!,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                    style = NexioTheme.textStyles.footnote2,
+                    color = NexioTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
                 )
             }
 
-            NoteText(
+            NoteNexioText(
                 "导出的文件是完整明文：破戒记录、欲望事件、日记正文都在里面，没有任何加密。" +
                     "放在哪由你选，但也请记得用完删掉。"
             )
@@ -355,13 +347,13 @@ fun SettingsScreen(
                 onImported = { vm.reloadAfterImport() }
             )
 
-            NoteText("换机时更快的路子：新机上先别走完首次说明，那一页底部就有同一个入口。")
+            NoteNexioText("换机时更快的路子：新机上先别走完首次说明，那一页底部就有同一个入口。")
         }
 
         // ---------- 文案包 ----------
         SmallTitle("文案包", insideMargin = SectionTitle)
 
-        GlassCard(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth()) {
             BasicComponent(
                 title = "允许联网下载文案",
                 summary = "只下载文本，不上传任何东西",
@@ -381,7 +373,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    GlassTextField(
+                    TextField(
                         value = urlDraft,
                         onValueChange = { urlDraft = it },
                         modifier = Modifier.fillMaxWidth(),
@@ -418,20 +410,20 @@ fun SettingsScreen(
                         enabled = !packBusy && urlDraft.startsWith("http"),
                         colors = ButtonDefaults.buttonColorsPrimary()
                     ) {
-                        Text(
+                        NexioText(
                             if (packBusy) "更新中…" else "立即更新",
-                            style = MiuixTheme.textStyles.button
+                            style = NexioTheme.textStyles.button
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    Text(
-                        packMessage ?: lastUpdateText(settings.lastPackUpdate),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                    NexioText(
+                        packMessage ?: lastUpdateNexioText(settings.lastPackUpdate),
+                        style = NexioTheme.textStyles.footnote2,
+                        color = NexioTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                NoteText(
+                NoteNexioText(
                     "更新失败不影响使用：内置 ${Quotes.all.size} 条一直可用。请求里不带设备信息，也不带任何标识。"
                 )
             }
@@ -440,7 +432,7 @@ fun SettingsScreen(
         // ---------- 外观 ----------
         SmallTitle("外观", insideMargin = SectionTitle)
 
-        GlassCard(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth()) {
             BasicComponent(
                 title = "不发光",
                 summary = if (settings.pureBlack) {
@@ -460,24 +452,24 @@ fun SettingsScreen(
         // ---------- 关于 ----------
         SmallTitle("关于", insideMargin = SectionTitle)
 
-        GlassCard(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth()) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
             ) {
-                Text(
+                NexioText(
                     "两套数字",
-                    style = MiuixTheme.textStyles.title4,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer
+                    style = NexioTheme.textStyles.title4,
+                    color = NexioTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
+                NexioText(
                     "「当前周期」会归零，紧张感留着；「最长纪录」和「近 30 天次数」永不归零，真实进度留着。\n" +
                         "一次失误抹掉四十天，才是让人卸载这个 app 的真正原因。",
-                    style = MiuixTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote2,
                     lineHeight = 19.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                    color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -486,10 +478,10 @@ fun SettingsScreen(
             BasicComponent(
                 title = "版本",
                 endActions = {
-                    Text(
+                    NexioText(
                         BuildConfig.VERSION_NAME,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                        style = NexioTheme.textStyles.footnote1,
+                        color = NexioTheme.colorScheme.onSurfaceVariant
                     )
                 }
             )
@@ -499,24 +491,14 @@ fun SettingsScreen(
 
             RowDivider()
 
-            BasicComponent(
+            ArrowPreference(
                 title = "重看一遍首次说明",
-                onClick = onReplayIntro,
-                endActions = {
-                    Icon(
-                        imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                onClick = onReplayIntro
             )
         }
 
         Spacer(Modifier.height(8.dp))
-        // 屏内的 navigationBarsPadding 撤了：底栏那一段（胶囊 + 手势条）已经由
-        // RootScreen 算进 bottomPadding，两个叠加会多出一整条空白。
-        Spacer(Modifier.height(bottomPadding + 16.dp))
+        Spacer(Modifier.height(16.dp))
     }
 
     // 时间面板常驻 + show 开关：收起动画要它一直在场才播得出来（P7 的教训）。
@@ -539,23 +521,16 @@ fun SettingsScreen(
     )
 }
 
-private fun lastUpdateText(at: Long): String =
+private fun lastUpdateNexioText(at: Long): String =
     if (at <= 0L) "还没有更新过" else "上次更新：${ReminderPlanner.dateOf(at).let { "${it.monthValue} 月 ${it.dayOfMonth} 日" }}"
 
-/**
- * 卡片里的「可点但不抢戏」按钮配色。
- *
- * `ButtonDefaults.buttonColors()` 的默认容器是 `secondaryVariant`，而 `GlassCard` 的填充
- * 恰好落在同一个值上（实测都是 `(40,40,44)`）—— 按钮在卡片里会退化成一行纯文字，
- * 看不出可以点。抬一档到 `surfaceContainerHigh`，保住「次要动作」的位置又不至于消失。
- */
 /**
  * 卡片里的「打开一个流程」行：标题 + 右箭头，和「重看一遍首次说明」同一形态。
  *
  * 这里本来放的是一个次要按钮，但实测 `ButtonDefaults.buttonColors()` 的默认容器
  * `secondaryVariant` 和 `GlassCard` 的填充**完全同值**（都是 `(40,40,44)`），
  * 按钮在卡片里退化成一行纯文字；换成 `surfaceContainerHigh` 也只差 1 个灰阶。
- * miuix 的深色里这几档容器色本来就挤在一起，靠填充区分不出层级 —— 于是改用箭头行。
+ * NexioTheme 的深色里这几档容器色本来就挤在一起，靠填充区分不出层级 —— 于是改用箭头行。
  */
 @Composable
 internal fun ActionRow(
@@ -564,39 +539,28 @@ internal fun ActionRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    BasicComponent(
+    ArrowPreference(
         modifier = modifier,
         title = title,
         onClick = onClick,
-        enabled = enabled,
-        endActions = {
-            Icon(
-                imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                modifier = Modifier.size(16.dp)
-            )
-        }
+        enabled = enabled
     )
 }
 
 /** 卡片里两行之间的分隔线，左右留出与行内容一致的 16dp。 */
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(
-        color = MiuixTheme.colorScheme.dividerLine,
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 }
 
 /** 卡片里单独成段的说明文字。左边缘跟 BasicComponent 的标题对齐。 */
 @Composable
-private fun NoteText(text: String) {
-    Text(
+private fun NoteNexioText(text: String) {
+    NexioText(
         text,
-        style = MiuixTheme.textStyles.footnote2,
+        style = NexioTheme.textStyles.footnote2,
         lineHeight = 19.sp,
-        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+        color = NexioTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(NoteMargin)
     )
 }
@@ -610,16 +574,16 @@ private fun WindowLine(window: RiskWindow) {
             .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
+        NexioText(
             "${window.weekdayLabel} ${window.hourLabel}",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceContainer
+            style = NexioTheme.textStyles.footnote1,
+            color = NexioTheme.colorScheme.onSurface
         )
         Spacer(Modifier.weight(1f))
-        Text(
+        NexioText(
             "预警 ${"%02d:%02d".format(lead / 60, lead % 60)}",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.primary
+            style = NexioTheme.textStyles.footnote2,
+            color = NexioTheme.colorScheme.primary
         )
     }
 }
@@ -634,10 +598,10 @@ private fun TimeRow(label: String, minuteOfDay: Int, onClick: () -> Unit) {
         title = label,
         onClick = onClick,
         endActions = {
-            Text(
+            NexioText(
                 ReminderPlanner.format(minuteOfDay),
-                style = MiuixTheme.textStyles.title4,
-                color = MiuixTheme.colorScheme.primary
+                style = NexioTheme.textStyles.title4,
+                color = NexioTheme.colorScheme.primary
             )
         }
     )
@@ -660,21 +624,19 @@ private fun PermissionRow(
         summary = if (granted) null else hint,
         endActions = {
             if (granted) {
-                Text(
+                NexioText(
                     grantedLabel,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.primary
+                    style = NexioTheme.textStyles.footnote1,
+                    color = NexioTheme.colorScheme.primary
                 )
             } else {
-                TextButton(
+                FlatTextButton(
                     text = "去开启",
                     onClick = onAction,
-                    textStyle = MiuixTheme.textStyles.footnote1,
-                    // 透明底：默认填 secondaryVariant，在卡片上会多出一个灰药丸（P8 的教训）。
+                    textStyle = NexioTheme.textStyles.footnote1,
                     colors = ButtonDefaults.textButtonColors(
-                        color = Color.Transparent,
-                        disabledColor = Color.Transparent,
-                        textColor = MiuixTheme.colorScheme.primary
+                        alpha = 0f,
+                        textColor = NexioTheme.colorScheme.primary
                     )
                 )
             }
@@ -686,7 +648,7 @@ private fun PermissionRow(
  * 预警时间面板。
  *
  * 没有沿用 M3 的 `TimePicker`：那个是表盘式，跟这一屏的轮盘式设置项是两种语言，
- * 而且表盘在深色小面板里几乎看不见刻度。miuix 没有现成的 TimePicker，
+ * 而且表盘在深色小面板里几乎看不见刻度。NexioUI 没有现成的 TimePicker，
  * 就用两列 `NumberPicker` 拼一个 —— 时与分各自滚，中间一个冒号。
  */
 @Composable
@@ -694,37 +656,33 @@ private fun TimeSheet(
     show: Boolean,
     hour: Int,
     minute: Int,
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     onHour: (Int) -> Unit,
     onMinute: (Int) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    GlassBottomSheet(
+    val sheetBackdrop = backdrop ?: com.sunff.nosemorehealth.ui.theme.requirePageBackdrop()
+    BlurBottomSheet(
         show = show,
         onDismissRequest = onDismiss,
-        backdrop = backdrop,
+        dimBackground = false,
+        liquidGlassBackdrop = overlayDialogBackdrop(sheetBackdrop),
         title = "预警时间",
-        insideMargin = SheetInside,
         endAction = {
-            GlassIconButton(onClick = onDismiss) {
-                Icon(
-                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
-                    contentDescription = "关闭",
-                    tint = MiuixTheme.colorScheme.onBackground
-                )
-            }
+            IconButton(
+                onClick = onDismiss,
+                backdrop = sheetBackdrop,
+                icon = NexioIcons.Close,
+                contentDescription = "关闭"
+            )
         }
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = padding.calculateTopPadding())
-        ) {
-            Text(
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            NexioText(
                 "只有样本不足时才会用到这里的时间。",
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onBackgroundVariant
+                style = NexioTheme.textStyles.footnote2,
+                color = NexioTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(8.dp))
@@ -740,10 +698,10 @@ private fun TimeSheet(
                     label = { "%02d".format(it) },
                     modifier = Modifier.weight(1f)
                 )
-                Text(
+                NexioText(
                     ":",
-                    style = MiuixTheme.textStyles.title1,
-                    color = MiuixTheme.colorScheme.onBackground
+                    style = NexioTheme.textStyles.title1,
+                    color = NexioTheme.colorScheme.onBackground
                 )
                 NumberPicker(
                     value = minute,
@@ -762,14 +720,14 @@ private fun TimeSheet(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors()
                 ) {
-                    Text("取消", style = MiuixTheme.textStyles.button)
+                    NexioText("取消", style = NexioTheme.textStyles.button)
                 }
                 Button(
                     onClick = onConfirm,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
-                    Text("确定", style = MiuixTheme.textStyles.button)
+                    NexioText("确定", style = NexioTheme.textStyles.button)
                 }
             }
 

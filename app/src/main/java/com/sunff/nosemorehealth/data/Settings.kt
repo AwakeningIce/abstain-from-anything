@@ -21,7 +21,7 @@ data class AppSettings(
      * 不发光：页面底色压到纯黑，OLED 的像素真的不点亮。
      *
      * 默认开 —— 这个应用大多在睡前看，纯黑是对眼睛和电池都更好的那一档；
-     * 关掉换成 miuix 从壁纸取的柔和深灰，卡片和页面底的分层会明显一些。
+     * 关掉换成 NexioTheme 的深灰表面，卡片和页面底的分层会明显一些。
      */
     val pureBlack: Boolean = true,
     val onboarded: Boolean = false,
