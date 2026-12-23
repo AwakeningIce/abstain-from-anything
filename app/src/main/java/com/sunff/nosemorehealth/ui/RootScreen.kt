@@ -233,7 +233,11 @@ fun RootScreen(rescueTicket: Int = 0) {
     // 用组件库公开的 GlassMeltGroup 开关关闭子树融球邻接入链，保留柔光玻璃与模糊。
     NoMelt {
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
-        val material = rememberTopBarMaterialState(scrollBehavior)
+        // 首页顶栏固定不折叠，用库内「调用方给定可见性」的材质状态让档案按钮常驻玻璃；
+        // 其余页按库内标准判据，内容滚过阈值才出材质。
+        val fixedMaterial = rememberTopBarMaterialState(visible = true)
+        val scrollMaterial = rememberTopBarMaterialState(scrollBehavior)
+        val material = if (currentTab == Tab.HOME) fixedMaterial else scrollMaterial
         // 顶栏（含状态栏）的展开高度，作为渐进模糊条高度与各页内容起点。
         val topPadding = topBarContentTopPadding(scrollBehavior)
         Scaffold(
@@ -248,36 +252,37 @@ fun RootScreen(rescueTicket: Int = 0) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     CollapsibleTopAppBar(
-                        title = "",
-                        largeTitle = "",
-                        showLargeTitle = false,
-                        showSmallTitle = false,
+                        // 仅首页大标题固定在折叠行（对照 Glaze 顶栏），其余页恢复库内可折叠大标题。
+                        title = if (currentTab == Tab.HOME) "" else currentTab.label,
+                        largeTitle = if (currentTab == Tab.HOME) "" else currentTab.label,
+                        showLargeTitle = currentTab != Tab.HOME,
+                        showSmallTitle = if (currentTab == Tab.HOME) false else null,
                         scrollBehavior = scrollBehavior,
                         materialState = material,
-                        // 大标题固定在顶栏那一行、与右侧按钮平齐，不随滚动折叠（对照 Glaze 顶栏）。
-                        // 用库内 startAction 槽承载标题，坐标与垂直居中由 CollapsibleTopAppBar 统一排布。
-                        startAction = { _, _ ->
-                            NexioText(
-                                text = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
-                                style = NexioTheme.textStyles.title1,
-                                color = NexioTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(end = 72.dp)
-                            )
-                        },
-                        // 首页没有返回键，「换一段」是动作按钮，按手册 §1 / §5.4 放 endAction；
-                        // backdropAlpha / shadowAlpha 原样透传，顶栏收起时按钮才会一起变淡。
-                        endAction = { _, _ ->
+                        // 首页用库内 startAction 槽承载固定大标题，与 endAction 同一行垂直居中。
+                        startAction = if (currentTab == Tab.HOME) {
+                            { _, _ ->
+                                NexioText(
+                                    text = homeTitle(active),
+                                    style = NexioTheme.textStyles.title1,
+                                    color = NexioTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(end = 72.dp)
+                                )
+                            }
+                        } else null,
+                        // 档案按钮严格按 gallery 的 endAction + IconButton 写法：
+                        // 尺寸用 IconButtonDefaults，材质与阴影透明度由顶栏回传的 alpha 驱动。
+                        endAction = { backdropAlpha, shadowAlpha ->
                             if (currentTab == Tab.HOME) {
-                                // 顶栏已固定不折叠，这颗档案按钮常驻显示玻璃材质，不随滚动淡出。
                                 IconButton(
                                     onClick = { profileSheet = true },
                                     backdrop = backdrop,
                                     icon = NexioIcons.Contacts,
-                                    contentDescription = "换一段",
-                                    backdropAlpha = 1f,
-                                    shadowAlpha = 1f
+                                    contentDescription = "档案",
+                                    backdropAlpha = backdropAlpha,
+                                    shadowAlpha = shadowAlpha
                                 )
                             }
                         }
@@ -285,8 +290,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                 }
             },
             bottomBar = {
-                // 底栏是悬浮玻璃胶囊：尺寸按参考图实测（宽约屏宽 89%、高 58dp、图标 22dp、
-                // 标签 14sp，胶囊底缘留出手势条间隙）；仍走库内 BottomBar 参数，不自造容器。
+                // 底栏是悬浮玻璃胶囊：按参考图实测占屏宽 90%、高度占屏宽 16.8%
+                // （本屏 411dp 宽对应 69dp），图标 22dp、标签 14sp；仍走库内 BottomBar 参数。
                 BottomBar(
                     items = navItems,
                     selectedIndex = tabIndex,
@@ -294,7 +299,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                         tabIndex = index
                     },
                     backdrop = backdrop,
-                    height = 58.dp,
+                    height = 69.dp,
                     tabWidthFraction = 0.242f,
                     iconSize = 22.dp,
                     labelFontSize = 14.sp,

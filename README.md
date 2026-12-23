@@ -15,6 +15,26 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.18（本机测试线：底栏高度对齐、仅首页固定大标题、档案按钮严格按库实现，暂不推送）
+
+`versionCode 19` / `versionName beta-2.18`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **底栏高度**：按参考图实测胶囊高度占屏宽 16.8%（本屏 411dp 宽对应 69dp），
+  `BottomBar(height = 69.dp)`，实拍胶囊 181px / 1080px = 16.76%，与参考图 202px / 1200px = 16.83% 一致；
+  图标 22dp、标签 14sp、左右 16dp 与手势条间距均不变。
+- **仅首页大标题固定**：首页继续用 `CollapsibleTopAppBar(showLargeTitle = false, showSmallTitle = false)`
+  + `startAction` 固定 32sp 大标题；统计 / 日志 / 设置三页恢复库内默认可折叠大标题，
+  上滚时大标题淡出、折叠行居中显示小标题。
+- **档案按钮严格按库实现**：用库内 `rememberTopBarMaterialState(visible = true)` 给首页顶栏常驻材质，
+  `endAction` 原样透传 `backdropAlpha` / `shadowAlpha` 给库内 `IconButton`（默认 `IconButtonDefaults` 尺寸），
+  不再硬编码 `1f`；其余页仍用标准 `rememberTopBarMaterialState(scrollBehavior)`。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器实测首页、统计页大标题展开与折叠、日志页、档案弹层与底栏比例，
+  全场景无 shader / Fatal 错误。签名包
+  `dist/abstain-from-anything-beta-2.18.apk`（13,124,008 字节，
+  sha256 `d9eff93000f2a1d648ab759ca45fe717d303a4457050b3eeec81bb037c43d2d9`）。
+
 ## beta-2.17（本机测试线：首页大数字、主操作内联、回弹与档案按钮材质，暂不推送）
 
 `versionCode 18` / `versionName beta-2.17`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -471,7 +491,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 18 / beta-2.17（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 19 / beta-2.18（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
