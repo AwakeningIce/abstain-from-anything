@@ -71,4 +71,12 @@ class UpdatesTest {
         assertEquals("v1.6.0", Updates.displayTag("1.6.0"))
         assertEquals("re-0.1.9", Updates.displayTag("re-0.1.9"))
     }
+
+    @Test
+    fun `只有 beta 测试包识别为可直升正式版`() {
+        assertTrue(Updates.isBetaVersion("beta-2.39"))
+        assertTrue(Updates.isBetaVersion("vbeta-2.39"))
+        assertFalse(Updates.isBetaVersion("re-0.1.10"))
+        assertFalse(Updates.isBetaVersion("1.6.0"))
+    }
 }

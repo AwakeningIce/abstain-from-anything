@@ -68,8 +68,8 @@ import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
-import com.haooz.softglass.shape.continuousBorder
-import com.haooz.softglass.shape.continuousSurface
+import com.haooz.softglass.shape.continuousBackground
+import com.haooz.softglass.shape.continuousClip
 import com.sunff.nosemorehealth.data.Granularity
 import com.sunff.nosemorehealth.domain.ALTERNATIVES
 import com.sunff.nosemorehealth.domain.RescueStep
@@ -554,28 +554,51 @@ private fun BreathePanel(
     Spacer(Modifier.height(SectionGap))
 
     SafeCard(insideMargin = FeatureCardPadding) {
+        // 呼吸圆盘不能用 SoftGlass 的 continuousBorder：它内部 `Outline.toPath()` 硬转
+        // `Outline.Generic`，而正圆在真机密度下会返回 `Outline.Rounded`，触发
+        // ClassCastException 直接闪退（模拟器因像素舍入差异恰好绕开）。
+        // 用库内 continuousBackground + continuousClip 叠两层同心圆，
+        // 外露 1dp 描边、内填呼吸色，两者都安全处理 Outline.Rounded。
         Box(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .size(212.dp)
                 .scale(outerScale)
-                .continuousSurface(BreathFill.copy(alpha = outerFillAlpha), 106.dp)
-                .continuousBorder(1.dp, BreathRing.copy(alpha = outerRingAlpha), 106.dp),
+                .continuousBackground(BreathRing.copy(alpha = outerRingAlpha), 106.dp)
+                .continuousClip(106.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(148.dp)
-                    .continuousSurface(BreathFill.copy(alpha = innerFillAlpha), 74.dp)
-                    .continuousBorder(1.dp, BreathRing.copy(alpha = innerRingAlpha), 74.dp),
+                    .size(210.dp)
+                    .continuousBackground(NexioTheme.colorScheme.surface, 105.dp)
+                    .continuousBackground(BreathFill.copy(alpha = outerFillAlpha), 105.dp)
+                    .continuousClip(105.dp),
                 contentAlignment = Alignment.Center
             ) {
-                NexioText(
-                    text = if (cycle < 0.5f) "吸气" else "呼气",
-                    style = NexioTheme.textStyles.title4,
-                    color = NexioTheme.colorScheme.primary,
-                    modifier = Modifier.scale(1f / outerScale)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(148.dp)
+                        .continuousBackground(BreathRing.copy(alpha = innerRingAlpha), 74.dp)
+                        .continuousClip(74.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(146.dp)
+                            .continuousBackground(NexioTheme.colorScheme.surface, 73.dp)
+                            .continuousBackground(BreathFill.copy(alpha = innerFillAlpha), 73.dp)
+                            .continuousClip(73.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        NexioText(
+                            text = if (cycle < 0.5f) "吸气" else "呼气",
+                            style = NexioTheme.textStyles.title4,
+                            color = NexioTheme.colorScheme.primary,
+                            modifier = Modifier.scale(1f / outerScale)
+                        )
+                    }
+                }
             }
         }
 

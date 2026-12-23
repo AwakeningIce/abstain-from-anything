@@ -15,6 +15,29 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## re-0.1.11（修复真机救援页 Outline 强转崩溃、beta 可直更正式版，已推送 main）
+
+`versionCode 44` / `versionName re-0.1.11`，基于 beta-2.39 / beta-2.40 的真机回归转正。
+
+- **真机「我有点想」闪退修掉了**：真机崩溃日志反混淆（`mapping.txt` 的 `pg_map_id` 对应）显示
+  `java.lang.ClassCastException: androidx.compose.ui.graphics.Outline$Rounded cannot be cast to
+  androidx.compose.ui.graphics.Outline$Generic`，栈顶是 SoftGlass 的
+  `ShapeModifiersKt.continuousBorder` 内部 `Outline.toPath() = (this as Outline.Generic).path`。
+  呼吸圆盘是正圆，`continuousBorder` 算出的内缩圆恰好满足 `createCircleOutline` 的胶囊判定，
+  返回 `Outline.Rounded` 而硬转 `Outline.Generic`；真机像素密度下必然命中，模拟器因舍入差异绕开，
+  所以之前只测模拟器没发现。按"不动组件库"的原则，把应用层所有 `continuousBorder` 调用
+  （`RescueScreen` 呼吸圆盘两处、`HomeScreen` 日历空格一处）改成库内
+  `continuousBackground` + `continuousClip` 叠层描边，两者都安全处理 `Outline.Rounded`。
+- **beta 版可在应用内直接更新最新正式版**：`Updates.check()` 对 `beta-` 版本线放开跨线升级，
+  同 tag 仍算「已是最新」，正式版仍不反向跨线，下载照旧校验大小与 sha256。
+- **验证**：`:app:test`（91 项全绿）、`:app:assembleRelease` 通过；真机 `nezha`（2512BPNDAC）
+  覆盖安装后，首页「我有点想」→ 60 秒呼吸律动 → 引文 / 出口 / 替代清单 / 放弃系统 Toast、
+  统计 / 日志 / 我的、外观材质与预览、关于与更新、beta 检查更新弹出「有新版本 re-0.1.10 · 更新」
+  全部通过，crash buffer 为空。
+- **产物**：`dist/abstain-from-anything-re-0.1.11.apk`（5,264,312 字节，
+  sha256 `25d6ec89b1317287abebbda9017d8fdcc462bc9148b2299fd5fcdfb06ce34f24`）。
+  已推送 `origin/main`，GitHub Releases 上 `re-0.1.11` 为正式发布并设为 latest。
+
 ## re-0.1.10（救援页稳定性、自定义档案闭环与材质/色调预设，已推送 main）
 
 `versionCode 41` / `versionName re-0.1.10`，把 beta-2.30 ~ beta-2.38 的本机迭代一次性转正。
@@ -361,14 +384,14 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 | 装法 | 怎么做 | 代价 |
 |---|---|---|
-| 用 Releases 里的正式包 | 下载 `abstain-from-anything-re-0.1.10.apk`（`/releases/latest`） | 快；签名在我手上，新版能在应用内自查自装 |
+| 用 Releases 里的正式包 | 下载 `abstain-from-anything-re-0.1.11.apk`（`/releases/latest`） | 快；签名在我手上，新版能在应用内自查自装 |
 | 用旧正式包 | 下载 `abstain-from-anything-1.6.0.apk` | miuix 版，体积大 75%，不含后续修正 |
 | 自己构建并签名 | 见 [自己打包和签名](#自己打包和签名) | 麻烦一次；签名在你手上，更新不看任何人 |
 
 ### 这个包是什么
 
-**当前正式包是 `re-0.1.10`（`versionCode 41`），5,264,312 字节（约 5.0 MiB）**，
-sha256 `8f42aeda0691d90c6d52d31ac41487fb9d0e55e9dd7a9d6f60d27134c2e5d4f7`，
+**当前正式包是 `re-0.1.11`（`versionCode 44`），5,264,312 字节（约 5.0 MiB）**，
+sha256 `25d6ec89b1317287abebbda9017d8fdcc462bc9148b2299fd5fcdfb06ce34f24`，
 签名证书指纹与下面的 1.6.0 完全相同，可以直接盖装。它是 `/releases/latest` 指向的正式版，
 应用内「检查更新」会显示「已经是最新」，不会再写成测试包或往旧版推。
 
@@ -648,7 +671,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 41 / re-0.1.10（`origin/main` 已推送；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 44 / re-0.1.11（`origin/main` 已推送；`v1.6.0` tag 是 8 / 1.6.0） |
 | R8 优化范围 | `androidx.**, kotlinx.**, com.haooz.**, com.sunff.**`（`kotlin.**` 放行，见 Kotlin 2.5 stdlib 说明） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
@@ -656,7 +679,7 @@ SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（re-0.1.10）直接走 JitPack，clone 下来就能编。**
+**当前 `main`（re-0.1.11）直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 
@@ -704,7 +727,7 @@ keyPassword=你的密钥口令
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-产物在 `app/build/outputs/apk/release/app-release.apk`，当前 `re-0.1.10` 约 **5.0 MB**（5,264,312 字节）。
+产物在 `app/build/outputs/apk/release/app-release.apk`，当前 `re-0.1.11` 约 **5.0 MB**（5,264,312 字节）。
 同版本的 debug 包是 42.6 MB——差的是 R8 优化，不是功能。v1.6.0 是 8.8 MB（9,177,714 字节），
 beta-2.29 是 12.6 MB（13,205,948 字节）：`re-0.1.9` 把 R8 `packageScope` 扩到组件库、kotlinx 与自身代码，
 未使用的组件类不再整包打进 dex，体积压掉 60.4%。`kotlin.**` 必须留在优化范围外——
@@ -721,8 +744,8 @@ Kotlin 2.5 stdlib 的内部类在 full mode 下会被降权，启动时 `Illegal
 
 ## 边界
 
-- **还没有经过长期真机验证。** 目前是在模拟器上跑通完整流程，加上 90 个单元测试覆盖算法层与哈希链。
-  Releases 里的 re-0.1.10 就是这个状态——版本号是正式版，但它还是个自用工具，没有遥测，也没有别人的使用数据。
+- **还没有经过长期真机验证。** 完整流程在模拟器与真机上都跑通了，加上 91 个单元测试覆盖算法层与哈希链。
+  Releases 里的 re-0.1.11 就是这个状态——版本号是正式版，但它还是个自用工具，没有遥测，也没有别人的使用数据。
 - **没有云同步。** 数据只在本机，系统备份也被关掉了（`allowBackup=false`），
   所以卸载、刷机、丢手机都等于数据永久消失。这是隐私的代价，所以提供了 JSON 快照导出——
   以及导回来的两条路（空库恢复 / 已有档案只读历史），换机不用从零开始，但也换不回一份被洗过的现状。

@@ -52,7 +52,6 @@ import com.haooz.nexioui.topappbar.SharedScrollBehavior
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import com.haooz.softglass.shape.continuousBackground
-import com.haooz.softglass.shape.continuousBorder
 import com.haooz.softglass.shape.continuousClip
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.DayCell
@@ -450,11 +449,15 @@ private fun Heatmap(cells: List<DayCell>, onTodayClick: () -> Unit) {
                             DayState.CLEAN, DayState.RELAPSE, DayState.UNCONFIRMED ->
                                 Modifier.continuousBackground(cellColor(cellData.state), radius)
 
-                            else -> Modifier.continuousBorder(
-                                1.dp,
-                                NexioTheme.colorScheme.dividerLine,
-                                radius
-                            )
+                            // 不用 continuousBorder：库内 Outline.toPath() 硬转 Outline.Generic，
+                            // 尺寸凑成圆形时真机会抛 ClassCastException。用两层底色 + padding 画 1dp 描边。
+                            else -> Modifier
+                                .continuousBackground(NexioTheme.colorScheme.dividerLine, radius)
+                                .padding(1.dp)
+                                .continuousBackground(
+                                    NexioTheme.colorScheme.surface,
+                                    (radius - 1.dp).coerceAtLeast(0.dp)
+                                )
                         }
                         Box(
                             Modifier

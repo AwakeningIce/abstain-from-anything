@@ -89,8 +89,8 @@ fun UpdateDialog(
                 is UpdateUi.OtherLine -> {
                     Headline("版本线不同")
                     Spacer(Modifier.height(8.dp))
-                    // 说清"为什么这里没有更新按钮"：两边的版本号排不出先后，
-                    // 跨线切换该由用户自己决定，不该是弹窗里一个手滑就点的按钮。
+                    // beta 版已可在应用内直接升到最新正式版；这里只兜住正式版遇到异线的情况，
+                    // 说清"为什么这里没有更新按钮"。
                     Note(
                         "远端最新是 ${Updates.displayTag(s.latest)}，你手上是 ${Updates.currentVersion()}。" +
                             "两条版本线不混排，这里不提示切换。"

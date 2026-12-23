@@ -75,13 +75,18 @@ object Updates {
             }
             val tag = json.optString("tag_name").removePrefix("v")
             val mine = currentVersion()
-            // 先判关系：同 tag、旧版或跨版本线都不需要 APK 附件，更不该把"已经是最新"报成出错。
-            when (compareVersions(tag, mine)) {
-                VersionRelation.SAME, VersionRelation.REMOTE_OLDER -> UpdateCheck.UpToDate(tag)
-                VersionRelation.OTHER_LINE -> UpdateCheck.OtherLine(tag)
-                VersionRelation.REMOTE_NEWER -> {
-                    val remote = parseVersion(tag)
-                        ?: return@runCatching UpdateCheck.Failed("版本号看不懂：$tag")
+            val relation = compareVersions(tag, mine)
+            // beta 测试包允许在应用内直接升到 GitHub 最新正式版（如 re-0.1.10），
+            // 正式版仍不反向跨线；同 tag 与远端更旧一律算「已是最新」。
+            val betaMayUpgrade = isBetaVersion(mine) && tag != mine
+            when {
+                relation == VersionRelation.SAME || relation == VersionRelation.REMOTE_OLDER ->
+                    UpdateCheck.UpToDate(tag)
+
+                relation != VersionRelation.REMOTE_NEWER && !betaMayUpgrade ->
+                    UpdateCheck.OtherLine(tag)
+
+                else -> {
                     val asset = json.optJSONArray("assets")
                         ?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }
                         ?.firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
@@ -97,10 +102,15 @@ object Updates {
                             ?.lowercase(Locale.ROOT),
                         notes = json.optString("body")
                     )
+                    val remote = parseVersion(tag)
                     val local = parseVersion(mine)
-                        ?: return@runCatching UpdateCheck.OtherLine(tag)
-                    if (isNewer(remote, local)) UpdateCheck.Available(info)
-                    else UpdateCheck.UpToDate(tag)
+                    // 两边都是数字版时仍按先后判；只要有一边是非数字线（beta → re-），
+                    // 已经确认不是同一个 tag，就直接提供最新正式版下载。
+                    if (remote != null && local != null && !isNewer(remote, local)) {
+                        UpdateCheck.UpToDate(tag)
+                    } else {
+                        UpdateCheck.Available(info)
+                    }
                 }
             }
         }.getOrElse { e ->
@@ -243,6 +253,10 @@ object Updates {
     /** 显示用：数字版补 `v`，`re-0.1.9` 这类保持原样，避免出现 `v re-0.1.9`。 */
     fun displayTag(raw: String): String =
         if (parseVersion(raw) != null) "v$raw" else raw
+
+    /** beta 测试包：允许在应用内直接更新到 GitHub 最新正式版。 */
+    fun isBetaVersion(raw: String): Boolean =
+        raw.removePrefix("v").startsWith("beta-", ignoreCase = true)
 
     /** `v1.5.0` / `1.5` → `[1, 5, 0]`；`beta-2.04` / `re-0.1.9` 这类返回 null。 */
     fun parseVersion(raw: String): List<Int>? {
