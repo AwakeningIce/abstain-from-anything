@@ -27,11 +27,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,6 +66,7 @@ import com.sunff.nosemorehealth.ui.theme.CellUnconfirmed
 import com.sunff.nosemorehealth.ui.theme.HeroNumber
 import com.sunff.nosemorehealth.ui.theme.KickerStyle
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
+import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
 import com.sunff.nosemorehealth.ui.theme.Scar
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 
@@ -79,6 +78,7 @@ import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 fun HomeScreen(
     onOpenJournal: () -> Unit,
     onOpenProfiles: () -> Unit,
+    onRescue: () -> Unit = {},
     backdrop: GlassBackdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
     scrollBehavior: SharedScrollBehavior? = null,
@@ -159,13 +159,19 @@ fun HomeScreen(
             NexioText(
                 text = "${stats?.currentDays ?: 0}",
                 style = HeroNumber,
-                color = if (trusted) NexioTheme.colorScheme.onBackground else Scar
+                color = if (trusted) NexioTheme.colorScheme.onBackground else Scar,
+                // 略扁：横向稍展、纵向稍收，锚在左下基线，与「天」字贴齐。
+                modifier = Modifier.graphicsLayer(
+                    scaleX = 1.06f,
+                    scaleY = 0.88f,
+                    transformOrigin = TransformOrigin(0f, 1f)
+                )
             )
             NexioText(
                 text = "天",
                 style = NexioTheme.textStyles.body1,
                 color = NexioTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, bottom = 14.dp)
+                modifier = Modifier.padding(start = 8.dp, bottom = 16.dp)
             )
         }
 
@@ -184,8 +190,18 @@ fun HomeScreen(
             HeatmapCard(stats = stats, onTodayClick = onOpenJournal)
         }
 
-        // 主操作已固定在底栏上方常驻区（RootScreen.HomeBottomActions），不随内容滚动。
-        Spacer(Modifier.height(24.dp + bottomPadding))
+        // 主操作属于首页内容本身，随页面滚动，不再悬浮钉在底栏上方。
+        Spacer(Modifier.height(AppCardSpacing))
+        HomeInlineActions(
+            dailyMode = ui.dailyMode,
+            todayRecorded = ui.todayRecorded,
+            onRescue = onRescue,
+            onRelapse = { onRelapseSheetChange(true) }
+        )
+
+        // 留足底部滚动余量：首页内容不能「正好一屏」，否则 verticalScroll 没有滚动区间，
+        // 顶部下拉也不会进入越界回弹（NexioOverscrollFactory 需要滚动容器处于可滚动状态）。
+        Spacer(Modifier.height(120.dp + bottomPadding))
     }
     }
 
@@ -242,6 +258,50 @@ fun HomeScreen(
                 backdrop = sheetBackdrop,
                 modifier = Modifier.weight(1f),
                 primary = true
+            )
+        }
+    }
+}
+
+/**
+ * 首页主操作：位于录制层内，因此用库内 G2 连续圆角 `Button`（不自采样 backdrop；
+ * 玻璃 `TextButton` 在 layerBackdrop 内会递归采样自身触发 RenderThread 栈溢出）。
+ * 锁高 48dp，随首页内容一起滚动。
+ */
+@Composable
+private fun HomeInlineActions(
+    dailyMode: Boolean,
+    todayRecorded: Boolean,
+    onRescue: () -> Unit,
+    onRelapse: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppCardSpacing)
+    ) {
+        Button(
+            onClick = onRescue,
+            colors = ButtonDefaults.buttonColorsPrimary(),
+            modifier = Modifier.weight(1f).height(PrimaryActionHeight)
+        ) {
+            NexioText(
+                if (dailyMode) "我现在想做" else "我有点想",
+                style = NexioTheme.textStyles.button
+            )
+        }
+        Button(
+            onClick = onRelapse,
+            colors = ButtonDefaults.buttonColors(),
+            enabled = !dailyMode || !todayRecorded,
+            modifier = Modifier.weight(1f).height(PrimaryActionHeight)
+        ) {
+            NexioText(
+                when {
+                    !dailyMode -> "破戒了，记录一次"
+                    todayRecorded -> "今天已经记过了"
+                    else -> "今天失控了，记一次"
+                },
+                style = NexioTheme.textStyles.button
             )
         }
     }

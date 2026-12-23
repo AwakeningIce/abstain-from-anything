@@ -15,6 +15,29 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.17（本机测试线：首页大数字、主操作内联、回弹与档案按钮材质，暂不推送）
+
+`versionCode 18` / `versionName beta-2.17`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **当前周期天数**：`HeroNumber` 改为 Times New Roman 粗体（`DeviceFontFamilyName("Times New Roman")`）、
+  72sp，并用 `graphicsLayer(scaleX = 1.06f, scaleY = 0.88f)` 锚左下基线略压扁；
+  其余文字一律保持系统默认字体。
+- **主操作内联**：把「我有点想 / 破戒了，记录一次」从 `Scaffold.bottomBar` 的固定悬浮区
+  移入 `HomeScreen` 滚动内容（紧接热力图卡片），锁高 `PrimaryActionHeight = 48dp`、等宽等高。
+  录制层内的玻璃 `TextButton` 会递归采样 backdrop 触发 RenderThread 栈溢出，
+  因此按 gallery 用法改用库内 G2 连续圆角 `Button`（`continuousSurface` + 语义色），材质仍由组件库提供。
+- **首页回弹**：根因是 homepage 内容不足一屏、`verticalScroll` 没有滚动区间，
+  全局 `NexioOverscrollFactory` 不会进入越界分支；底部留足滚动余量后，
+  顶部下拉弹簧回弹恢复，仍由主题层单一来源驱动，不叠第二个回弹引擎。
+- **档案按钮材质**：顶栏已固定不折叠，档案 `IconButton` 不再接收随滚动淡出的 alpha，
+  直接传 `backdropAlpha = 1f, shadowAlpha = 1f`，玻璃材质常驻显示。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器实测首页下拉回弹中间帧、内联按钮排版、档案按钮材质与统计页切换，
+  全场景无 shader / Fatal 错误。签名包
+  `dist/abstain-from-anything-beta-2.17.apk`（13,124,004 字节，
+  sha256 `dc0eddab44d2f99c7fe90a99708b468c441dd932030cb88d29ff49e2bfb2a212`）。
+
 ## beta-2.16（本机测试线：底栏尺寸与首页大标题对齐参考图，暂不推送）
 
 `versionCode 17` / `versionName beta-2.16`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -448,7 +471,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 17 / beta-2.16（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 18 / beta-2.17（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。

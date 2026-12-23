@@ -6,11 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,7 +60,6 @@ import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.segmentedcontrol.SegmentedControl
 import com.haooz.nexioui.segmentedcontrol.SegmentedControlDefaults
 import com.haooz.nexioui.text.NexioText
-import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.nexioui.topappbar.CollapsibleTopAppBar
 import com.haooz.nexioui.topappbar.rememberSharedScrollBehavior
@@ -88,7 +85,6 @@ import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.NexioSnackbar
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.PageSwitchSpring
-import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
 import kotlin.math.roundToInt
 
 /** 四个页签。图标一律取 NexioIcons（库内 160+ 矢量，不自造）。 */
@@ -150,13 +146,11 @@ private fun rememberScreenCornerRadii(): ScreenCornerRadiiPx {
 @Composable
 fun RootScreen(rescueTicket: Int = 0) {
     val vm: AppViewModel = viewModel()
-    val homeVm: HomeViewModel = viewModel()
     val settings by vm.settings.collectAsState()
     val guard by vm.guard.collectAsState()
     val active by vm.activeProfile.collectAsState()
     val profiles by vm.profiles.collectAsState()
     val activeStats by vm.activeStats.collectAsState()
-    val homeUi by homeVm.ui.collectAsState()
 
     // 按 gallery GalleryApp.kt 的写法：四页横向平铺、只做位移，不做淡入淡出。
     // 不用 HorizontalPager：它在 layerBackdrop 录制层内会触发 HWUI RenderNode 树递归崩溃。
@@ -274,15 +268,16 @@ fun RootScreen(rescueTicket: Int = 0) {
                         },
                         // 首页没有返回键，「换一段」是动作按钮，按手册 §1 / §5.4 放 endAction；
                         // backdropAlpha / shadowAlpha 原样透传，顶栏收起时按钮才会一起变淡。
-                        endAction = { backdropAlpha, shadowAlpha ->
+                        endAction = { _, _ ->
                             if (currentTab == Tab.HOME) {
+                                // 顶栏已固定不折叠，这颗档案按钮常驻显示玻璃材质，不随滚动淡出。
                                 IconButton(
                                     onClick = { profileSheet = true },
                                     backdrop = backdrop,
                                     icon = NexioIcons.Contacts,
                                     contentDescription = "换一段",
-                                    backdropAlpha = backdropAlpha,
-                                    shadowAlpha = shadowAlpha
+                                    backdropAlpha = 1f,
+                                    shadowAlpha = 1f
                                 )
                             }
                         }
@@ -290,39 +285,23 @@ fun RootScreen(rescueTicket: Int = 0) {
                 }
             },
             bottomBar = {
-                Column {
-                    // 首页主操作固定在底栏上方（§5.2「底部主操作标准形态」），
-                    // 不埋在滚动内容里被底栏裁切或逼着用户滚到底。
-                    if (currentTab == Tab.HOME && homeUi.ready && homeUi.profile != null) {
-                        HomeBottomActions(
-                            dailyMode = homeUi.dailyMode,
-                            todayRecorded = homeUi.todayRecorded,
-                            backdrop = backdrop,
-                            onRescue = {
-                                rescueSession += 1
-                                pushPage(SecondaryPage.Rescue(rescueSession))
-                            },
-                            onRelapse = { relapseSheet = true }
-                        )
-                    }
-                    // 底栏是悬浮玻璃胶囊：尺寸按参考图实测（宽约屏宽 89%、高 58dp、图标 22dp、
-                    // 标签 14sp，胶囊底缘留出手势条间隙）；仍走库内 BottomBar 参数，不自造容器。
-                    BottomBar(
-                        items = navItems,
-                        selectedIndex = tabIndex,
-                        onSelect = { index ->
-                            tabIndex = index
-                        },
-                        backdrop = backdrop,
-                        height = 58.dp,
-                        tabWidthFraction = 0.242f,
-                        iconSize = 22.dp,
-                        labelFontSize = 14.sp,
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp)
-                    )
-                }
+                // 底栏是悬浮玻璃胶囊：尺寸按参考图实测（宽约屏宽 89%、高 58dp、图标 22dp、
+                // 标签 14sp，胶囊底缘留出手势条间隙）；仍走库内 BottomBar 参数，不自造容器。
+                BottomBar(
+                    items = navItems,
+                    selectedIndex = tabIndex,
+                    onSelect = { index ->
+                        tabIndex = index
+                    },
+                    backdrop = backdrop,
+                    height = 58.dp,
+                    tabWidthFraction = 0.242f,
+                    iconSize = 22.dp,
+                    labelFontSize = 14.sp,
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp)
+                )
             },
             snackbarHost = { NexioSnackbar(snackbar) }
         ) { inner ->
@@ -364,6 +343,10 @@ fun RootScreen(rescueTicket: Int = 0) {
                                             tabIndex = Tab.JOURNAL.ordinal
                                         },
                                         onOpenProfiles = { profileSheet = true },
+                                        onRescue = {
+                                            rescueSession += 1
+                                            pushPage(SecondaryPage.Rescue(rescueSession))
+                                        },
                                         backdrop = backdrop,
                                         scrollState = homeScroll,
                                         scrollBehavior = pageBehavior,
@@ -539,42 +522,5 @@ fun RootScreen(rescueTicket: Int = 0) {
         }
         }
     }
-    }
-}
-
-/** 首页底部主操作：库内 TextButton 是「底部主操作」的标准形态（§5.2），常驻在底栏上方。 */
-@Composable
-private fun HomeBottomActions(
-    dailyMode: Boolean,
-    todayRecorded: Boolean,
-    backdrop: GlassBackdrop,
-    onRescue: () -> Unit,
-    onRelapse: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        TextButton(
-            text = if (dailyMode) "我现在想做" else "我有点想",
-            onClick = onRescue,
-            backdrop = backdrop,
-            primary = true,
-            modifier = Modifier.weight(1f).height(PrimaryActionHeight)
-        )
-        TextButton(
-            text = when {
-                !dailyMode -> "破戒了，记录一次"
-                todayRecorded -> "今天已经记过了"
-                else -> "今天失控了，记一次"
-            },
-            onClick = onRelapse,
-            backdrop = backdrop,
-            enabled = !dailyMode || !todayRecorded,
-            primary = false,
-            modifier = Modifier.weight(1f).height(PrimaryActionHeight)
-        )
     }
 }

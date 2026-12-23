@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.DeviceFontFamilyName
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -135,12 +138,13 @@ val PageSwitchSpring = spring<Float>(
     visibilityThreshold = 0.0005f
 )
 
-/** 首页那颗不计天数的超大数字，只此一处用的标题级字号。 */
+/** 首页那颗不计天数的超大数字：Times New Roman 粗体、略扁，其余文字一律系统默认字体。 */
 val HeroNumber = TextStyle(
-    fontSize = 56.sp,
-    lineHeight = 62.sp,
+    fontFamily = FontFamily(Font(DeviceFontFamilyName("Times New Roman"), FontWeight.Bold)),
+    fontSize = 72.sp,
+    lineHeight = 76.sp,
     letterSpacing = (-2).sp,
-    fontWeight = FontWeight.Light
+    fontWeight = FontWeight.Bold
 )
 
 /** 救援页十分钟倒计时：tnum 等宽数字，秒数跳动时整行不抖。 */
