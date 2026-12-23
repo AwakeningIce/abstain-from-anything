@@ -4,11 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +27,7 @@ import com.haooz.nexioui.basiccomponent.BasicComponent
 import com.haooz.nexioui.blurbottomsheet.BlurBottomSheet
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
@@ -118,6 +119,9 @@ fun RelapseSheet(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                // BlurBottomSheet 只做 imePadding，半屏态还会下移状态栏高度把底边溢出屏幕，
+                // 底部系统手势条必须由调用方避让（手册 §3.1 / §9.3）。
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
         ) {
             NexioText(
@@ -303,23 +307,25 @@ fun RelapseSheet(
     }
 }
 
-/** 标签：选中 primary 实心，未选中次级容器 —— 一眼分出选了什么。 */
+/**
+ * 标签：表单面板里的平铺按钮，尺寸/圆角/内边距全走 ButtonDefaults（手册 §2.5.1 / §5.3）。
+ * 选中用主色实心，未选中用 6% 淡底 + 灰字，一眼分出选了什么。
+ */
 @Composable
 private fun TagChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Button(
+    FlatTextButton(
+        text = label,
         onClick = onClick,
-        cornerRadius = 12.dp,
-        minWidth = 44.dp,
-        minHeight = 34.dp,
-        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        textStyle = NexioTheme.textStyles.footnote1,
         colors = if (selected) {
-            ButtonDefaults.buttonColorsPrimary()
+            ButtonDefaults.textButtonColorsPrimary()
         } else {
-            ButtonDefaults.buttonColors()
+            ButtonDefaults.textButtonColors(
+                color = NexioTheme.colorScheme.onSurface,
+                textColor = NexioTheme.colorScheme.onSurfaceVariant
+            )
         }
-    ) {
-        NexioText(label, style = NexioTheme.textStyles.footnote1)
-    }
+    )
 }
 
 @Composable

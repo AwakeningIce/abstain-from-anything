@@ -15,19 +15,29 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
-## beta-2.09（本机测试线：组件库规范收口，暂不推送）
+## beta-2.10（本机测试线：模拟器逐页走查后按手册修，暂不推送）
 
-本机工作树在 beta-2.08 之上按 **NexioUI 0.1.13 + SoftGlass 0.1.11** 的手册做了严格收口，
-`versionCode 10` / `versionName beta-2.09`。按约定**这几个测试版只在本机提交、构建、验收，
+在 beta-2.09 之上把模拟器逐页走查发现的问题按 **NexioUI 0.1.13 + SoftGlass 0.1.11** 手册修掉，
+`versionCode 11` / `versionName beta-2.10`。按约定**这几个测试版只在本机提交、构建、验收，
 不 push `main`、不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版仍是 `v1.6.0`，
 测试包不参与正式版更新。
 
-- **严格按两个组件库写**：日志页「写一句 / 读一条」从录制层内的玻璃 `SegmentedControl` 改为库内 `Button`
-  切换，避开玻璃自采样；导入备份三个弹层改用 `show` + `onDismissFinished` 播完退场再清数据；
-  历史档案页补 `NavigationBackHandlerFor`；字号/行高与半透明派生色全部收敛到 `Theme.kt` / `Color.kt`，
-  业务页不再写散落的 `fontSize`、`lineHeight`、`.copy(alpha = …)`；`HorizontalDivider` / `VerticalDivider`
-  统一走库内默认口径，热力图今日格补无障碍语义；修复 `UpdateDialog.kt` 的 `\r\r\n` 损坏行尾。
-- **修正引导页过时文案**：原先仍写「记录不可修改、DAO 无 UPDATE」，与最近 3 天可改日期时刻并留痕冲突。
+- **底部系统栏避让**：5 个 `BlurBottomSheet` 的内容与引导页、救援页补 `navigationBarsPadding()`。
+  `BlurBottomSheet` 只做 `imePadding()` 且半屏态会下移状态栏高度把底边溢出屏幕，调用方必须自己避让
+  （手册 §3.1 / §9.3）——此前破戒表单「算了 / 记下」、档案页「开始新的」及说明文字、救援页「我放弃」
+  都被手势条压住。
+- **主题色板补齐**：`Theme.kt` 原先只覆写了 `NexioDarkColorScheme` 的一部分令牌，残留的蓝色系
+  `disabledPrimaryButton` / `disabledOnPrimaryButton` / `tertiaryContainer` / `sliderKeyPointForeground`
+  与亮灰 `secondaryContainer` 让禁用按钮发蓝、`TextField` 底色突兀。现在按手册 §12.1 在主题层整体替换
+  所有冲突令牌，派生色统一收在 `Color.kt`，控件上不逐处改色。
+- **选中态与圆角**：`RelapseSheet` 标签改为 `FlatTextButton`（去掉自造的 `12.dp` 圆角与尺寸，走
+  `ButtonDefaults`），日志页「写一句 / 读一条」与改时间弹层日期按钮同样改用 `FlatTextButton` +
+  `textButtonColorsPrimary()`，选中主色实心、未选中淡底灰字。成就弹窗改为 `onDismissFinished`
+  播完退场再开档案面板（§14.12）；统计页预警条半径取 `ButtonDefaults.CornerRadius`。
+- **beta-2.09 已修**：日志页把录制层内的玻璃 `SegmentedControl` 改为库内 `Button` 切换，
+  修复 RenderThread 崩溃（日志页打不开）；导入备份三个弹层改用 `show` + `onDismissFinished`；
+  历史档案页补 `NavigationBackHandlerFor`；字号/行高与半透明派生色收敛到主题层；
+  修正引导页与最近 3 天改期留痕冲突的过时文案；修复 `UpdateDialog.kt` 的 `\r\r\n` 损坏行尾。
 - 全仓复核：无 `top.yukonga.miuix`、`androidx.compose.material3`、禁用圆角、裸 `BackHandler`、裸 `Text`
   或 `Color(0x…)` 硬编码（主题调色板 `Color.kt` 除外）；两个组件库目录未改动。
 - 签名证书与 `v1.6.0` 相同（SHA-256 指纹 `b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653`），可直接盖装。
@@ -322,14 +332,14 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 10 / beta-2.09（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 11 / beta-2.10（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（beta-2.08）及本机 beta-2.09 都直接走 JitPack，clone 下来就能编。**
+**当前 `main`（beta-2.08）及本机 beta-2.10 都直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 

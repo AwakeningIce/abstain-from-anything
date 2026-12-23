@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -139,6 +140,8 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
                     .padding(inner)
                     // 中段要能一边计时一边打字；键盘弹起来时把内容顶上去，别让输入框被压在下面。
                     .imePadding()
+                    // Scaffold 的 insets 被置零，底部手势条由这里避让，别压住「我放弃」。
+                    .navigationBarsPadding()
                     .padding(horizontal = 24.dp)
             ) {
         when (phase) {

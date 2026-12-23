@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.icon.extended.ChevronForward
 import com.haooz.nexioui.basiccomponent.BasicComponent
+import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.icon.NexioIcons
@@ -197,8 +198,11 @@ private fun WindowRow(window: RiskWindow) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .continuousClip(12.dp)
-            .continuousBackground(NexioTheme.colorScheme.surfaceContainerHighest, 12.dp)
+            .continuousClip(ButtonDefaults.CornerRadius)
+            .continuousBackground(
+                NexioTheme.colorScheme.surfaceContainerHighest,
+                ButtonDefaults.CornerRadius
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

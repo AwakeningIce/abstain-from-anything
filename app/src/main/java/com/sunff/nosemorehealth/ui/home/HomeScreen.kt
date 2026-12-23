@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -221,12 +222,20 @@ fun HomeScreen(
 
     // 目标天数到了：只说一次，不给进度条、不庆祝、不倒计时。
     val sheetBackdrop = backdrop ?: requirePageBackdrop()
+    var openProfilesAfterDismiss by remember { mutableStateOf(false) }
     OverlayDialog(
         show = ui.achievementDue && profile != null,
         title = "你设定的 ${profile?.goalDays ?: 0} 天到了",
         summary = "接下来你可以结束这一段，也可以继续。继续的话天数不会归零，也不会有别的奖励。",
         liquidGlassBackdrop = overlayDialogBackdrop(sheetBackdrop),
-        onDismissRequest = { vm.snoozeAchievement() }
+        onDismissRequest = { vm.snoozeAchievement() },
+        // 退场播完再开档案面板：两个弹层不叠加，也不截断退场动画（手册 §14.12）。
+        onDismissFinished = {
+            if (openProfilesAfterDismiss) {
+                openProfilesAfterDismiss = false
+                onOpenProfiles()
+            }
+        }
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -235,8 +244,8 @@ fun HomeScreen(
             TextButton(
                 text = "结束这一段",
                 onClick = {
+                    openProfilesAfterDismiss = true
                     vm.snoozeAchievement()
-                    onOpenProfiles()
                 },
                 backdrop = sheetBackdrop,
                 modifier = Modifier.weight(1f),

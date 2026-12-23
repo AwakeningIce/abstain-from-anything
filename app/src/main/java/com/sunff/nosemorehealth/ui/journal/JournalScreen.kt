@@ -192,33 +192,39 @@ private fun JournalEditor(
 
             // 卡片里不能放带 backdrop 的 SegmentedControl：它画在整页 layerBackdrop
             // 录制层内会采到自己（SoftGlass README §七.1，RootScreen 的统计页同理）。
-            // 两种模式都是表单动作，用库内 Button 切换，选中态走主色。
+            // 已有一层卡片，用无玻璃的 FlatTextButton（手册 §5.3）：选中主色实心，未选中淡底灰字。
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Button(
+                FlatTextButton(
+                    text = "写一句",
                     onClick = { mode = 0 },
                     modifier = Modifier.weight(1f),
+                    textStyle = NexioTheme.textStyles.button,
                     colors = if (mode == 0) {
-                        ButtonDefaults.buttonColorsPrimary()
+                        ButtonDefaults.textButtonColorsPrimary()
                     } else {
-                        ButtonDefaults.buttonColors()
+                        ButtonDefaults.textButtonColors(
+                            color = NexioTheme.colorScheme.onSurface,
+                            textColor = NexioTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                ) {
-                    NexioText("写一句", style = NexioTheme.textStyles.button)
-                }
-                Button(
+                )
+                FlatTextButton(
+                    text = "读一条",
                     onClick = { mode = 1 },
                     modifier = Modifier.weight(1f),
+                    textStyle = NexioTheme.textStyles.button,
                     colors = if (mode == 1) {
-                        ButtonDefaults.buttonColorsPrimary()
+                        ButtonDefaults.textButtonColorsPrimary()
                     } else {
-                        ButtonDefaults.buttonColors()
+                        ButtonDefaults.textButtonColors(
+                            color = NexioTheme.colorScheme.onSurface,
+                            textColor = NexioTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                ) {
-                    NexioText("读一条", style = NexioTheme.textStyles.button)
-                }
+                )
             }
 
             Spacer(Modifier.height(14.dp))

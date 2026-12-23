@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +25,7 @@ import com.haooz.nexioui.blurbottomsheet.BlurBottomSheet
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.numberpicker.NumberPicker
@@ -137,6 +139,7 @@ fun RelapseTimeSheet(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .navigationBarsPadding()
         ) {
             NexioText(
                 when {
@@ -163,21 +166,20 @@ fun RelapseTimeSheet(
                 ) {
                     days.forEach { d ->
                         val on = d == pickedDay
-                        Button(
+                        FlatTextButton(
+                            text = relativeLabel(d, DayCut.calendarDayOf(now)),
                             onClick = { pickedDay = d },
                             modifier = Modifier.weight(1f),
+                            textStyle = NexioTheme.textStyles.button,
                             colors = if (on) {
-                                ButtonDefaults.buttonColorsPrimary()
+                                ButtonDefaults.textButtonColorsPrimary()
                             } else {
-                                ButtonDefaults.buttonColors()
+                                ButtonDefaults.textButtonColors(
+                                    color = NexioTheme.colorScheme.onSurface,
+                                    textColor = NexioTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        ) {
-                            NexioText(
-                                relativeLabel(d, DayCut.calendarDayOf(now)),
-                                style = NexioTheme.textStyles.button,
-                                textAlign = TextAlign.Center
-                            )
-                        }
+                        )
                     }
                 }
             }

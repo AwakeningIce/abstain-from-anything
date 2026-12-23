@@ -49,7 +49,26 @@ fun NoSeMoreHealthTheme(
             onSurfaceContainerHigh = Paper,
             onSurfaceContainerHighest = Paper,
             outline = MistDim,
-            error = Scar
+            error = Scar,
+            // 以下令牌若沿用库默认会露出蓝色（disabled/tertiary/slider）与亮灰
+            // （secondaryContainer，TextField 底色），整体换成同一套墨绿派生色。
+            onSecondaryVariant = Paper,
+            disabledSecondaryVariant = DisabledNeutral,
+            secondaryContainer = Ink2,
+            onSecondaryContainer = Fade,
+            tertiaryContainer = Ink3,
+            onTertiaryContainer = Mist,
+            onSurfaceSecondary = OnSurfaceSecondary,
+            disabledPrimarySlider = DisabledPrimarySlider,
+            disabledPrimaryButton = DisabledButton,
+            disabledOnPrimaryButton = DisabledOnButton,
+            disabledSecondary = DisabledNeutral,
+            disabledOnPrimary = DisabledOnButton,
+            disabledOnSurface = DisabledOnNeutral,
+            disabledOnSecondaryVariant = DisabledOnNeutral,
+            sliderBackground = SliderBackground,
+            sliderKeyPoint = SliderKeyPoint,
+            sliderKeyPointForeground = Mist
         )
     }
     NexioTheme(
