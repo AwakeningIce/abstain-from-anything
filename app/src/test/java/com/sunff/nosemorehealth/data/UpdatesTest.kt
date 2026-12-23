@@ -45,6 +45,7 @@ class UpdatesTest {
     @Test
     fun `测试包版本号解析不出来`() {
         assertNull(Updates.parseVersion("beta-2.04"))
+        assertNull(Updates.parseVersion("re-0.1.9"))
         assertNull(Updates.parseVersion("beta"))
         assertNull(Updates.parseVersion(""))
         assertNull(Updates.parseVersion("1.5.0.1"))

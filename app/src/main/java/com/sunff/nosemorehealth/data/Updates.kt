@@ -216,10 +216,11 @@ object Updates {
         return false
     }
 
-    /** `v1.5.0` / `1.5` → `[1, 5, 0]`；`beta-2.04` 这类返回 null。 */
+    /** `v1.5.0` / `1.5` → `[1, 5, 0]`；`beta-2.04` / `re-0.1.9` 这类返回 null。 */
     fun parseVersion(raw: String): List<Int>? {
         val core = raw.removePrefix("v").substringBefore('-').substringBefore('+')
-        if (core.isEmpty()) return null
+        // 只认以数字开头的版本号，否则把 `re-0.1.9` 当成 0.1.9 会引导用户"升级"回旧正式版。
+        if (core.isEmpty() || core.first() !in '0'..'9') return null
         val parts = core.split('.')
         if (parts.size > 3) return null
         val nums = parts.map { it.toIntOrNull() ?: return null }

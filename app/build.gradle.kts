@@ -27,10 +27,10 @@ android {
         // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → 26 → 27 → 28 → 29 → 30：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
-        versionCode = 30
-        // beta-2.29：搜索开合恢复库内 SharedScrollBehavior 折叠弹簧与 SearchBar AnimatedVisibility 连续动画，底栏常驻。
-        versionName = "beta-2.29"
+        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → 26 → 27 → 28 → 29 → 30 → 31：beta / re 线从 1.6.0 之后独立递增，不沿用正式版号。
+        versionCode = 31
+        // re-0.1.9：体积与运行时优化后的重新打包线。
+        versionName = "re-0.1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -51,10 +51,12 @@ android {
             signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
-                // Kotlin 2.5 stdlib 的内部类在 R8 full mode 下会被降权，导致运行时 IllegalAccessError；
-// 只优化 androidx，放行 kotlin / kotlinx。
-packageScope = setOf("androidx.**")
+                // Kotlin 2.5 stdlib 的内部类在 R8 full mode 下会被降权，导致运行时 IllegalAccessError，
+                // 所以 kotlin.** 仍放行不收缩；其余 androidx、kotlinx、NexioUI / SoftGlass 与自身代码
+                // 全部纳入 R8 收缩与混淆，避免未使用的组件类（下拉、平板导航、滑块等）整包打进 dex。
+                packageScope = setOf("androidx.**", "kotlinx.**", "com.haooz.**", "com.sunff.**")
             }
+            isShrinkResources = true
         }
     }
     compileOptions {
@@ -79,7 +81,6 @@ dependencies {
     implementation(libs.soft.glass)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -95,4 +96,5 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.tooling.preview)
 }

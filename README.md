@@ -15,7 +15,35 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
-## beta-2.23（本机测试线：消除统计页顶部空帧、恢复记录页回弹，暂不推送）
+## re-0.1.9（体积压缩与构建优化，已推送 main）
+
+`versionCode 31` / `versionName re-0.1.9`。这一版把之前只在本机的 beta-2.09 ~ beta-2.29
+迭代一起带上 `main`（搜索态收敛、底栏常驻、全局回弹、库内动画与各类排版修正），
+并集中压缩安装包与运行时代码体积。
+
+- **APK 从 13,205,948 字节降到 5,231,548 字节（-60.4%，约 12.6 MiB → 5.0 MiB）**。
+  `classes.dex` 从 12.33 MiB 降到 4.73 MiB；比用 miuix 的 v1.6.0（9,177,714 字节）还小 43%。
+  安装、下载、应用内更新都要过这一层，体积是实打实的收益。
+- **怎么压的**：
+  1. R8 `packageScope` 由只优化 `androidx.**` 扩到 `androidx.**, kotlinx.**, com.haooz.**, com.sunff.**`，
+     让 NexioUI / SoftGlass 里没用到的组件（下拉、平板导航、滑块、日历区间、进度条等）和自身代码
+     真正参与收缩与混淆；只放行 `kotlin.**`——Kotlin 2.5 stdlib 的内部类在 full mode 下会被降权，
+     启动时抛 `IllegalAccessError`，这条不能碰。
+  2. 打开 `isShrinkResources = true`。
+  3. `ui-tooling-preview` 由 `implementation` 移到 `debugImplementation`，不进 release 依赖图。
+- **顺手修掉一个升级误判**：`Updates.parseVersion` 以前会剥掉 `re-` 前缀把 `re-0.1.9` 当成
+  `0.1.9`，于是「检查更新」会把用户往 `v1.6.0` 推（而 `versionCode 31 > 8`，系统还会拒装成降级）。
+  现在只认以数字开头的版本号，`re-` / `beta-` 一律识别为测试线，只报远端版本、不引导降级，并补了单测。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  `apksigner verify` 确认签名证书指纹与 v1.6.0 一致；host GPU 模拟器逐页冒烟——首页 / 统计 / 日志 /
+  设置、搜索展开与收起、二级设置页、检查更新弹窗、开档、破戒时间轮盘，均无 `IllegalAccessError` /
+  `NoClassDefFoundError` / shader / Fatal 错误。
+- **产物**：`dist/abstain-from-anything-re-0.1.9.apk`（5,231,548 字节，
+  sha256 `532e3c9e2b3d3e31da1bcd5448f92ee02ee9e4c157ff55c6373b1ed44cf09525`）。
+  已推送 `origin/main`；GitHub Releases 里以 pre-release 附带同一份 APK，
+  正式版 `/releases/latest` 仍保持 `v1.6.0`，应用内更新不受影响。
+
+## beta-2.23（本机测试线：消除统计页顶部空帧、恢复记录页回弹，后随 re-0.1.9 推送）
 
 `versionCode 24` / `versionName beta-2.23`。按约定仍**只在本机提交、构建、验收，不 push `main`、
 不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
@@ -297,17 +325,27 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 | 装法 | 怎么做 | 代价 |
 |---|---|---|
-| 用 Releases 里的包 | 下载 `abstain-from-anything-1.6.0.apk` | 快；签名在我手上，新版能在应用内自查自装 |
+| 用 Releases 里的正式包 | 下载 `abstain-from-anything-1.6.0.apk` | 快；签名在我手上，新版能在应用内自查自装 |
+| 用最新预发布包 | 下载 `re-0.1.9` 的 pre-release 附件 `abstain-from-anything-re-0.1.9.apk` | 体积减 43%、含 NexioUI 重构与全部修正；测试线，不参与应用内更新 |
 | 自己构建并签名 | 见 [自己打包和签名](#自己打包和签名) | 麻烦一次；签名在你手上，更新不看任何人 |
 
 ### 这个包是什么
+
+**当前 `main` 是 `re-0.1.9`（`versionCode 31`），5,231,548 字节（约 5.0 MiB）**，
+sha256 `532e3c9e2b3d3e31da1bcd5448f92ee02ee9e4c157ff55c6373b1ed44cf09525`，
+签名证书指纹与下面的 1.6.0 完全相同，可以直接盖装。它是 pre-release，不占 `/releases/latest`，
+所以应用内「检查更新」仍指向正式版 `v1.6.0`，不会把 `re-0.1.9` 用户往旧版推。
+
+**最新正式版仍是 1.6.0**：
 
 - **1.6.0**（`versionCode 8`），构建自 tag `v1.6.0`（代码即该 tag 指向的树），工作树干净，没有本地改动。
 - **Android 13 及以上**（`minSdk 33`，`targetSdk 37`）。这一版把最低版本从 Android 8.0 抬到了 13，
   理由见[为什么门槛变成 Android 13](#为什么门槛变成-android-13)。**Android 12L 及以下的设备装不上**，
   数据仍然能带走：先在旧版里导出快照。
-- **8.8 MB**（9,177,714 字节）。没有 native 库。第三方依赖只有 miuix（Apache-2.0，玻璃与组件）
+- **8.8 MB**（9,177,714 字节）。第三方依赖只有 miuix（Apache-2.0，玻璃与组件）
   和 AndroidX / Compose，没有统计 SDK、没有广告、没有崩溃上报。
+  `re-0.1.9` 换到 NexioUI / SoftGlass 后多了四个 ABI 各约 8 KB 的 `libandroidx.graphics.path.so`，
+  总计不到 35 KB，且已通过 R8 把整体压到 5.0 MB。
 - 签名方案 v2，证书 `CN=NSMH, OU=Personal, O=Personal, L=Local, ST=Local, C=CN`。
 
 **装之前核对两样东西**（别跳过，这是唯一能分辨"是不是这个包"的办法）：
@@ -354,10 +392,10 @@ sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 
 **从 v1.5.0 升到 1.6.0 没有额外条件**：`minSdk` 没变，签名没变，能直接盖装。
 
-**手上如果是 beta-2.07，得手动装这一次。** 测试包的版本号不是 `x.y.z`，没法跟正式版排先后，
-应用内只告诉你"远端正式版是 1.6.0、你现在是测试包"，不给安装按钮——把 beta 用户推回正式版
-这件事该你自己决定，不该是弹窗里一个手滑就点的按钮。下载 APK 盖上就行（`versionCode` 8 > 7）；
-从 1.6.0 往后，应用内更新照常。
+**手上如果是 beta-2.07 或 re-0.1.9，得手动装这一次。** 测试线的版本号不是 `x.y.z`，
+没法跟正式版排先后，应用内只告诉你"远端正式版是 1.6.0、你现在是测试包"，不给安装按钮——
+把测试线用户推回正式版这件事该你自己决定，不该是弹窗里一个手滑就点的按钮。
+下载 APK 盖上就行（`versionCode` 31 > 8，签名没变）；从正式版往后，应用内更新照常。
 
 **从 v1.1.2 升到 v1.5.0 多一道条件：设备得是 Android 13 及以上。** 包本身能盖装（签名没变），
 但系统会以 `INSTALL_FAILED_OLDER_SDK` 拒绝——这不是签名的问题，是这一版抬了最低版本。
@@ -574,14 +612,15 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 24 / beta-2.23（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 31 / re-0.1.9（`origin/main` 已推送；`v1.6.0` tag 是 8 / 1.6.0） |
+| R8 优化范围 | `androidx.**, kotlinx.**, com.haooz.**, com.sunff.**`（`kotlin.**` 放行，见 Kotlin 2.5 stdlib 说明） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（beta-2.08）及本机 beta-2.15 都直接走 JitPack，clone 下来就能编。**
+**当前 `main`（re-0.1.9）直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 
@@ -629,9 +668,11 @@ keyPassword=你的密钥口令
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-产物在 `app/build/outputs/apk/release/app-release.apk`，约 **8.8 MB**（9,177,714 字节）。
-同版本的 debug 包是 42.6 MB——差的是 R8 优化，不是功能。比 v1.1.2 大了约 6.8 MB（2.0 → 8.7），
-基本都花在 miuix 上：可变图标符号库、玻璃材质的渲染层，还有它自己那套主题与组件。
+产物在 `app/build/outputs/apk/release/app-release.apk`，当前 `re-0.1.9` 约 **5.0 MB**（5,231,548 字节）。
+同版本的 debug 包是 42.6 MB——差的是 R8 优化，不是功能。v1.6.0 是 8.8 MB（9,177,714 字节），
+beta-2.29 是 12.6 MB（13,205,948 字节）：`re-0.1.9` 把 R8 `packageScope` 扩到组件库、kotlinx 与自身代码，
+未使用的组件类不再整包打进 dex，体积压掉 60.4%。`kotlin.**` 必须留在优化范围外——
+Kotlin 2.5 stdlib 的内部类在 full mode 下会被降权，启动时 `IllegalAccessError`。
 
 ```bash
 ./gradlew :app:testDebugUnitTest    # 87 个单元测试
