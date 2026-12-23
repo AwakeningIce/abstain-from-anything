@@ -15,6 +15,31 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.15（本机测试线：全局回弹、按钮锁定、全卡片材质、统计页切换动画，暂不推送）
+
+`versionCode 16` / `versionName beta-2.15`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **全局回弹**：`NexioTheme` 在根上注入 `LocalOverscrollFactory provides NexioOverscrollFactory`，
+  全仓每一个 `verticalScroll` 自动获得同一套弹簧越界回弹。移除各页重复的 `overScrollVertical()`
+  与 `scrollEdge` 自带引擎（`overscroll = false`，只上报位置驱动顶栏折叠），不再多重叠加。
+  首页、统计、日志、设置、引导 / 救援 / 档案详情与弹层滚动内容统一受这一处控制。
+- **按钮排版锁定**：`TextButton` 内部强制 `fillMaxWidth()`，给按钮直接传 `width()` 会被覆盖，
+  实机上标题栏按钮会撑满并挤歪标题与关闭键。新增 `SlotTextButton`（外层定宽 Box + 定高按钮），
+  五个弹层标题栏槽统一锁 96/144 × 40dp；主操作、弹层双按钮、引导页与救援页主按钮统一锁
+  `PrimaryActionHeight = 48dp`，等宽等高，不随文案长短或字体缩放改变占位。
+- **全卡片材质**：包括预警画像里的时段行（`WindowRow`）在内，所有功能性卡片一律走
+  `NexioUI Card + CardDefaults`（SoftGlass G2 连续圆角 + 语义色），不另造背景块；
+  热力格、图例点、呼吸圆属于数据可视化与装饰几何，保留 G2 形状与语义色。
+- **统计页切换动画**：按 gallery `GalleryApp.kt` 的 `pageSpring + Animatable + offset`，
+  「画像 / 记录」两页横向平铺、切页只做位移，与 `PageSwitchSpring` 共用同一条曲线；
+  分段内各自保留独立滚动位置，非当前分段不接顶栏折叠嵌套滚动，录制层与 backdrop 不重建。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器逐页验收回弹中间帧、统计页横移中间帧、档案/破戒弹层标题栏按钮锁定、
+  预警画像卡片材质，全场景无 `Shader compilation error` / `Fatal signal`。签名包
+  `dist/abstain-from-anything-beta-2.15.apk`（13,107,396 字节，
+  sha256 `256760a679cbe47901330ffb8e38514cac1bd6167ff5c0b9e4711e4478bad9b5`）。
+
 ## beta-2.14（本机测试线：弹簧回弹、融球渲染错误、gallery 切页动画，暂不推送）
 
 `versionCode 15` / `versionName beta-2.14`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -406,14 +431,14 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 15 / beta-2.14（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 16 / beta-2.15（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（beta-2.08）及本机 beta-2.14 都直接走 JitPack，clone 下来就能编。**
+**当前 `main`（beta-2.08）及本机 beta-2.15 都直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 

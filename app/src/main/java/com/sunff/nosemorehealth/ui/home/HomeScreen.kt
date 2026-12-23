@@ -44,7 +44,6 @@ import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.divider.VerticalDivider
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
-import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.text.NexioText
@@ -107,8 +106,7 @@ fun HomeScreen(
             modifier = modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .scrollEdge(scrollState, scrollBehavior)
-                .overScrollVertical()
+                .scrollEdge(scrollState, scrollBehavior, overscroll = false)
                 .scrollEndHaptic()
                 .padding(horizontal = PageHorizontalPadding)
         ) {
@@ -146,8 +144,7 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .scrollEdge(scrollState, scrollBehavior)
-            .overScrollVertical()
+            .scrollEdge(scrollState, scrollBehavior, overscroll = false)
             .scrollEndHaptic()
     ) {
         Spacer(Modifier.height(18.dp + topPadding))

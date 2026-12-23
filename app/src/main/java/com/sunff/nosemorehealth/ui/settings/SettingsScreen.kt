@@ -57,13 +57,11 @@ import com.haooz.nexioui.icon.extended.Close
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.numberpicker.NumberPicker
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
-import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.switch.Switch
 import com.haooz.nexioui.text.NexioText
-import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.nexioui.topappbar.SharedScrollBehavior
@@ -78,6 +76,7 @@ import com.sunff.nosemorehealth.domain.Quotes
 import com.sunff.nosemorehealth.domain.ReminderPlanner
 import com.sunff.nosemorehealth.domain.RiskWindow
 import com.sunff.nosemorehealth.ui.AppViewModel
+import com.sunff.nosemorehealth.ui.theme.SlotTextButton
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import kotlinx.coroutines.launch
@@ -162,8 +161,7 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .scrollEdge(scrollState, scrollBehavior)
-            .overScrollVertical()
+            .scrollEdge(scrollState, scrollBehavior, overscroll = false)
             .scrollEndHaptic()
             .padding(horizontal = PageHorizontalPadding)
     ) {
@@ -683,12 +681,11 @@ private fun TimeSheet(
             )
         },
         endAction = {
-            TextButton(
+            SlotTextButton(
                 text = "确定",
                 onClick = onConfirm,
                 backdrop = sheetBackdrop,
-                modifier = Modifier.padding(end = 16.dp).width(96.dp),
-                primary = true
+                modifier = Modifier.padding(end = 16.dp)
             )
         }
     ) {

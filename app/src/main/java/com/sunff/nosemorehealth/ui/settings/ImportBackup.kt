@@ -33,6 +33,7 @@ import com.sunff.nosemorehealth.data.Importer
 import com.sunff.nosemorehealth.data.Snapshot
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
+import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -206,7 +207,7 @@ fun ImportBackupButton(
                 Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = { reportOpen = false },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
                     NexioText("好", style = NexioTheme.textStyles.button)
@@ -234,7 +235,7 @@ fun ImportBackupButton(
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = { failureOpen = false },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                 colors = ButtonDefaults.buttonColors()
             ) {
                 NexioText("知道了", style = NexioTheme.textStyles.button)
@@ -275,14 +276,14 @@ private fun ConfirmBody(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> U
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                 colors = ButtonDefaults.buttonColors()
             ) {
                 NexioText("取消", style = NexioTheme.textStyles.button)
             }
             Button(
                 onClick = onConfirm,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                 colors = ButtonDefaults.buttonColorsPrimary()
             ) {
                 NexioText("导入", style = NexioTheme.textStyles.button)

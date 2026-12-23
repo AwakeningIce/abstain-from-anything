@@ -42,7 +42,6 @@ import com.haooz.nexioui.dropdown.DropdownItem
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
 import com.haooz.nexioui.navstack.LocalContentFrozen
 import com.haooz.nexioui.navstack.LocalPageVisible
-import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
@@ -57,6 +56,7 @@ import com.sunff.nosemorehealth.ui.settings.ImportBackupButton
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.KickerStyle
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
+import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
 import kotlinx.coroutines.launch
 
 /** 用户在第一页选完的东西，结束时交给外面去开档案。 */
@@ -223,7 +223,7 @@ fun OnboardingScreen(
                         }
                     },
                     enabled = !blockedByChoice && !blockedByScroll,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
                     val label = when {
@@ -281,7 +281,6 @@ private fun TextPage(page: Page) {
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .overScrollVertical()
             .scrollEndHaptic()
             .padding(top = 40.dp)
     ) {
@@ -332,7 +331,6 @@ private fun PickPage(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .overScrollVertical()
             .scrollEndHaptic()
             .padding(top = 36.dp)
     ) {
@@ -432,7 +430,6 @@ private fun DeclarePage(scroll: ScrollState) {
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(scroll)
-            .overScrollVertical()
             .scrollEndHaptic()
             .padding(top = 36.dp)
     ) {

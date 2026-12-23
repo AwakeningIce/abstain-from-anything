@@ -5,8 +5,6 @@ import android.view.RoundedCorner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -87,17 +86,9 @@ import com.sunff.nosemorehealth.ui.stats.StatsScreen
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.NexioSnackbar
 import com.sunff.nosemorehealth.ui.theme.NoMelt
+import com.sunff.nosemorehealth.ui.theme.PageSwitchSpring
+import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
 import kotlin.math.roundToInt
-
-/**
- * 主 tab 切页统一曲线，取自 NexioUI gallery `GalleryApp.kt` 的 `pageSpring`：
- * 无回弹、中低刚度、亚像素阈值，避免「差一点突然跳到位」。
- */
-private val pageSpring = spring<Float>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow,
-    visibilityThreshold = 0.0005f,
-)
 
 /** 四个页签。图标一律取 NexioIcons（库内 160+ 矢量，不自造）。 */
 private enum class Tab(
@@ -172,7 +163,7 @@ fun RootScreen(rescueTicket: Int = 0) {
     val currentTab = Tab.entries[tabIndex]
     val shift = remember { Animatable(tabIndex.toFloat()) }
     LaunchedEffect(tabIndex) {
-        shift.animateTo(targetValue = tabIndex.toFloat(), animationSpec = pageSpring)
+        shift.animateTo(targetValue = tabIndex.toFloat(), animationSpec = PageSwitchSpring)
     }
 
     var rescueSession by rememberSaveable { mutableIntStateOf(0) }
@@ -343,7 +334,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                                     }
                                     // 顶栏折叠接的是当前页的嵌套滚动；非当前页不接，避免边缘状态串页。
                                     .then(
-                                        if (index == tabIndex) {
+                                        if (index == tabIndex && Tab.entries[index] != Tab.STATS) {
                                             Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                                         } else Modifier
                                     )
@@ -553,7 +544,7 @@ private fun HomeBottomActions(
             onClick = onRescue,
             backdrop = backdrop,
             primary = true,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).height(PrimaryActionHeight)
         )
         TextButton(
             text = when {
@@ -565,7 +556,7 @@ private fun HomeBottomActions(
             backdrop = backdrop,
             enabled = !dailyMode || !todayRecorded,
             primary = false,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).height(PrimaryActionHeight)
         )
     }
 }

@@ -34,7 +34,6 @@ import com.haooz.nexioui.navstack.LocalContentFrozen
 import com.haooz.nexioui.navstack.LocalPageVisible
 import com.haooz.nexioui.progressiveblurtopbar.ProgressiveBlurTopBar
 import com.haooz.nexioui.scaffold.Scaffold
-import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.text.NexioText
@@ -116,8 +115,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(scrollState)
-                        .scrollEdge(scrollState, scrollBehavior)
-                        .overScrollVertical()
+                        .scrollEdge(scrollState, scrollBehavior, overscroll = false)
                         .scrollEndHaptic()
                         .padding(bottom = inner.calculateBottomPadding())
                         .padding(horizontal = PageHorizontalPadding)

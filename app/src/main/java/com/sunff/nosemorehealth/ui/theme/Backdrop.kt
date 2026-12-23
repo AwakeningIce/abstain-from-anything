@@ -2,14 +2,18 @@ package com.sunff.nosemorehealth.ui.theme
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.melt.GlassMeltConfig
@@ -41,6 +45,37 @@ fun NoMelt(content: @Composable () -> Unit) {
 @Composable
 fun requirePageBackdrop(): GlassBackdrop =
     LocalPageBackdrop.current ?: error("页面缺少 rememberLayerBackdrop() / LocalPageBackdrop")
+
+/**
+ * 标题栏槽里的固定尺寸按钮。
+ *
+ * NexioUI 的 `TextButton` 内部强制 `fillMaxWidth()`，直接给按钮传 `Modifier.width(96.dp)`
+ * 会被覆盖，实机上就会撑满标题栏、挤歪标题与关闭键。必须用外层定宽 Box 锁住宽度，
+ * 再让按钮 `fillMaxWidth()` 填满这个槽，并锁定高度。
+ */
+@Composable
+fun SlotTextButton(
+    text: String,
+    onClick: () -> Unit,
+    backdrop: GlassBackdrop,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    primary: Boolean = true,
+    width: Dp = SlotButtonWidth
+) {
+    Box(modifier.width(width)) {
+        TextButton(
+            text = text,
+            onClick = onClick,
+            backdrop = backdrop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SlotButtonHeight),
+            enabled = enabled,
+            primary = primary
+        )
+    }
+}
 
 /**
  * 挂在 Scaffold 的 `snackbarHost` 槽里，用 NexioUI 的 Card + NexioText 画提示。

@@ -1,9 +1,11 @@
 package com.sunff.nosemorehealth.ui.stats
 
-import androidx.compose.foundation.ScrollState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,33 +13,39 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.haooz.nexioui.icon.extended.ChevronForward
 import com.haooz.nexioui.basiccomponent.BasicComponent
-import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.card.Card
+import com.haooz.nexioui.card.CardDefaults
 import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.icon.NexioIcons
+import com.haooz.nexioui.icon.extended.ChevronForward
 import com.haooz.nexioui.progressindicator.LinearProgressIndicator
-import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.segmentedcontrol.SegmentedControlDefaults
@@ -57,10 +65,12 @@ import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.HeatEmpty
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
+import com.sunff.nosemorehealth.ui.theme.PageSwitchSpring
 import com.sunff.nosemorehealth.ui.theme.heatColor
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.roundToInt
 
 /**
  * 统计页：「画像」（结论 + 分布 + 因素）与「记录」（破戒明细）两半。
@@ -85,42 +95,65 @@ fun StatsScreen(
     val sheetBackdrop = backdrop ?: requirePageBackdrop()
 
     var editing by remember { mutableStateOf<RelapseEntity?>(null) }
-    val activeScroll = if (statsTab == 0) scrollState else timelineScrollState
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(activeScroll)
-            .scrollEdge(activeScroll, scrollBehavior)
-            .overScrollVertical()
-            .scrollEndHaptic()
-            .padding(horizontal = PageHorizontalPadding)
-    ) {
-        // 给录制层外、顶栏下的「画像 / 记录」分段控件让位：
-        // 控件高度取库内默认 42dp，下方再留 8dp 间距（§6.4）。
-        Spacer(Modifier.height(topPadding + SegmentedControlDefaults.ContainerHeight + 8.dp))
-
-        when (statsTab) {
-            0 -> {
-                RiskSummaryCard(ui.profile, ui.dailyMode)
-                Spacer(Modifier.height(AppCardSpacing))
-                // 日结类目没记时刻，24 列小时网格会编出精度，换成星期分布。
-                if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
-                Spacer(Modifier.height(AppCardSpacing))
-                FactorCard(ui.triggers, ui.places)
-            }
-
-            else -> TimelineCard(
-                relapses = ui.relapses,
-                dailyMode = ui.dailyMode,
-                today = ui.today,
-                amendableFrom = ui.amendableFrom,
-                dayAmended = ui.dayAmended,
-                onEditTime = { editing = it },
-                onOutOfWindow = onOutOfWindow
-            )
+    // 按 gallery GalleryApp.kt 的标准切换：画像 / 记录两页横向平铺，
+    // 用 Animatable + PageSwitchSpring 驱动 offset，切页只做位移，不瞬切、不重建录制层。
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
+        val pageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val shift = remember { Animatable(statsTab.toFloat()) }
+        LaunchedEffect(statsTab) {
+            shift.animateTo(targetValue = statsTab.toFloat(), animationSpec = PageSwitchSpring)
         }
-        Spacer(Modifier.height(28.dp + bottomPadding))
+        for (index in 0..1) {
+            key(index) {
+                val pageScroll = if (index == 0) scrollState else timelineScrollState
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .offset {
+                            IntOffset(((index - shift.value) * pageWidthPx).roundToInt(), 0)
+                        }
+                        // 折叠顶栏只接当前分段；非当前分段不接，避免边缘状态串页。
+                        .then(
+                            if (index == statsTab && scrollBehavior != null) {
+                                Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                            } else Modifier
+                        )
+                        .verticalScroll(pageScroll)
+                        .scrollEdge(
+                            pageScroll,
+                            if (index == statsTab) scrollBehavior else null,
+                            overscroll = false
+                        )
+                        .scrollEndHaptic()
+                        .padding(horizontal = PageHorizontalPadding)
+                ) {
+                    // 给录制层外、顶栏下的「画像 / 记录」分段控件让位：
+                    // 控件高度取库内默认 42dp，下方再留 8dp 间距（§6.4）。
+                    Spacer(Modifier.height(topPadding + SegmentedControlDefaults.ContainerHeight + 8.dp))
+
+                    if (index == 0) {
+                        RiskSummaryCard(ui.profile, ui.dailyMode)
+                        Spacer(Modifier.height(AppCardSpacing))
+                        // 日结类目没记时刻，24 列小时网格会编出精度，换成星期分布。
+                        if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
+                        Spacer(Modifier.height(AppCardSpacing))
+                        FactorCard(ui.triggers, ui.places)
+                    } else {
+                        TimelineCard(
+                            relapses = ui.relapses,
+                            dailyMode = ui.dailyMode,
+                            today = ui.today,
+                            amendableFrom = ui.amendableFrom,
+                            dayAmended = ui.dayAmended,
+                            onEditTime = { editing = it },
+                            onOutOfWindow = onOutOfWindow
+                        )
+                    }
+                    Spacer(Modifier.height(28.dp + bottomPadding))
+                }
+            }
+        }
     }
 
     RelapseTimeSheet(
@@ -205,34 +238,32 @@ private fun RiskSummaryCard(profile: RiskProfile, dailyMode: Boolean) {
 
 @Composable
 private fun WindowRow(window: RiskWindow) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .continuousClip(ButtonDefaults.CornerRadius)
-            .continuousBackground(
-                NexioTheme.colorScheme.surfaceContainerHighest,
-                ButtonDefaults.CornerRadius
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    // 预警时段行也是卡片：与外层一样走 NexioUI Card + SoftGlass G2 连续圆角，
+    // 不另造背景块。抬高一级语义色以区分内外层。
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        colors = CardDefaults.defaultColors(color = NexioTheme.colorScheme.surfaceContainerHighest)
     ) {
-        Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                NexioText(
+                    window.hourLabel,
+                    style = NexioTheme.textStyles.subtitle,
+                    color = NexioTheme.colorScheme.onSurfaceContainer
+                )
+                NexioText(
+                    "${window.weekdayLabel} · 权重 ${window.score}",
+                    style = NexioTheme.textStyles.footnote1,
+                    color = NexioTheme.colorScheme.onSurfaceVariant
+                )
+            }
             NexioText(
-                window.hourLabel,
-                style = NexioTheme.textStyles.subtitle,
-                color = NexioTheme.colorScheme.onSurfaceContainer
-            )
-            NexioText(
-                "${window.weekdayLabel} · 权重 ${window.score}",
+                "预警 ${leadLabel(window)}",
                 style = NexioTheme.textStyles.footnote1,
-                color = NexioTheme.colorScheme.onSurfaceVariant
+                color = NexioTheme.colorScheme.primary
             )
         }
-        NexioText(
-            "预警 ${leadLabel(window)}",
-            style = NexioTheme.textStyles.footnote1,
-            color = NexioTheme.colorScheme.primary
-        )
     }
 }
 

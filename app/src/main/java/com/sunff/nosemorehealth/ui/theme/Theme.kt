@@ -1,5 +1,7 @@
 package com.sunff.nosemorehealth.ui.theme
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,6 +16,11 @@ import com.haooz.nexioui.theme.NexioTheme
 
 /**
  * 全局主题：只整体替换 token，不在控件上逐个传颜色（NexioUI 手册 §12.1）。
+ *
+ * NexioTheme 在根上注入 `LocalOverscrollFactory provides NexioOverscrollFactory`，
+ * 因此全仓每一个 `verticalScroll` / `LazyColumn` 都自动获得同一套弹簧越界回弹；
+ * 页面只需用 `scrollEdge(..., overscroll = false)` 上报滚动位置驱动顶栏折叠，
+ * 不要在各页再叠 `overScrollVertical()` 或打开 `scrollEdge` 自带引擎，避免多重回弹。
  *
  * 这个 app 只有深色一种观感：高危时段在睡前，浅色屏刺眼。
  * 强调色不用系统 Monet —— 低饱和墨绿是「如实记录、不带惩罚性」的一部分，
@@ -111,6 +118,22 @@ val KickerStyle = AppTextStyles.footnote1.copy(letterSpacing = 3.sp)
 val PageHorizontalPadding = 16.dp
 val AppCardSpacing = 12.dp
 val AppCardPadding = PaddingValues(18.dp)
+
+/**
+ * 按钮尺寸锁定：实机字体缩放、文案长短都不改变按钮占位与行高。
+ * 主操作与弹层提交按钮等高；标题栏槽按钮固定宽高且互相不侵占标题。
+ */
+val PrimaryActionHeight = 48.dp
+val SlotButtonHeight = 40.dp
+val SlotButtonWidth = 96.dp
+val SlotWideButtonWidth = 144.dp
+
+/** 与 NexioUI gallery `GalleryApp.kt` 的 `pageSpring` 同参数：主 tab 与统计页分段切换共用。 */
+val PageSwitchSpring = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow,
+    visibilityThreshold = 0.0005f
+)
 
 /** 首页那颗不计天数的超大数字，只此一处用的标题级字号。 */
 val HeroNumber = TextStyle(

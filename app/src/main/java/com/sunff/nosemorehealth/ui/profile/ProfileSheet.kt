@@ -38,7 +38,6 @@ import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.text.NexioText
-import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
@@ -47,6 +46,8 @@ import com.sunff.nosemorehealth.data.ProfileEntity
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.domain.SubTag
+import com.sunff.nosemorehealth.ui.theme.SlotTextButton
+import com.sunff.nosemorehealth.ui.theme.SlotWideButtonWidth
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.NoMelt
@@ -112,13 +113,13 @@ fun ProfileSheet(
         },
         // 常驻主操作：长档案列表下不用滑到底才能开新的一段（§9.3 / §13.2）。
         endAction = {
-            TextButton(
+            SlotTextButton(
                 text = "开始新的",
                 onClick = onStartNew,
                 backdrop = sheetBackdrop,
-                modifier = Modifier.padding(end = 16.dp).width(144.dp),
+                modifier = Modifier.padding(end = 16.dp),
                 enabled = active == null,
-                primary = true
+                width = SlotWideButtonWidth
             )
         }
     ) {
@@ -335,13 +336,12 @@ fun StartProfileSheet(
             )
         },
         endAction = {
-            TextButton(
+            SlotTextButton(
                 text = "开始",
                 onClick = { onConfirm(cat, cat.subTag(subTagId), goal) },
                 backdrop = sheetBackdrop,
-                modifier = Modifier.padding(end = 16.dp).width(96.dp),
-                enabled = valid,
-                primary = true
+                modifier = Modifier.padding(end = 16.dp),
+                enabled = valid
             )
         }
     ) {

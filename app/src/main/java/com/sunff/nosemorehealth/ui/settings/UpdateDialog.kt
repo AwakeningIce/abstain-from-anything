@@ -39,6 +39,7 @@ import com.sunff.nosemorehealth.data.UpdateUi
 import com.sunff.nosemorehealth.data.Updates
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
+import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
 import java.io.File
 import java.util.Locale
 
@@ -197,7 +198,7 @@ private fun CheckingBody() {
 private fun RowScope.PrimaryButton(text: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.weight(1f),
+        modifier = Modifier.weight(1f).height(PrimaryActionHeight),
         colors = ButtonDefaults.buttonColorsPrimary()
     ) {
         NexioText(text, style = NexioTheme.textStyles.button)
@@ -208,7 +209,7 @@ private fun RowScope.PrimaryButton(text: String, onClick: () -> Unit) {
 private fun RowScope.NeutralButton(text: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.weight(1f),
+        modifier = Modifier.weight(1f).height(PrimaryActionHeight),
         colors = ButtonDefaults.buttonColors()
     ) {
         NexioText(text, style = NexioTheme.textStyles.button)

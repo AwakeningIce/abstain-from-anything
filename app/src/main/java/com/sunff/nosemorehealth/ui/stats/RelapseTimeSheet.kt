@@ -30,14 +30,15 @@ import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.numberpicker.NumberPicker
 import com.haooz.nexioui.text.NexioText
-import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.sunff.nosemorehealth.data.RelapseEntity
 import com.sunff.nosemorehealth.domain.AmendWindow
 import com.sunff.nosemorehealth.domain.DayCut
+import com.sunff.nosemorehealth.ui.theme.SlotTextButton
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
+import com.sunff.nosemorehealth.ui.theme.SlotButtonHeight
 
 private val WEEKDAYS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
@@ -139,13 +140,12 @@ fun RelapseTimeSheet(
         },
         // 保存常驻在弹层标题栏右侧，不随轮盘滚动（§9.3 / §13.2）。
         endAction = {
-            TextButton(
+            SlotTextButton(
                 text = "保存",
                 onClick = { onConfirm(picked) },
                 backdrop = sheetBackdrop,
-                modifier = Modifier.padding(end = 16.dp).width(96.dp),
-                enabled = changed,
-                primary = true
+                modifier = Modifier.padding(end = 16.dp),
+                enabled = changed
             )
         }
     ) {
@@ -185,7 +185,7 @@ fun RelapseTimeSheet(
                         FlatTextButton(
                             text = relativeLabel(d, DayCut.calendarDayOf(now)),
                             onClick = { pickedDay = d },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(SlotButtonHeight),
                             textStyle = NexioTheme.textStyles.button,
                             colors = if (on) {
                                 ButtonDefaults.textButtonColorsPrimary()

@@ -36,10 +36,10 @@ import com.haooz.nexioui.numberpicker.NumberPicker
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.text.NexioText
-import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
+import com.sunff.nosemorehealth.ui.theme.SlotTextButton
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.LocalDate
@@ -134,14 +134,12 @@ fun RelapseSheet(
             )
         },
         endAction = {
-            // TextButton 内部 fillMaxWidth，标题栏槽里必须给固定宽度，否则会盖住标题和关闭键。
-            TextButton(
+            SlotTextButton(
                 text = "记下",
                 onClick = ::submit,
                 backdrop = sheetBackdrop,
-                modifier = Modifier.padding(end = 16.dp).width(96.dp),
-                enabled = valid,
-                primary = true
+                modifier = Modifier.padding(end = 16.dp),
+                enabled = valid
             )
         }
     ) {

@@ -49,7 +49,6 @@ import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.navstack.LocalContentFrozen
 import com.haooz.nexioui.navstack.LocalPageVisible
-import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.progressindicator.LinearProgressIndicator
@@ -77,6 +76,7 @@ import com.sunff.nosemorehealth.ui.theme.CountdownStyle
 import com.sunff.nosemorehealth.ui.theme.KickerStyle
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.QuoteStyle
+import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -251,14 +251,14 @@ fun RescueScreen(sessionKey: Int, backRequest: Int = 0, onClose: () -> Unit) {
                         vm.finish(OUTCOME_GAVE_UP, elapsed(), typed)
                         onClose()
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                     colors = ButtonDefaults.buttonColors()
                 ) {
                     NexioText("算我放弃", style = NexioTheme.textStyles.button)
                 }
                 Button(
                     onClick = { confirmQuit = false },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                     colors = ButtonDefaults.buttonColorsPrimary()
                 ) {
                     NexioText("继续", style = NexioTheme.textStyles.button)
@@ -551,7 +551,6 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .overScrollVertical()
             .scrollEndHaptic()
     ) {
         Spacer(Modifier.height(56.dp))
@@ -630,7 +629,6 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .overScrollVertical()
             .scrollEndHaptic(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -724,7 +722,6 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .overScrollVertical()
             .scrollEndHaptic()
     ) {
         Spacer(Modifier.height(64.dp))
