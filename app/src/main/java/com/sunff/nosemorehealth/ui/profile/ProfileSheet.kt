@@ -41,6 +41,7 @@ import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.textbutton.TextButton
+import com.haooz.nexioui.textbutton.TextButtonDefaults
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
@@ -111,29 +112,29 @@ fun ProfileSheet(
                 icon = NexioIcons.Close,
                 contentDescription = "关闭",
                 modifier = Modifier.padding(start = 16.dp),
-                iconSize = IconButtonDefaults.IconSize
+                iconSize = IconButtonDefaults.IconSize,
+                // 与右侧 TextButton 的库内默认最小高度等高，不压扁任何一侧。
+                buttonHeight = TextButtonDefaults.MinHeight
             )
         },
         // 按手册 §9.3 / §13.2 用库内 TextButton 做常驻主操作；外层定宽只为约束
-        // TextButton 内部 fillMaxWidth 的横向尺寸，高度与左侧 IconButton 对齐。
+        // TextButton 内部 fillMaxWidth 的横向尺寸，高度直接走库内 MinHeight = 48dp。
         // 宽度按库内实际排版反算：17sp 四字约 68dp + TextButtonDefaults.HorizontalPadding
-        // 左右各 24dp = 116dp，再留出字体加粗/系统字号放大的余量取 152dp，
-        // 避免文字在按钮内折行被裁（NexioText 未设 maxLines，折行后第二行看不到）。
+        // 左右各 24dp = 116dp，取 132dp，既保证不折行，又与左侧 48dp 圆形按钮视觉平衡。
+        // 注意：绝不能把 TextButton 压到 IconButtonDefaults.ButtonHeight(42dp)，
+        // 否则 12dp×2 的 VerticalPadding + 17sp 文字会超出，按钮下缘与阴影被裁。
         endAction = {
             Box(
                 Modifier
                     .padding(end = 16.dp)
-                    .width(152.dp)
+                    .width(132.dp)
             ) {
                 TextButton(
                     text = "开始新的",
                     onClick = onStartNew,
                     backdrop = sheetBackdrop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IconButtonDefaults.ButtonHeight),
-                    enabled = active == null,
-                    minHeight = IconButtonDefaults.ButtonHeight
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = active == null
                 )
             }
         }

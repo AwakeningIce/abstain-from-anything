@@ -28,6 +28,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -210,10 +212,22 @@ fun RootScreen(rescueTicket: Int = 0) {
     // Scaffold 铺在 layerBackdrop 上，顶栏/底栏/弹窗共用这一个 backdrop 引用。
     val backdrop = rememberLayerBackdrop()
     val scrollBehavior = rememberSharedScrollBehavior()
+    val density = LocalDensity.current
 
-    // 切页签时大标题重新展开，不把上一页的折叠状态带到新页。
+    // 切页签时顶栏从折叠态随切页弹簧展开，不把上一页的折叠状态带到新页。
+    // 首页无大标题（52dp），其余页有大标题；直接置 0 会让切到统计页的第一帧顶栏高度跳一截，
+    // 表现为「顶上闪一下」。先预置一个超过大标题展开量的负 offset 让首帧仍是 52dp，
+    // 等 CollapsibleTopAppBar 在测量期写入真实 heightOffsetLimit 后，再按库内折叠动画平滑展开。
     LaunchedEffect(currentTab) {
-        scrollBehavior.state.heightOffset = 0f
+        if (currentTab == Tab.HOME) {
+            scrollBehavior.state.heightOffset = 0f
+        } else {
+            val limit = snapshotFlow { scrollBehavior.state.heightOffsetLimit }
+                .first { it < -1f }
+            Animatable(limit).animateTo(0f, PageSwitchSpring) {
+                scrollBehavior.state.heightOffset = value
+            }
+        }
     }
 
     val homeScroll = androidx.compose.foundation.rememberScrollState()
@@ -296,6 +310,11 @@ fun RootScreen(rescueTicket: Int = 0) {
                     items = navItems,
                     selectedIndex = tabIndex,
                     onSelect = { index ->
+                        // 切到带大标题的页时先预置折叠态，与首页 52dp 顶栏无缝衔接，
+                        // 随后由 LaunchedEffect(currentTab) 按库内折叠动画平滑展开。
+                        val foldedPx = with(density) { 56.dp.toPx() }
+                        scrollBehavior.state.heightOffset =
+                            if (index == Tab.HOME.ordinal) 0f else -foldedPx
                         tabIndex = index
                     },
                     backdrop = backdrop,
@@ -314,7 +333,10 @@ fun RootScreen(rescueTicket: Int = 0) {
             // 内容铺满整屏（含顶栏和底栏背后），顶栏糊层与底栏胶囊才采得到真实内容；
             // 顶栏 / 底栏各自需要的留白由各页滚动内容的首尾 Spacer 承担。
             val bottomPadding = inner.calculateBottomPadding()
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+            // 与四页横移共用同一 pageWidthPx / shift，分段控件才能跟统计页同步滑入，而不是在顶部凭空弹出闪一下。
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val pageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             // 录制层只包页面内容：顶栏、底栏、弹层、分段控件都是它的兄弟，玻璃才不会采到自己。
             Box(
                 Modifier
@@ -325,9 +347,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
                 // gallery GalleryApp.kt 的标准主 tab 切换：四页横向平铺，切页只做位移，
                 // 用 Animatable + pageSpring 驱动，不淡入淡出、不重建录制层、不用 HorizontalPager。
-                BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-                    val pageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-                    for (index in Tab.entries.indices) {
+                for (index in Tab.entries.indices) {
                         key(index) {
                             Box(
                                 Modifier
@@ -394,24 +414,33 @@ fun RootScreen(rescueTicket: Int = 0) {
                                     )
                                 }
                             }
+                            }
                         }
-                    }
                 }
-            }
-            // 统计页「画像 / 记录」分段控件：玻璃组件必须留在录制层外，
-            // 否则运行时玻璃着色器会递归采样自身并触发 RenderThread 崩溃。
-            if (currentTab == Tab.STATS) {
-                SegmentedControl(
-                    options = listOf("画像", "记录"),
-                    selectedIndex = statsTab,
-                    onSelect = { statsTab = it },
-                    backdrop = backdrop,
-                    modifier = Modifier
-                        .fillMaxWidth()
+                // 统计页「画像 / 记录」分段控件：玻璃组件必须留在录制层外，
+                // 否则运行时玻璃着色器会递归采样自身并触发 RenderThread 崩溃。
+                // 常驻组合并与主 tab 共用 shift 位移，切到统计页时随页面一起滑入，
+                // 不再在顶栏下方凭空出现闪一下。
+                Box(
+                    Modifier
                         .align(Alignment.TopCenter)
+                        .offset {
+                            IntOffset(
+                                ((Tab.STATS.ordinal - shift.value) * pageWidthPx).roundToInt(),
+                                0
+                            )
+                        }
+                        .fillMaxWidth()
                         .padding(top = topPadding)
                         .padding(horizontal = 16.dp)
-                )
+                ) {
+                    SegmentedControl(
+                        options = listOf("画像", "记录"),
+                        selectedIndex = statsTab,
+                        onSelect = { statsTab = it },
+                        backdrop = backdrop
+                    )
+                }
             }
             }
         }

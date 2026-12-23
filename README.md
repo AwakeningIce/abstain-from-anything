@@ -15,6 +15,24 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.21（本机测试线：档案按钮下缘与视觉平衡、首页→统计页顶栏闪烁，暂不推送）
+
+`versionCode 22` / `versionName beta-2.21`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **档案弹层「开始新的」按钮**：此前把 `TextButton` 压到 `IconButtonDefaults.ButtonHeight(42dp)`，
+  低于库内 `TextButtonDefaults.MinHeight(48dp)` 与 `12dp×2` 纵向 padding，导致按钮下缘与阴影被裁；
+  现恢复库内默认 48dp 高（左侧 `IconButton` 同步用 `buttonHeight = TextButtonDefaults.MinHeight`
+  等高），宽度由 152dp 收到 132dp，四字完整不折行、与左侧圆形按钮视觉平衡。
+- **首页→统计页顶栏闪烁**：统计页「画像 / 记录」分段控件改为常驻组合、与主 tab 共用 `shift`
+  横移，不再切页瞬间在顶部凭空弹出；顶栏切到带大标题页时先预置折叠态 offset，
+  等 `CollapsibleTopAppBar` 测量期写入真实 `heightOffsetLimit` 后按 `PageSwitchSpring`
+  平滑展开，首帧与首页 52dp 顶栏无缝衔接，不再跳高一截。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器逐帧抓取首页→统计页切换与重复切换，确认顶栏高度连续、分段控件随页面滑入、
+  无 shader / Fatal 错误。签名包 `dist/abstain-from-anything-beta-2.21.apk`
+  （13,124,008 字节，sha256 `80ece387054dd9bc213899547299f857280a1c0c0d0d64611ddeb5861ac837d5`）。
+
 ## beta-2.20（本机测试线：修复档案弹层「开始新的」按钮文字裁切，暂不推送）
 
 `versionCode 21` / `versionName beta-2.20`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -523,7 +541,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 21 / beta-2.20（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 22 / beta-2.21（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。

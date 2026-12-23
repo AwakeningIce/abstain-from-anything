@@ -27,10 +27,10 @@ android {
         // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
-        versionCode = 21
-        // beta-2.20：档案弹层「开始新的」按钮加宽，确保 17sp 四字不折行不裁切。
-        versionName = "beta-2.20"
+        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
+        versionCode = 22
+        // beta-2.21：档案弹层按钮恢复库内 48dp 高度不裁下缘，统计页分段控件随切页横移消除顶部闪烁。
+        versionName = "beta-2.21"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
