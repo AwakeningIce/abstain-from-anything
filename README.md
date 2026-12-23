@@ -15,6 +15,23 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.23（本机测试线：消除统计页顶部空帧、恢复记录页回弹，暂不推送）
+
+`versionCode 24` / `versionName beta-2.23`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **统计页顶部残余闪烁**：beta-2.22 为抹平首页 52dp 与统计页大标题高度差，把 `heightOffset`
+  推到完全折叠再弹簧展开；库内小标题淡入有约 0.3s 延迟，切页第一帧顶栏会整个空掉。
+  现移除这段折叠弹簧与预置 offset，切页只做 gallery 式纯横移，`heightOffset = 0f` 让目标页
+  标题在首帧直接就位；「画像 / 记录」分段控件仍随统计页横移滑入。
+- **统计页「记录」子页回弹**：空态只有一张卡片，内容不足一屏导致 `verticalScroll` 没有滚动区间，
+  主题层 `NexioOverscrollFactory` 进不了越界分支。按 `BoxWithConstraints.maxHeight` 给记录页
+  补足底部滚动余量，空态下拉弹簧回弹恢复，仍由全局单一来源驱动、不叠第二套回弹引擎。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器逐帧核对首页→统计页无空顶栏帧，记录页下拉抓到回弹中间帧并弹簧回落原位，
+  无 shader / Fatal 错误。签名包 `dist/abstain-from-anything-beta-2.23.apk`
+  （13,124,008 字节，sha256 `87fe430f1ca5bb3476489f9f5557a0d09e67554e7471741276b27c5355d77465`）。
+
 ## beta-2.22（本机测试线：收窄顶栏折叠过渡，恢复全局翻页动画，暂不推送）
 
 `versionCode 23` / `versionName beta-2.22`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -557,7 +574,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 23 / beta-2.22（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 24 / beta-2.23（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。

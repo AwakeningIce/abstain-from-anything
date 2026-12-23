@@ -100,6 +100,9 @@ fun StatsScreen(
     // 用 Animatable + PageSwitchSpring 驱动 offset，切页只做位移，不瞬切、不重建录制层。
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val pageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        // 记录页空态只有一张卡片，内容不足一屏时 verticalScroll 没有滚动区间，
+        // 主题层的全局回弹工厂进不了越界分支；按容器高度补足余量，确保下拉回弹始终可用。
+        val recordBottomRoom = (maxHeight - 160.dp).coerceAtLeast(120.dp)
         val shift = remember { Animatable(statsTab.toFloat()) }
         LaunchedEffect(statsTab) {
             shift.animateTo(targetValue = statsTab.toFloat(), animationSpec = PageSwitchSpring)
@@ -150,7 +153,7 @@ fun StatsScreen(
                             onOutOfWindow = onOutOfWindow
                         )
                     }
-                    Spacer(Modifier.height(28.dp + bottomPadding))
+                    Spacer(Modifier.height((if (index == 1) recordBottomRoom else 28.dp) + bottomPadding))
                 }
             }
         }

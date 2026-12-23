@@ -28,8 +28,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -212,23 +210,12 @@ fun RootScreen(rescueTicket: Int = 0) {
     // Scaffold 铺在 layerBackdrop 上，顶栏/底栏/弹窗共用这一个 backdrop 引用。
     val backdrop = rememberLayerBackdrop()
     val scrollBehavior = rememberSharedScrollBehavior()
-    val density = LocalDensity.current
 
-    // 只有「首页 → 统计页」需要顶栏高度平滑过渡：首页无大标题（52dp），统计页有大标题，
-    // 直接置 0 会让第一帧顶栏跳高。其余切页一律恢复 gallery 的纯横移，不干预 heightOffset，
-    // 否则每次切页顶栏都会先折叠再展开、内容跟着上下抽动，破坏全局翻页动画。
-    var lastTab by remember { mutableStateOf(Tab.HOME) }
+    // 切页签时大标题直接就位、不把上一页的折叠状态带到新页。
+    // 不预置折叠态、也不驱动 heightOffset 弹簧：库内小标题淡入有延迟，
+    // 先折叠再展开会让切页第一帧顶栏整个空掉（表现为「顶上闪一下」）。
     LaunchedEffect(currentTab) {
-        if (currentTab == Tab.STATS && lastTab == Tab.HOME) {
-            val limit = snapshotFlow { scrollBehavior.state.heightOffsetLimit }
-                .first { it < -1f }
-            Animatable(limit).animateTo(0f, PageSwitchSpring) {
-                scrollBehavior.state.heightOffset = value
-            }
-        } else {
-            scrollBehavior.state.heightOffset = 0f
-        }
-        lastTab = currentTab
+        scrollBehavior.state.heightOffset = 0f
     }
 
     val homeScroll = androidx.compose.foundation.rememberScrollState()
@@ -310,14 +297,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                 BottomBar(
                     items = navItems,
                     selectedIndex = tabIndex,
-                    onSelect = { index ->
-                        // 仅首页→统计页预置折叠态消除首帧顶栏跳变；其余切页不动折叠状态，
-                        // 保持 gallery 式纯横移，不把顶栏动画叠到全局翻页上。
-                        if (index == Tab.STATS.ordinal && tabIndex == Tab.HOME.ordinal) {
-                            scrollBehavior.state.heightOffset = -with(density) { 56.dp.toPx() }
-                        }
-                        tabIndex = index
-                    },
+                    // gallery 式纯横移：切页不动折叠状态，标题在首帧直接就位。
+                    onSelect = { index -> tabIndex = index },
                     backdrop = backdrop,
                     height = 58.dp,
                     tabWidthFraction = 0.242f,
