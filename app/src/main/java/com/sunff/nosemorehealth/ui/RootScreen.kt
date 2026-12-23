@@ -6,8 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
@@ -84,8 +81,6 @@ import com.sunff.nosemorehealth.ui.profile.StartProfileSheet
 import com.sunff.nosemorehealth.ui.rescue.RescueScreen
 import com.sunff.nosemorehealth.ui.settings.SettingsDetailScreen
 import com.sunff.nosemorehealth.ui.settings.SettingsScreen
-import com.sunff.nosemorehealth.ui.settings.SettingsSearchBar
-import com.sunff.nosemorehealth.ui.settings.SettingsSearchBarHeight
 import com.sunff.nosemorehealth.ui.settings.SettingsSection
 import com.sunff.nosemorehealth.ui.stats.StatsScreen
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
@@ -314,7 +309,13 @@ fun RootScreen(rescueTicket: Int = 0) {
                     items = navItems,
                     selectedIndex = tabIndex,
                     // gallery 式纯横移：切页不动折叠状态，标题在首帧直接就位。
-                    onSelect = { index -> tabIndex = index },
+                    onSelect = { index ->
+                        tabIndex = index
+                        if (Tab.entries[index] != Tab.SETTINGS) {
+                            settingsExpanded = false
+                            settingsQuery = ""
+                        }
+                    },
                     backdrop = backdrop,
                     height = 58.dp,
                     tabWidthFraction = 0.242f,
@@ -399,8 +400,19 @@ fun RootScreen(rescueTicket: Int = 0) {
                                     )
 
                                     Tab.SETTINGS -> SettingsScreen(
-                                        onOpenSection = { pushPage(SecondaryPage.Settings(it)) },
-                                        onReplayIntro = { pushPage(SecondaryPage.Onboarding(replay = true)) },
+                                        onOpenSection = {
+                                            settingsExpanded = false
+                                            pushPage(SecondaryPage.Settings(it))
+                                        },
+                                        onReplayIntro = {
+                                            settingsExpanded = false
+                                            pushPage(SecondaryPage.Onboarding(replay = true))
+                                        },
+                                        query = settingsQuery,
+                                        onQueryChange = { settingsQuery = it },
+                                        expanded = settingsExpanded,
+                                        onExpandedChange = { settingsExpanded = it },
+                                        backdrop = backdrop,
                                         scrollState = settingsScroll,
                                         scrollBehavior = pageBehavior,
                                         topPadding = topPadding,
@@ -437,61 +449,6 @@ fun RootScreen(rescueTicket: Int = 0) {
                     )
                 }
             }
-        }
-
-        // 搜索展开时屏蔽后方全部内容：大标题、原设置列表与底栏都被盖住且不可点，
-        // 结果仍由 SearchBar 自身的 content 槽呈现，不是另起一层结果页。
-        if (settingsExpanded) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(NexioTheme.colorScheme.surface)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { settingsExpanded = false }
-            )
-        }
-        // 「我的」页搜索栏：玻璃组件留在录制层外，随主 tab 横移，
-        // 严格按 SearchBar + InputField 手册组合，backdropAlpha = 1f。
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .offset {
-                    IntOffset(
-                        ((Tab.SETTINGS.ordinal - shift.value) * pageWidthPx).roundToInt(),
-                        0
-                    )
-                }
-                .then(
-                    if (settingsExpanded) {
-                        Modifier
-                            .fillMaxSize()
-                            .statusBarsPadding()
-                            .padding(top = 8.dp)
-                    } else {
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = topPadding + 8.dp)
-                    }
-                )
-                .padding(horizontal = 16.dp)
-        ) {
-            SettingsSearchBar(
-                query = settingsQuery,
-                onQueryChange = { settingsQuery = it },
-                expanded = settingsExpanded,
-                onExpandedChange = { settingsExpanded = it },
-                onOpenSection = {
-                    settingsExpanded = false
-                    pushPage(SecondaryPage.Settings(it))
-                },
-                onReplayIntro = {
-                    settingsExpanded = false
-                    pushPage(SecondaryPage.Onboarding(replay = true))
-                },
-                backdrop = backdrop
-            )
         }
 
         // 三个浮层常驻、只靠 show 开关，关闭动画才播得完（手册 §14.12）。

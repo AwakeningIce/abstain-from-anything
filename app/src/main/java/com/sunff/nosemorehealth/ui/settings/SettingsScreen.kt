@@ -44,6 +44,7 @@ import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.nexioui.topappbar.SharedScrollBehavior
+import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.shape.ContinuousCapsule
 import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import com.sunff.nosemorehealth.BuildConfig
@@ -97,15 +98,20 @@ internal fun filterGroups(groups: List<SettingGroup>, q: String): List<SettingGr
 /**
  * 「我的」分类设置首页。
  *
- * 严格按组件库组合：若干 `Card(insideMargin = 0.dp)`，每张卡里是一组 `ArrowPreference`
+ * 严格按组件库组合：页内 `SearchBar + InputField` 就地展开筛选结果，
+ * 若干 `Card(insideMargin = 0.dp)`，每张卡里是一组 `ArrowPreference`
  * （`startAction` 放彩色图标块，`endActions` 放当前值），与 NexioUI gallery 的标准设置配方一致。
- * 搜索栏由 RootScreen 置于录制层外并严格按 `SearchBar + InputField` 组合；
  * 所有具体开关与流程收进二级页，由 `NexioNavStack` 提供库内转场与返回手势。
  */
 @Composable
 fun SettingsScreen(
     onOpenSection: (SettingsSection) -> Unit,
     onReplayIntro: () -> Unit,
+    query: String = "",
+    onQueryChange: (String) -> Unit = {},
+    expanded: Boolean = false,
+    onExpandedChange: (Boolean) -> Unit = {},
+    backdrop: GlassBackdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
     scrollBehavior: SharedScrollBehavior? = null,
     topPadding: Dp = 0.dp,
@@ -135,17 +141,31 @@ fun SettingsScreen(
                 .padding(horizontal = PageHorizontalPadding)
         ) {
             Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
-                // 为录制层外的搜索栏让位：顶栏高度 + 8dp 顶距 + 搜索栏高度 + 12dp 间距。
-                Spacer(Modifier.height(topPadding + 8.dp + SettingsSearchBarHeight + 12.dp))
+                Spacer(Modifier.height(16.dp + topPadding))
 
-                groups.forEachIndexed { index, group ->
-                    if (index > 0) Spacer(Modifier.height(AppCardSpacing))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        insideMargin = PaddingValues(0.dp)
-                    ) {
-                        group.entries.forEach { entry ->
-                            SettingRow(entry)
+                // 搜索栏就在设置页内容里：展开时由 SearchBar 的 content 槽就地给出结果，
+                // 下方原设置分组让位不显示，顶栏大标题与底栏保持不动。
+                SettingsSearchBar(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    expanded = expanded,
+                    onExpandedChange = onExpandedChange,
+                    onOpenSection = onOpenSection,
+                    onReplayIntro = onReplayIntro,
+                    backdrop = backdrop
+                )
+
+                if (!expanded) {
+                    Spacer(Modifier.height(18.dp))
+                    groups.forEachIndexed { index, group ->
+                        if (index > 0) Spacer(Modifier.height(AppCardSpacing))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            insideMargin = PaddingValues(0.dp)
+                        ) {
+                            group.entries.forEach { entry ->
+                                SettingRow(entry)
+                            }
                         }
                     }
                 }
