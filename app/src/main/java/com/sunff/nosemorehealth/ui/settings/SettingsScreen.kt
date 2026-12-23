@@ -76,16 +76,14 @@ import com.sunff.nosemorehealth.domain.Quotes
 import com.sunff.nosemorehealth.domain.ReminderPlanner
 import com.sunff.nosemorehealth.domain.RiskWindow
 import com.sunff.nosemorehealth.ui.AppViewModel
+import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import kotlinx.coroutines.launch
-
-/** 页面横向内边距。卡片外边距与它对齐，段标题再多缩进 4dp。 */
-private val PagePadding = 16.dp
 
 /**
  * 段标题的内边距。`SmallTitle` 默认左右各 28dp，配 16dp 的页面边距会缩进到 44dp，
- * 比卡片正文还靠右。这里收到 2dp：光学上正好压在卡片左边缘上。
+ * 比卡片正文还靠右。这里收到 2dp：光学上正好压在卡片左边缘上，下方留 12dp 卡片间距（§2.3）。
  */
-private val SectionTitle = PaddingValues(start = 2.dp, end = 2.dp, top = 18.dp, bottom = 6.dp)
+private val SectionTitle = PaddingValues(start = 2.dp, end = 2.dp, top = 18.dp, bottom = 12.dp)
 
 /** 卡片里单独成段的说明文字，左边缘与 `BasicComponent` 的标题对齐。 */
 private val NoteMargin = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
@@ -162,7 +160,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(scrollState)
             .scrollEdge(scrollState, scrollBehavior)
-            .padding(horizontal = PagePadding)
+            .padding(horizontal = PageHorizontalPadding)
     ) {
         // 大标题下面留一口气：0 的话展开态「设置」两个字几乎是贴着「预警」的。
         Spacer(Modifier.height(10.dp + topPadding))
@@ -208,7 +206,7 @@ fun SettingsScreen(
                     } else {
                         "样本不足，暂时用下面两个时间点兜底 · 置信度 低"
                     },
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
                 )
@@ -327,7 +325,7 @@ fun SettingsScreen(
             if (exportMsg != null) {
                 NexioText(
                     exportMsg!!,
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
                 )
@@ -422,7 +420,7 @@ fun SettingsScreen(
                     Spacer(Modifier.weight(1f))
                     NexioText(
                         packMessage ?: lastUpdateNexioText(settings.lastPackUpdate),
-                        style = NexioTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote1,
                         color = NexioTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -471,7 +469,7 @@ fun SettingsScreen(
                 NexioText(
                     "「当前周期」会归零，紧张感留着；「最长纪录」和「近 30 天次数」永不归零，真实进度留着。\n" +
                         "一次失误抹掉四十天，才是让人卸载这个 app 的真正原因。",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -560,7 +558,7 @@ private fun RowDivider() {
 private fun NoteNexioText(text: String) {
     NexioText(
         text,
-        style = NexioTheme.textStyles.footnote2,
+        style = NexioTheme.textStyles.footnote1,
         color = NexioTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(NoteMargin)
     )
@@ -583,7 +581,7 @@ private fun WindowLine(window: RiskWindow) {
         Spacer(Modifier.weight(1f))
         NexioText(
             "预警 ${"%02d:%02d".format(lead / 60, lead % 60)}",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.primary
         )
     }
@@ -692,7 +690,7 @@ private fun TimeSheet(
         Column(Modifier.fillMaxWidth().padding(top = 66.dp).padding(horizontal = 16.dp).navigationBarsPadding()) {
             NexioText(
                 "只有样本不足时才会用到这里的时间。",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
 

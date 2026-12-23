@@ -160,14 +160,14 @@ fun RelapseTimeSheet(
                     dayMoved -> "改到别的夜晚会重算天数，改动会写进记录链。"
                     else -> "只改时间。正文和标签不动，天数也不变；改动会写进记录链。"
                 },
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(4.dp))
             NexioText(
                 "最多往回改 ${DayCut.EDIT_WINDOW_DAYS} 天（今天也算一天），不能改到未来。",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariantSummary
             )
 
@@ -214,7 +214,7 @@ fun RelapseTimeSheet(
                 } else {
                     "选 00:00–03:59 会算进前一晚，天数与热力图按那一夜走。"
                 },
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariantSummary
             )
 
@@ -226,14 +226,14 @@ fun RelapseTimeSheet(
             ) {
                 NexioText(
                     "时",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
                 NexioText(
                     "分",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)

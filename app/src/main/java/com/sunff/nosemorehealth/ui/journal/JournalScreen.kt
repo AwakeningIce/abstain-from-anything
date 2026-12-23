@@ -45,11 +45,12 @@ import com.sunff.nosemorehealth.data.JournalEntity
 import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.Quote
 import com.sunff.nosemorehealth.domain.Quotes
+import com.sunff.nosemorehealth.ui.theme.AppCardPadding
+import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
+import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import java.time.LocalTime
 
 private const val NOTE_MIN_CHARS = 10
-
-private val CardInside = PaddingValues(18.dp)
 
 @Composable
 fun JournalScreen(
@@ -71,9 +72,9 @@ fun JournalScreen(
             .verticalScroll(scrollState)
             .heightIn(min = minContentHeight)
             .scrollEdge(scrollState, scrollBehavior)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = PageHorizontalPadding)
     ) {
-        Spacer(Modifier.height(16.dp + topPadding))
+        Spacer(Modifier.height(AppCardSpacing + topPadding))
 
         NexioText(
             text = if (ui.unconfirmed > 0) {
@@ -99,7 +100,7 @@ fun JournalScreen(
             if (ui.relapseToday) {
                 NexioText(
                     "今天已经通过破戒记录留过字了，这里可以空着。",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp)
                 )
@@ -137,7 +138,7 @@ fun JournalScreen(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         SmallTitle(
             text = "过往",
             insideMargin = PaddingValues(start = 6.dp, bottom = 6.dp)
@@ -183,7 +184,7 @@ private fun JournalEditor(
     val length = text.trim().length
 
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(CardInside)) {
+        Column(Modifier.padding(AppCardPadding)) {
             NexioText(
                 title,
                 style = NexioTheme.textStyles.title4,
@@ -246,7 +247,7 @@ private fun JournalEditor(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     NexioText(
                         "$length / $NOTE_MIN_CHARS",
-                        style = NexioTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote1,
                         color = if (length >= NOTE_MIN_CHARS) {
                             NexioTheme.colorScheme.primary
                         } else {
@@ -287,7 +288,7 @@ private fun JournalEditor(
 @Composable
 private fun SealedCard(entry: JournalEntity, label: String) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(CardInside)) {
+        Column(Modifier.padding(AppCardPadding)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 NexioText(
                     label,
@@ -297,7 +298,7 @@ private fun SealedCard(entry: JournalEntity, label: String) {
                 Spacer(Modifier.weight(1f))
                 NexioText(
                     if (entry.backfilled) "补写 · 已封存" else "已封存",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -328,7 +329,7 @@ private fun HistoryRow(entry: JournalEntity) {
             {
                 NexioText(
                     "补写",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -338,7 +339,7 @@ private fun HistoryRow(entry: JournalEntity) {
     ) {
         NexioText(
             "${date.monthValue} 月 ${date.dayOfMonth} 日 · $weekday",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(3.dp))

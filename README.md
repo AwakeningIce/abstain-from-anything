@@ -15,6 +15,25 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.13（本机测试线：页面栈转场、融球隔离、卡片与文字排版，暂不推送）
+
+`versionCode 14` / `versionName beta-2.13`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **所有页面切换按组件库**：主界面包进 `MainLayerTransition` 常驻底座，引导页 / 档案详情 / 救援页
+  统一由 `NexioNavStack` 推入弹出（`routeKey` 稳定，实测屏幕物理圆角传给 `screenCornerRadii`）；
+  移除了二级页自接的 `NavigationBackHandlerFor`，返回手势由页面栈统一接管，救援页的「确认放弃」
+  改成接收栈的返回请求后弹窗。主 tab 切换仍按 gallery 只改 `BottomBar.selectedIndex`，不重建底栏。
+- **融球渲染错误**：`NexioNavStack` 每层自动包独立 `GlassMeltGroup`（§10.4），二级页与主界面不再
+  共用进程级融球注册表，也不会把被盖住页面的隐藏按钮当成邻居；二级页 `layerBackdrop` 改为
+  `alwaysRecord = LocalPageVisible.current && !LocalContentFrozen.current`，转场途中停录、归位补录。
+- **卡片统一**：全仓卡片一律走 `Card` + `CardDefaults`（20dp G2 连续圆角、主题默认色），
+  内边距统一 `AppCardPadding(18.dp)`、卡片间距 `AppCardSpacing(12.dp)`、页面水平留白 16dp。
+- **文字排版**：按中文行高重排 `AppTextStyles`（小字 11→12sp、统一固定行高），业务页收敛到
+  `footnote1` 13sp 起步，散落的 `letterSpacing` 收进 `KickerStyle`；大标题与卡片左边缘对齐。
+- **验证**：`:app:assembleRelease` 与 87 项单测通过；host GPU 模拟器逐页走通主 tab、救援页转场
+  与返回确认、档案弹层，顶栏渐进模糊与底栏透传正常，无融球黑块或崩溃。
+
 ## beta-2.12（本机测试线：顶栏渐进模糊与底栏玻璃透传，暂不推送）
 
 `versionCode 13` / `versionName beta-2.12`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -360,14 +379,14 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 13 / beta-2.12（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 14 / beta-2.13（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（beta-2.08）及本机 beta-2.12 都直接走 JitPack，clone 下来就能编。**
+**当前 `main`（beta-2.08）及本机 beta-2.13 都直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 

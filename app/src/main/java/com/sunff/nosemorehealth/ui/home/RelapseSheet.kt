@@ -160,7 +160,7 @@ fun RelapseSheet(
                 } else {
                     "只写事实，不写评价。这段话比天数有用得多。"
                 },
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
 
@@ -227,7 +227,7 @@ fun RelapseSheet(
             )
             NexioText(
                 "$length / $NOTE_MIN_CHARS",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = if (length >= NOTE_MIN_CHARS) {
                     NexioTheme.colorScheme.primary
                 } else {

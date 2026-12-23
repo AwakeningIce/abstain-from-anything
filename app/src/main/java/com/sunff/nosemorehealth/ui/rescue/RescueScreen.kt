@@ -42,13 +42,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
-import com.haooz.nexioui.navigationback.NavigationBackHandlerFor
+import com.haooz.nexioui.navstack.LocalContentFrozen
+import com.haooz.nexioui.navstack.LocalPageVisible
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.progressindicator.LinearProgressIndicator
@@ -70,7 +70,9 @@ import com.sunff.nosemorehealth.ui.home.RelapseSheet
 import com.sunff.nosemorehealth.ui.theme.BarTrack
 import com.sunff.nosemorehealth.ui.theme.BreathFill
 import com.sunff.nosemorehealth.ui.theme.BreathRing
+import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.CountdownStyle
+import com.sunff.nosemorehealth.ui.theme.KickerStyle
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.QuoteStyle
 import kotlinx.coroutines.delay
@@ -100,7 +102,7 @@ private val PrimaryButtonHeight = 52.dp
  * - `COST_ACCOUNTING`：先把金额和后果写下来才能继续。这一类的冲动里混着数字，光呼吸没用。
  */
 @Composable
-fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
+fun RescueScreen(sessionKey: Int, backRequest: Int = 0, onClose: () -> Unit) {
     // 每次进入救援都用新的 ViewModel，否则上一次的"已记录"标记会挡住这一次的写入
     val vm: RescueViewModel = viewModel(key = "rescue-$sessionKey")
     val resolved by vm.resolved.collectAsState()
@@ -119,20 +121,21 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
     fun elapsed() = System.currentTimeMillis() - startedAt
 
     val backdrop = rememberLayerBackdrop()
-    NavigationBackHandlerFor(
-        enabled = true,
-        onBackCompleted = { confirmQuit = true },
-        onBackCancelled = {}
-    )
+    val pageVisible = LocalPageVisible.current
+    val contentFrozen = LocalContentFrozen.current
+    // 返回手势由 NexioNavStack 统一接管：把返回请求转成页内「确认放弃」弹窗（§10.3 / §10.4）。
+    LaunchedEffect(backRequest) {
+        if (backRequest > 0) confirmQuit = true
+    }
 
-    // 救援页是独立全屏，自带一份整页采样层和 Scaffold 弹层宿主（内置 NexioPopupHost）。
+    // 救援页是 NexioNavStack 的二级页，自带一份整页采样层和 Scaffold 弹层宿主（内置 NexioPopupHost）。
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = NexioTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets(0, 0, 0, 0)
         ) { inner ->
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = true)) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = pageVisible && !contentFrozen)) {
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
             Column(
                 modifier = Modifier
@@ -284,12 +287,11 @@ fun RescueScreen(sessionKey: Int, onClose: () -> Unit) {
  * 让屏幕中央那个圆（或者那串数字）独占注意力。
  */
 @Composable
-private fun Kicker(text: String, letterSpacing: Int = 2) {
+private fun Kicker(text: String) {
     NexioText(
         text,
-        style = NexioTheme.textStyles.footnote1,
-        color = NexioTheme.colorScheme.onSurfaceVariant,
-        letterSpacing = letterSpacing.sp
+        style = KickerStyle,
+        color = NexioTheme.colorScheme.onSurfaceVariant
     )
 }
 
@@ -341,7 +343,7 @@ private fun GiveUpLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
         onClick = onClick,
         modifier = modifier,
         color = NexioTheme.colorScheme.disabledOnSurface,
-        style = NexioTheme.textStyles.footnote2
+        style = NexioTheme.textStyles.footnote1
     )
 }
 
@@ -402,9 +404,8 @@ private fun BreathePanel(
         ) {
             NexioText(
                 text = if (cycle < 0.5f) "吸气" else "呼气",
-                style = NexioTheme.textStyles.footnote1,
-                color = NexioTheme.colorScheme.primary,
-                letterSpacing = 4.sp
+                style = KickerStyle,
+                color = NexioTheme.colorScheme.primary
             )
         }
 
@@ -422,7 +423,7 @@ private fun BreathePanel(
 
         NexioText(
             "这一分钟，写一句也行",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()
         )
@@ -501,7 +502,7 @@ private fun DelayPanel(
         Spacer(Modifier.height(28.dp))
         NexioText(
             "锁屏或者切到别的应用都行，计时不会停。十分钟后回来看还想不想。",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
@@ -509,7 +510,7 @@ private fun DelayPanel(
         Spacer(Modifier.height(28.dp))
         NexioText(
             "现在特别想看什么",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()
         )
@@ -561,7 +562,7 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
         Spacer(Modifier.height(26.dp))
         NexioText(
             "这次准备输多少（元）",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
@@ -577,7 +578,7 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         NexioText(
             "如果全输了，接下来一周会怎样（至少 $COST_LINE_MIN_CHARS 字）",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
@@ -628,7 +629,7 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Kicker("读一条", letterSpacing = 3)
+        Kicker("读一条")
         Spacer(Modifier.height(24.dp))
         NexioText(
             text = text,
@@ -731,7 +732,7 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp),
-                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+                insideMargin = AppCardPadding
             ) {
                 NexioText(
                     item,
@@ -754,7 +755,7 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
             text = "返回",
             onClick = onBack,
             modifier = Modifier.fillMaxWidth(),
-            style = NexioTheme.textStyles.footnote2
+            style = NexioTheme.textStyles.footnote1
         )
         Spacer(Modifier.height(24.dp))
     }

@@ -47,14 +47,14 @@ import com.sunff.nosemorehealth.data.ProfileEntity
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.domain.SubTag
+import com.sunff.nosemorehealth.ui.theme.AppCardPadding
+import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-
-private val CardInside = PaddingValues(16.dp)
 
 fun dateOf(ms: Long): String =
     Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(DATE)
@@ -131,16 +131,16 @@ fun ProfileSheet(
         ) {
             NexioText(
                 "一次只戒一类。换目标不是切视图，是结束一段、开始一段。",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(AppCardSpacing))
 
             if (active == null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    insideMargin = CardInside
+                    insideMargin = AppCardPadding
                 ) {
                     NexioText(
                         "现在没有进行中的一段",
@@ -150,14 +150,14 @@ fun ProfileSheet(
                     Spacer(Modifier.height(6.dp))
                     NexioText(
                         "开一段新的，从第 0 天开始。",
-                        style = NexioTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote1,
                         color = NexioTheme.colorScheme.onSurfaceVariant
                     )
                 }
             } else {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    insideMargin = CardInside
+                    insideMargin = AppCardPadding
                 ) {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -171,7 +171,7 @@ fun ProfileSheet(
                         )
                         NexioText(
                             "进行中",
-                            style = NexioTheme.textStyles.footnote2,
+                            style = NexioTheme.textStyles.footnote1,
                             color = NexioTheme.colorScheme.primary
                         )
                     }
@@ -185,7 +185,7 @@ fun ProfileSheet(
                         Spacer(Modifier.height(10.dp))
                         NexioText(
                             "从备份恢复 · 源链头 ${active.sourceHead?.take(8) ?: "—"}…",
-                            style = NexioTheme.textStyles.footnote2,
+                            style = NexioTheme.textStyles.footnote1,
                             color = NexioTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -206,20 +206,20 @@ fun ProfileSheet(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(AppCardSpacing))
 
             if (active != null) {
                 Spacer(Modifier.height(8.dp))
                 NexioText(
                     "想换目标，先结束当前这一段 —— 结束要写一句为什么，它会永久留在下面。",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             if (ended.isNotEmpty()) {
                 Spacer(Modifier.height(18.dp))
-                SmallTitle(text = "历史档案", insideMargin = PaddingValues(bottom = 6.dp))
+                SmallTitle(text = "历史档案", insideMargin = PaddingValues(bottom = AppCardSpacing))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column {
                         ended.forEachIndexed { index, p ->
@@ -248,7 +248,7 @@ private fun MiniStat(value: String, label: String) {
         Spacer(Modifier.height(2.dp))
         NexioText(
             label,
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -262,7 +262,7 @@ private fun HistoryRow(p: ProfileEntity, onClick: () -> Unit) {
         endActions = {
             NexioText(
                 outcomeLabel(p.outcome, p.endedAt != null),
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = if (p.outcome == Outcome.ACHIEVED) {
                     NexioTheme.colorScheme.primary
                 } else {
@@ -280,7 +280,7 @@ private fun HistoryRow(p: ProfileEntity, onClick: () -> Unit) {
         NexioText(
             "${dateOf(p.startedAt)} → ${p.endedAt?.let { dateOf(it) } ?: "现在"}" +
                 if (p.isImported) " · 导入" else "",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -352,11 +352,11 @@ fun StartProfileSheet(
         ) {
             NexioText(
                 "选一类要戒的东西。之前那段会留在历史里，这一段从第 0 天算。",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(AppCardSpacing))
 
             // 没有用分段控件（TabRow）：五个类目名全是三个汉字，一行放不下的结果是
             // 被截成「戒手…」「自定…」。下拉不受宽度限制，也是 MIUI 表单的常见形态。
@@ -448,7 +448,7 @@ fun StartProfileSheet(
             Spacer(Modifier.height(8.dp))
             NexioText(
                 "开档后这个数就锁住了，不能改小 —— 否则「达标」可以自己给自己发。",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
 
@@ -456,7 +456,7 @@ fun StartProfileSheet(
                 Spacer(Modifier.height(10.dp))
                 NexioText(
                     "这一类还没写专属文案和标签，先用一套通用标签顶替；预警前两周会明显不准。",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -466,7 +466,7 @@ fun StartProfileSheet(
             Spacer(Modifier.height(8.dp))
             NexioText(
                 "今天算第 0 天，明天是第 1 天。",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(28.dp))

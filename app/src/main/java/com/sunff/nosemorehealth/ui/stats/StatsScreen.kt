@@ -51,13 +51,14 @@ import com.sunff.nosemorehealth.domain.Confidence
 import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.RiskProfile
 import com.sunff.nosemorehealth.domain.RiskWindow
+import com.sunff.nosemorehealth.ui.theme.AppCardPadding
+import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.HeatEmpty
+import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import com.sunff.nosemorehealth.ui.theme.heatColor
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.Instant
 import java.time.ZoneId
-
-private val CardInside = PaddingValues(18.dp)
 
 /**
  * 统计页：「画像」（结论 + 分布 + 因素）与「记录」（破戒明细）两半。
@@ -89,7 +90,7 @@ fun StatsScreen(
             .fillMaxSize()
             .verticalScroll(activeScroll)
             .scrollEdge(activeScroll, scrollBehavior)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = PageHorizontalPadding)
     ) {
         // 给录制层外、顶栏下的「画像 / 记录」分段控件让位：
         // 控件高度取库内默认 42dp，下方再留 8dp 间距（§6.4）。
@@ -98,10 +99,10 @@ fun StatsScreen(
         when (statsTab) {
             0 -> {
                 RiskSummaryCard(ui.profile, ui.dailyMode)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(AppCardSpacing))
                 // 日结类目没记时刻，24 列小时网格会编出精度，换成星期分布。
                 if (ui.dailyMode) WeekdayCard(ui.profile) else HeatTableCard(ui.profile)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(AppCardSpacing))
                 FactorCard(ui.triggers, ui.places)
             }
 
@@ -134,7 +135,7 @@ fun StatsScreen(
 
 @Composable
 private fun RiskSummaryCard(profile: RiskProfile, dailyMode: Boolean) {
-    Card(modifier = Modifier.fillMaxWidth(), insideMargin = CardInside) {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = AppCardPadding) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             NexioText(
                 "预警画像",
@@ -181,7 +182,7 @@ private fun RiskSummaryCard(profile: RiskProfile, dailyMode: Boolean) {
                     Confidence.MEDIUM -> "样本够算出时段了，但仍在累积。出现偏差时告诉你去调，不自动改。"
                     Confidence.HIGH -> "样本已足够，预警按上面的时段提前 30 分钟。"
                 },
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
 
@@ -190,7 +191,7 @@ private fun RiskSummaryCard(profile: RiskProfile, dailyMode: Boolean) {
                 NexioText(
                     "这一类是整天记账，「失控了」按下的时刻不等于发生时刻；" +
                         "所以时段主要来自「我现在想做」那几次记录。",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
@@ -219,7 +220,7 @@ private fun WindowRow(window: RiskWindow) {
             )
             NexioText(
                 "${window.weekdayLabel} · 权重 ${window.score}",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -245,14 +246,14 @@ private fun ConfidenceBadge(confidence: Confidence) {
     }
     NexioText(
         "置信度 ${confidence.label}",
-        style = NexioTheme.textStyles.footnote2,
+        style = NexioTheme.textStyles.footnote1,
         color = color
     )
 }
 
 @Composable
 private fun WeekdayCard(profile: RiskProfile) {
-    Card(modifier = Modifier.fillMaxWidth(), insideMargin = CardInside) {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = AppCardPadding) {
         NexioText(
             "星期分布",
             style = NexioTheme.textStyles.subtitle,
@@ -261,7 +262,7 @@ private fun WeekdayCard(profile: RiskProfile) {
         Spacer(Modifier.height(4.dp))
         NexioText(
             "日结类目只记到「哪一天」，不记时刻 —— 所以这里按星期统计，不画小时。",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariantSummary
         )
         Spacer(Modifier.height(14.dp))
@@ -296,7 +297,7 @@ private fun WeekdayCard(profile: RiskProfile) {
                     Spacer(Modifier.width(10.dp))
                     NexioText(
                         "$weight",
-                        style = NexioTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote1,
                         color = NexioTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.width(24.dp)
                     )
@@ -308,7 +309,7 @@ private fun WeekdayCard(profile: RiskProfile) {
 
 @Composable
 private fun HeatTableCard(profile: RiskProfile) {
-    Card(modifier = Modifier.fillMaxWidth(), insideMargin = CardInside) {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = AppCardPadding) {
         NexioText(
             "小时 × 星期",
             style = NexioTheme.textStyles.subtitle,
@@ -317,7 +318,7 @@ private fun HeatTableCard(profile: RiskProfile) {
         Spacer(Modifier.height(4.dp))
         NexioText(
             "颜色越深，那个时刻留下的样本越多。",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariantSummary
         )
         Spacer(Modifier.height(14.dp))
@@ -330,7 +331,7 @@ private fun HeatTableCard(profile: RiskProfile) {
             ) {
                 NexioText(
                     names[day].removePrefix("周"),
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(16.dp)
                 )
@@ -354,7 +355,7 @@ private fun HeatTableCard(profile: RiskProfile) {
             listOf("0", "6", "12", "18", "23").forEachIndexed { index, label ->
                 NexioText(
                     label,
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.weight(1f)
                 )
@@ -375,7 +376,7 @@ private fun HeatCell(weight: Int, peak: Int, modifier: Modifier = Modifier) {
 private fun FactorCard(triggers: List<Pair<String, Int>>, places: List<Pair<String, Int>>) {
     if (triggers.isEmpty() && places.isEmpty()) return
 
-    Card(modifier = Modifier.fillMaxWidth(), insideMargin = CardInside) {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = AppCardPadding) {
         NexioText(
             "触发因素",
             style = NexioTheme.textStyles.subtitle,
@@ -419,7 +420,7 @@ private fun BarGroup(items: List<Pair<String, Int>>) {
             Spacer(Modifier.width(10.dp))
             NexioText(
                 "$count",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(20.dp)
             )
@@ -453,7 +454,7 @@ private fun TimelineCard(
                         "写的是表盘上的时刻；凌晨 04:00 前的算前一晚，会标「算前夜」。" +
                         "改过日期的标「改期」，改动都写进记录链。"
                 },
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariantSummary
             )
         }
@@ -479,7 +480,7 @@ private fun TimelineCard(
         if (relapses.size > 30) {
             NexioText(
                 "只显示最近 30 条，共 ${relapses.size} 条。",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(18.dp)
             )
@@ -518,7 +519,7 @@ private fun RelapseRow(
                 if (row.backfilled) {
                     NexioText(
                         "补写",
-                        style = NexioTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote1,
                         color = NexioTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -526,7 +527,7 @@ private fun RelapseRow(
                     if (row.backfilled) Spacer(Modifier.width(6.dp))
                     NexioText(
                         "改期",
-                        style = NexioTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote1,
                         color = NexioTheme.colorScheme.primary
                     )
                 }
@@ -534,7 +535,7 @@ private fun RelapseRow(
                     if (row.backfilled || dayAmended) Spacer(Modifier.width(6.dp))
                     NexioText(
                         "算前夜",
-                        style = NexioTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote1,
                         color = NexioTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -563,7 +564,7 @@ private fun RelapseRow(
                 Spacer(Modifier.height(3.dp))
                 NexioText(
                     "$tags · ${row.contextTag}",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant
                 )
             }

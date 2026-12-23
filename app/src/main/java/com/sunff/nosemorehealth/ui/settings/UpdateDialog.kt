@@ -109,7 +109,7 @@ fun UpdateDialog(
                         // 说明按行截断：按钮必须一直露在外面，全文去 release 页看。
                         NexioText(
                             notes,
-                            style = NexioTheme.textStyles.footnote2,
+                            style = NexioTheme.textStyles.footnote1,
                             maxLines = 5,
                             overflow = TextOverflow.Ellipsis,
                             color = NexioTheme.colorScheme.onSurfaceVariant
@@ -225,7 +225,7 @@ private fun Headline(text: String) {
 private fun Note(text: String) {
     NexioText(
         text,
-        style = NexioTheme.textStyles.footnote2,
+        style = NexioTheme.textStyles.footnote1,
         color = NexioTheme.colorScheme.onSurfaceVariant
     )
 }

@@ -1,6 +1,7 @@
 package com.sunff.nosemorehealth.ui
 
 import android.Manifest
+import android.view.RoundedCorner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.icon.extended.Home
 import com.haooz.nexioui.icon.extended.GridView
@@ -40,6 +43,12 @@ import com.haooz.nexioui.bottombar.BottomBarItem
 import com.haooz.nexioui.progressiveblurtopbar.ProgressiveBlurTopBar
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
+import com.haooz.nexioui.navstack.LocalContentFrozen
+import com.haooz.nexioui.navstack.LocalPageVisible
+import com.haooz.nexioui.navstack.MainLayerTransition
+import com.haooz.nexioui.navstack.NavStackDirection
+import com.haooz.nexioui.navstack.NexioNavStack
+import com.haooz.nexioui.navstack.rememberNavTransitionState
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.segmentedcontrol.SegmentedControl
 import com.haooz.nexioui.segmentedcontrol.SegmentedControlDefaults
@@ -50,6 +59,7 @@ import com.haooz.nexioui.topappbar.CollapsibleTopAppBar
 import com.haooz.nexioui.topappbar.rememberSharedScrollBehavior
 import com.haooz.nexioui.topappbar.topBarContentTopPadding
 import com.haooz.nexioui.topbarmaterial.rememberTopBarMaterialState
+import com.haooz.nexioui.window.ScreenCornerRadiiPx
 import com.haooz.nexioui.window.isTabletWidth
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
@@ -80,10 +90,50 @@ private enum class Tab(
     SETTINGS("设置", NexioIcons.Settings)
 }
 
+/**
+ * 二级页路由。按 NexioUI 手册 §10.4 交给 NexioNavStack 管理：
+ * 每层自带 SaveableStateHolder 与独立 GlassMeltGroup，避免跨页融球互认邻居。
+ */
+private sealed interface SecondaryPage {
+    val routeKey: String
+
+    data class Onboarding(val replay: Boolean) : SecondaryPage {
+        override val routeKey = if (replay) "onboarding:replay" else "onboarding"
+    }
+
+    data class Detail(val profileId: Long) : SecondaryPage {
+        override val routeKey = "detail:$profileId"
+    }
+
+    data class Rescue(val session: Int) : SecondaryPage {
+        override val routeKey = "rescue:$session"
+    }
+}
+
 /** 顶栏标题：类目名按 Category.homeTitleOf 走，敏感类目显示「这一段」。 */
 private fun homeTitle(profile: ProfileEntity?): String =
     if (profile == null) "还没有开始"
     else Categories.of(profile.categoryId, profile.subTagId).homeTitle
+
+/** 实测屏幕物理圆角，供 NexioNavStack 转场裁切；读不到时用兜底圆角，不露直角。 */
+@Composable
+private fun rememberScreenCornerRadii(): ScreenCornerRadiiPx {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    return remember(view, density) {
+        val insets = view.rootWindowInsets
+        fun radius(pos: Int) =
+            insets?.getRoundedCorner(pos)?.radius?.toFloat() ?: 0f
+        val measured = ScreenCornerRadiiPx(
+            radius(RoundedCorner.POSITION_TOP_LEFT),
+            radius(RoundedCorner.POSITION_TOP_RIGHT),
+            radius(RoundedCorner.POSITION_BOTTOM_RIGHT),
+            radius(RoundedCorner.POSITION_BOTTOM_LEFT),
+        )
+        if (measured.maxRadius > 0f) measured
+        else ScreenCornerRadiiPx.uniform(with(density) { 24.dp.toPx() })
+    }
+}
 
 @Composable
 fun RootScreen(rescueTicket: Int = 0) {
@@ -101,16 +151,33 @@ fun RootScreen(rescueTicket: Int = 0) {
     var tabIndex by rememberSaveable { mutableIntStateOf(Tab.HOME.ordinal) }
     val currentTab = Tab.entries[tabIndex]
 
-    var rescue by rememberSaveable { mutableStateOf(false) }
     var rescueSession by rememberSaveable { mutableIntStateOf(0) }
     var statsTab by rememberSaveable { mutableIntStateOf(0) }
-    var introOpen by rememberSaveable { mutableStateOf(false) }
     var profileSheet by rememberSaveable { mutableStateOf(false) }
     var relapseSheet by rememberSaveable { mutableStateOf(false) }
     var startSheet by rememberSaveable { mutableStateOf(false) }
     var endDialog by rememberSaveable { mutableStateOf(false) }
-    var detailProfileId by rememberSaveable { mutableStateOf<Long?>(null) }
     var snackbar by remember { mutableStateOf<String?>(null) }
+    var rescueBackRequest by remember { mutableIntStateOf(0) }
+
+    // 二级页统一走 NexioNavStack（§10.4）：栈顶裁成圆角卡片、下层视差推开、每层独立融球组。
+    var stack by remember { mutableStateOf<List<SecondaryPage>>(emptyList()) }
+    var navDirection by remember { mutableStateOf(NavStackDirection.Push) }
+    var lastPopped by remember { mutableStateOf<SecondaryPage?>(null) }
+    val mainTransition = rememberNavTransitionState(initialValue = if (stack.isEmpty()) 0f else 1f)
+    val screenCornerRadii = rememberScreenCornerRadii()
+
+    fun pushPage(page: SecondaryPage) {
+        lastPopped = null
+        navDirection = NavStackDirection.Push
+        stack = stack + page
+    }
+
+    fun popPage() {
+        lastPopped = stack.lastOrNull()
+        navDirection = NavStackDirection.Pop
+        stack = stack.dropLast(1)
+    }
 
     val notificationPermission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -118,49 +185,15 @@ fun RootScreen(rescueTicket: Int = 0) {
     LaunchedEffect(rescueTicket) {
         if (rescueTicket > 0) {
             rescueSession += 1
-            rescue = true
+            pushPage(SecondaryPage.Rescue(rescueSession))
         }
     }
 
     val introRequired = guard.ready && !settings.onboarded
-    if (introRequired || introOpen) {
-        OnboardingScreen(
-            replay = !introRequired,
-            onDone = { choice ->
-                introOpen = false
-                if (introRequired) {
-                    vm.completeOnboarding()
-                    if (choice != null) {
-                        vm.startProfile(
-                            categoryId = choice.categoryId,
-                            subTagId = choice.subTagId,
-                            displayName = choice.displayName,
-                            goalDays = choice.goalDays
-                        )
-                    }
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            },
-            onImported = { vm.reloadAfterImport() }
-        )
-        return
-    }
-
-    detailProfileId?.let { id ->
-        ProfileDetailScreen(profileId = id, onBack = { detailProfileId = null })
-        return
-    }
-
-    if (rescue) {
-        // 救援页是独立全屏：它自己建整页采样层和 Scaffold 弹层宿主。
-        RescueScreen(
-            sessionKey = rescueSession,
-            onClose = {
-                rescue = false
-                vm.refresh()
-            }
-        )
-        return
+    LaunchedEffect(introRequired) {
+        if (introRequired && stack.none { it is SecondaryPage.Onboarding }) {
+            pushPage(SecondaryPage.Onboarding(replay = false))
+        }
     }
 
     // 整页唯一的采样层。NexioUI 手册 §1 / §2.5.2：
@@ -183,6 +216,9 @@ fun RootScreen(rescueTicket: Int = 0) {
         Tab.entries.map { t -> BottomBarItem(icon = t.icon, label = t.label) }
     }
 
+    Box(Modifier.fillMaxSize()) {
+    // 主界面是常驻底座：二级页推入时由 MainLayerTransition 施加视差并冻结动效（§10.4）。
+    MainLayerTransition(state = mainTransition) {
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
         val material = rememberTopBarMaterialState(scrollBehavior)
         // 顶栏（含状态栏）的展开高度，作为渐进模糊条高度与各页内容起点。
@@ -232,7 +268,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                             backdrop = backdrop,
                             onRescue = {
                                 rescueSession += 1
-                                rescue = true
+                                pushPage(SecondaryPage.Rescue(rescueSession))
                             },
                             onRelapse = { relapseSheet = true }
                         )
@@ -309,7 +345,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                     )
 
                     Tab.SETTINGS -> SettingsScreen(
-                        onReplayIntro = { introOpen = true },
+                        onReplayIntro = { pushPage(SecondaryPage.Onboarding(replay = true)) },
                         onRequestNotificationPermission = {
                             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         },
@@ -350,7 +386,7 @@ fun RootScreen(rescueTicket: Int = 0) {
             onDismiss = { profileSheet = false },
             onOpenHistory = { p ->
                 profileSheet = false
-                detailProfileId = p.id
+                pushPage(SecondaryPage.Detail(p.id))
             },
             onEndActive = {
                 profileSheet = false
@@ -391,6 +427,63 @@ fun RootScreen(rescueTicket: Int = 0) {
                 ending?.let { vm.endProfile(it.id, reason) }
             }
         )
+    }
+    }
+
+    NexioNavStack(
+        routes = stack,
+        current = stack.lastOrNull(),
+        direction = navDirection,
+        lastPopped = lastPopped,
+        routeKey = { it.routeKey },
+        mainTransition = mainTransition,
+        screenCornerRadii = screenCornerRadii,
+        onBack = {
+            when (val top = stack.lastOrNull()) {
+                // 首次引导不许跳过；重播引导、档案详情、救援按各自规则返回。
+                is SecondaryPage.Onboarding -> if (top.replay) popPage()
+                is SecondaryPage.Rescue -> rescueBackRequest += 1
+                else -> popPage()
+            }
+        },
+        predictiveBackEnabled = { true },
+    ) { _, page ->
+        when (page) {
+            is SecondaryPage.Onboarding -> OnboardingScreen(
+                replay = page.replay,
+                onDone = { choice ->
+                    if (!page.replay) {
+                        vm.completeOnboarding()
+                        if (choice != null) {
+                            vm.startProfile(
+                                categoryId = choice.categoryId,
+                                subTagId = choice.subTagId,
+                                displayName = choice.displayName,
+                                goalDays = choice.goalDays
+                            )
+                        }
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    popPage()
+                },
+                onImported = { vm.reloadAfterImport() }
+            )
+
+            is SecondaryPage.Detail -> ProfileDetailScreen(
+                profileId = page.profileId,
+                onBack = { popPage() }
+            )
+
+            is SecondaryPage.Rescue -> RescueScreen(
+                sessionKey = page.session,
+                backRequest = rescueBackRequest,
+                onClose = {
+                    popPage()
+                    vm.refresh()
+                }
+            )
+        }
+    }
     }
 }
 

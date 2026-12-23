@@ -30,7 +30,8 @@ import com.haooz.nexioui.icon.extended.ChevronBackward
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
-import com.haooz.nexioui.navigationback.NavigationBackHandlerFor
+import com.haooz.nexioui.navstack.LocalContentFrozen
+import com.haooz.nexioui.navstack.LocalPageVisible
 import com.haooz.nexioui.progressiveblurtopbar.ProgressiveBlurTopBar
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.scrolledge.scrollEdge
@@ -46,11 +47,12 @@ import com.sunff.nosemorehealth.data.Graph
 import com.sunff.nosemorehealth.data.ProfileEntity
 import com.sunff.nosemorehealth.domain.DayState
 import com.sunff.nosemorehealth.domain.TrackStats
+import com.sunff.nosemorehealth.ui.theme.AppCardPadding
+import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.CellClean
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
+import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import com.sunff.nosemorehealth.ui.theme.Scar
-
-private val CardInside = PaddingValues(18.dp)
 
 /**
  * 已结束档案的只读视图。
@@ -71,17 +73,12 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
         stats = p?.let { repo.statsOf(it) }
     }
 
-    // 这一屏是从 RootScreen 提前 return 的独立全屏，自带一份整页采样层和 Scaffold 弹层宿主。
+    // 二级页由 NexioNavStack 管理返回手势与融球分组，这里只建本页采样层与 Scaffold 弹层宿主（§10.4）。
     val backdrop = rememberLayerBackdrop()
     val scrollBehavior = rememberSharedScrollBehavior()
     val scrollState = rememberScrollState()
-
-    // 这一屏是 RootScreen 提前 return 的独立页，返回手势要自己接，否则系统返回会直接退出应用。
-    NavigationBackHandlerFor(
-        enabled = true,
-        onBackCompleted = onBack,
-        onBackCancelled = {}
-    )
+    val pageVisible = LocalPageVisible.current
+    val contentFrozen = LocalContentFrozen.current
 
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
         val topPadding = topBarContentTopPadding(scrollBehavior)
@@ -111,7 +108,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                 }
             }
         ) { inner ->
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = true)) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = pageVisible && !contentFrozen)) {
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
                 Column(
                     Modifier
@@ -119,7 +116,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                         .verticalScroll(scrollState)
                         .scrollEdge(scrollState, scrollBehavior)
                         .padding(bottom = inner.calculateBottomPadding())
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = PageHorizontalPadding)
             ) {
                 val p = profile
                 if (p == null || stats == null) {
@@ -128,7 +125,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                         "这一段找不到了。",
                         style = NexioTheme.textStyles.footnote1,
                         color = NexioTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 6.dp)
+                        modifier = Modifier
                     )
                     return@Column
                 }
@@ -138,7 +135,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                     p.displayName,
                     style = NexioTheme.textStyles.title1,
                     color = NexioTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 6.dp)
+                    modifier = Modifier
                 )
                 Spacer(Modifier.height(6.dp))
                 NexioText(
@@ -146,7 +143,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                         outcomeLabel(p.outcome, p.endedAt != null),
                     style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 6.dp)
+                    modifier = Modifier
                 )
 
                 // 导入的档案要说清楚它凭什么可信：本机只认得那个链头，认不得逐条内容。
@@ -155,21 +152,21 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                     NexioText(
                         "从备份导入 · 源链头 ${p.sourceHead?.take(10) ?: "—"}…\n" +
                             "这一段的明细不在本机记录链上：本机能对账的只有导入时那个链头。",
-                        style = NexioTheme.textStyles.footnote2,
+                        style = NexioTheme.textStyles.footnote1,
                         color = NexioTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 6.dp)
+                        modifier = Modifier
                     )
                 }
 
                 if (!p.endReason.isNullOrBlank()) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(AppCardSpacing))
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        insideMargin = CardInside
+                        insideMargin = AppCardPadding
                     ) {
                         NexioText(
                             "为什么结束",
-                            style = NexioTheme.textStyles.footnote2,
+                            style = NexioTheme.textStyles.footnote1,
                             color = NexioTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(6.dp))
@@ -181,7 +178,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(AppCardSpacing))
 
                 val s = stats!!
                 Card(
@@ -198,12 +195,12 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(AppCardSpacing))
                 NexioText(
                     "这一段已封存：记录只能看，不能改也不能删。",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 6.dp)
+                    modifier = Modifier
                 )
 
                 Spacer(Modifier.height(18.dp))
@@ -227,7 +224,7 @@ private fun BigStat(value: String, label: String) {
         Spacer(Modifier.height(4.dp))
         NexioText(
             label,
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -277,7 +274,7 @@ private fun LegendDot(color: Color, label: String) {
         Spacer(Modifier.size(5.dp))
         NexioText(
             label,
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
     }

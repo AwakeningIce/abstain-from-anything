@@ -1,9 +1,11 @@
 package com.sunff.nosemorehealth.ui.theme
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.haooz.nexioui.theme.NexioDarkColorScheme
@@ -82,24 +84,33 @@ fun NoSeMoreHealthTheme(
 
 /**
  * 中文行高统一收在这里，业务页只选档位、不再逐个写 fontSize / lineHeight
- * （NexioUI 手册 §0.3：字号从 NexioTheme.textStyles 取）。
+ * （NexioUI 手册 §2.2：字号从 NexioTheme.textStyles 取，同页最多三档）。
+ * 行高按中文字符实测留足上下呼吸：小字不低于 1.5 倍，标题收在 1.3 倍左右。
  */
 val AppTextStyles = NexioTextStyles(
-    main = TextStyle(fontSize = 17.sp, lineHeight = 1.45.em),
+    main = TextStyle(fontSize = 17.sp, lineHeight = 26.sp),
     paragraph = TextStyle(fontSize = 17.sp, lineHeight = 28.sp),
     body1 = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    body2 = TextStyle(fontSize = 14.sp, lineHeight = 1.45.em),
-    button = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium),
-    footnote1 = TextStyle(fontSize = 13.sp, lineHeight = 21.sp),
-    footnote2 = TextStyle(fontSize = 11.sp, lineHeight = 19.sp),
-    headline1 = TextStyle(fontSize = 17.sp, lineHeight = 1.4.em),
-    headline2 = TextStyle(fontSize = 16.sp, lineHeight = 1.4.em),
-    subtitle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+    body2 = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
+    button = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+    footnote1 = TextStyle(fontSize = 13.sp, lineHeight = 20.sp),
+    footnote2 = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+    headline1 = TextStyle(fontSize = 17.sp, lineHeight = 24.sp),
+    headline2 = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
+    subtitle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
     title1 = TextStyle(fontSize = 32.sp, lineHeight = 40.sp),
-    title2 = TextStyle(fontSize = 24.sp, lineHeight = 1.3.em),
-    title3 = TextStyle(fontSize = 20.sp, lineHeight = 1.3.em),
-    title4 = TextStyle(fontSize = 18.sp, lineHeight = 1.35.em)
+    title2 = TextStyle(fontSize = 24.sp, lineHeight = 32.sp),
+    title3 = TextStyle(fontSize = 20.sp, lineHeight = 27.sp),
+    title4 = TextStyle(fontSize = 18.sp, lineHeight = 25.sp)
 )
+
+/** 眉批（「当前周期」「读一条」等）：字距统一在这里，业务页不再散落 letterSpacing。 */
+val KickerStyle = AppTextStyles.footnote1.copy(letterSpacing = 3.sp)
+
+/** 卡片与页面节奏：全部对齐 NexioUI 手册 §2.3（手机水平 16dp、卡片间距 12dp）。 */
+val PageHorizontalPadding = 16.dp
+val AppCardSpacing = 12.dp
+val AppCardPadding = PaddingValues(18.dp)
 
 /** 首页那颗不计天数的超大数字，只此一处用的标题级字号。 */
 val HeroNumber = TextStyle(

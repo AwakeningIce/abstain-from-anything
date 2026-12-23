@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
@@ -41,6 +40,8 @@ import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.dropdown.DropdownEntry
 import com.haooz.nexioui.dropdown.DropdownItem
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
+import com.haooz.nexioui.navstack.LocalContentFrozen
+import com.haooz.nexioui.navstack.LocalPageVisible
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.text.NexioText
@@ -51,6 +52,8 @@ import com.haooz.softglass.shape.continuousSurface
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.ui.settings.ImportBackupButton
+import com.sunff.nosemorehealth.ui.theme.AppCardPadding
+import com.sunff.nosemorehealth.ui.theme.KickerStyle
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import kotlinx.coroutines.launch
 
@@ -155,7 +158,10 @@ fun OnboardingScreen(
             containerColor = NexioTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets(0, 0, 0, 0)
         ) { inner ->
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = true)) {
+            Box(Modifier.fillMaxSize().layerBackdrop(
+                backdrop,
+                alwaysRecord = LocalPageVisible.current && !LocalContentFrozen.current
+            )) {
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
             Column(
                 modifier = Modifier
@@ -277,9 +283,8 @@ private fun TextPage(page: Page) {
     ) {
         NexioText(
             page.kicker,
-            style = NexioTheme.textStyles.footnote1,
-            color = NexioTheme.colorScheme.primary,
-            letterSpacing = 3.sp
+            style = KickerStyle,
+            color = NexioTheme.colorScheme.primary
         )
         Spacer(Modifier.height(16.dp))
         NexioText(
@@ -327,9 +332,8 @@ private fun PickPage(
     ) {
         NexioText(
             "先选一类",
-            style = NexioTheme.textStyles.footnote1,
-            color = NexioTheme.colorScheme.primary,
-            letterSpacing = 3.sp
+            style = KickerStyle,
+            color = NexioTheme.colorScheme.primary
         )
         Spacer(Modifier.height(16.dp))
         NexioText(
@@ -405,7 +409,7 @@ private fun PickPage(
         Spacer(Modifier.height(10.dp))
         NexioText(
             "开档后这个数不能改小。达成那天它只提示一次，不庆祝。",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
@@ -426,9 +430,8 @@ private fun DeclarePage(scroll: ScrollState) {
     ) {
         NexioText(
             "三件事",
-            style = NexioTheme.textStyles.footnote1,
-            color = NexioTheme.colorScheme.primary,
-            letterSpacing = 3.sp
+            style = KickerStyle,
+            color = NexioTheme.colorScheme.primary
         )
         Spacer(Modifier.height(16.dp))
         NexioText(
@@ -441,7 +444,7 @@ private fun DeclarePage(scroll: ScrollState) {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            insideMargin = PaddingValues(18.dp)
+            insideMargin = AppCardPadding
         ) {
             DISCLAIMERS.forEachIndexed { i, (main, note) ->
                 if (i > 0) {
@@ -451,9 +454,8 @@ private fun DeclarePage(scroll: ScrollState) {
                 }
                 NexioText(
                     "0${i + 1}",
-                    style = NexioTheme.textStyles.footnote1,
-                    color = NexioTheme.colorScheme.primary,
-                    letterSpacing = 2.sp
+                    style = KickerStyle,
+                    color = NexioTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(8.dp))
                 NexioText(

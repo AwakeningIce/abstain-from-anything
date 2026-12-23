@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
@@ -56,9 +55,13 @@ import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.domain.DayState
 import com.sunff.nosemorehealth.domain.TrackStats
 import com.sunff.nosemorehealth.ui.HomeViewModel
+import com.sunff.nosemorehealth.ui.theme.AppCardPadding
+import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.CellClean
 import com.sunff.nosemorehealth.ui.theme.CellUnconfirmed
 import com.sunff.nosemorehealth.ui.theme.HeroNumber
+import com.sunff.nosemorehealth.ui.theme.KickerStyle
+import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import com.sunff.nosemorehealth.ui.theme.Scar
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 
@@ -96,7 +99,7 @@ fun HomeScreen(
             modifier = modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 22.dp)
+                .padding(horizontal = PageHorizontalPadding)
         ) {
             Spacer(Modifier.height(26.dp + topPadding))
             NexioText(
@@ -128,15 +131,14 @@ fun HomeScreen(
             .fillMaxSize()
             .verticalScroll(scrollState)
             .scrollEdge(scrollState, scrollBehavior)
-            .padding(horizontal = 22.dp)
+            .padding(horizontal = PageHorizontalPadding)
     ) {
         Spacer(Modifier.height(18.dp + topPadding))
 
         NexioText(
             text = "当前周期",
-            style = NexioTheme.textStyles.footnote1,
-            color = NexioTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 3.sp
+            style = KickerStyle,
+            color = NexioTheme.colorScheme.onSurfaceVariant
         )
 
         Row(verticalAlignment = Alignment.Bottom) {
@@ -162,7 +164,7 @@ fun HomeScreen(
 
         Spacer(Modifier.height(18.dp))
         stats?.let { DualTrackCard(it, ui.dailyMode) }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(AppCardSpacing))
 
         if (stats != null && stats.cells.isNotEmpty()) {
             HeatmapCard(stats = stats, onTodayClick = onOpenJournal)
@@ -246,7 +248,7 @@ private fun StatusLine(
     }
     NexioText(
         text = text,
-        style = NexioTheme.textStyles.footnote2,
+        style = NexioTheme.textStyles.footnote1,
         color = if (warn) Scar else NexioTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 2.dp)
     )
@@ -257,7 +259,7 @@ private fun DualTrackCard(stats: TrackStats, dailyMode: Boolean) {
     val unit = if (dailyMode) "天" else "次"
     Card(
         modifier = Modifier.fillMaxWidth(),
-        insideMargin = PaddingValues(vertical = 16.dp)
+        insideMargin = PaddingValues(vertical = 18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -288,7 +290,7 @@ private fun Trait(label: String, value: String, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(2.dp))
         NexioText(
             label,
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -298,7 +300,7 @@ private fun Trait(label: String, value: String, modifier: Modifier = Modifier) {
 private fun HeatmapCard(stats: TrackStats, onTodayClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        insideMargin = PaddingValues(18.dp)
+        insideMargin = AppCardPadding
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -312,7 +314,7 @@ private fun HeatmapCard(stats: TrackStats, onTodayClick: () -> Unit) {
             Spacer(Modifier.weight(1f))
             NexioText(
                 "点今天那格写日志",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariantSummary
             )
         }
@@ -328,7 +330,7 @@ private fun HeatmapCard(stats: TrackStats, onTodayClick: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             NexioText(
                 "刚装上，格子会一天一天长出来。",
-                style = NexioTheme.textStyles.footnote2,
+                style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -425,7 +427,7 @@ private fun LegendDot(color: Color, label: String) {
         Spacer(Modifier.width(5.dp))
         NexioText(
             label,
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
     }

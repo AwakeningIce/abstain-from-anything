@@ -109,7 +109,7 @@ fun ImportBackupButton(
             text = label,
             onClick = { open() },
             modifier = modifier.fillMaxWidth(),
-            textStyle = NexioTheme.textStyles.footnote2,
+            textStyle = NexioTheme.textStyles.footnote1,
             textColor = NexioTheme.colorScheme.onSurfaceVariant
         )
     } else {
@@ -196,7 +196,7 @@ fun ImportBackupButton(
                 Spacer(Modifier.height(8.dp))
                 NexioText(
                     "记录链：完整（链头 ${r.head.take(8)}…）",
-                    style = NexioTheme.textStyles.footnote2,
+                    style = NexioTheme.textStyles.footnote1,
                     color = NexioTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(16.dp))
@@ -245,7 +245,7 @@ private fun ConfirmBody(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> U
     Column(Modifier.fillMaxWidth()) {
         NexioText(
             "记录链 ${s.chain.size} 条，校验通过（链头 ${s.head.take(8)}…）",
-            style = NexioTheme.textStyles.footnote2,
+            style = NexioTheme.textStyles.footnote1,
             color = NexioTheme.colorScheme.primary
         )
         Spacer(Modifier.height(10.dp))
@@ -289,7 +289,7 @@ private fun ConfirmBody(plan: Pending, onDismiss: () -> Unit, onConfirm: () -> U
 private fun DialogNote(text: String) {
     NexioText(
         text,
-        style = NexioTheme.textStyles.footnote2,
+        style = NexioTheme.textStyles.footnote1,
         color = NexioTheme.colorScheme.onSurfaceVariant
     )
 }
