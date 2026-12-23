@@ -253,6 +253,12 @@ fun RootScreen(rescueTicket: Int = 0) {
         val material = if (currentTab == Tab.HOME) fixedMaterial else scrollMaterial
         // 顶栏（含状态栏）的展开高度，作为渐进模糊条高度与各页内容起点。
         val topPadding = topBarContentTopPadding(scrollBehavior)
+        // 搜索展开/收起走库内 SharedScrollBehavior.collapse() / expand() 的弹簧动画，
+        // 顶栏与底栏始终同一份组合，不重建。
+        val searchActive = settingsExpanded && currentTab == Tab.SETTINGS
+        LaunchedEffect(searchActive) {
+            if (searchActive) scrollBehavior.collapse() else scrollBehavior.expand()
+        }
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = NexioTheme.colorScheme.surface,
@@ -305,6 +311,7 @@ fun RootScreen(rescueTicket: Int = 0) {
             bottomBar = {
                 // 底栏是悬浮玻璃胶囊：厚度回到 58dp，整体比手势条再抬高 8dp，
                 // 图标 22dp、标签 14sp；仍走库内 BottomBar 参数，不自造容器。
+                // 搜索展开时底栏保持常驻，不收起、不重建。
                 BottomBar(
                     items = navItems,
                     selectedIndex = tabIndex,

@@ -27,10 +27,10 @@ android {
         // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → 26 → 27 → 28：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
-        versionCode = 28
-        // beta-2.27：搜索栏回到「我的」页内容中就地展开结果，去掉整屏遮罩与上抽页面。
-        versionName = "beta-2.27"
+        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → 26 → 27 → 28 → 29 → 30：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
+        versionCode = 30
+        // beta-2.29：搜索开合恢复库内 SharedScrollBehavior 折叠弹簧与 SearchBar AnimatedVisibility 连续动画，底栏常驻。
+        versionName = "beta-2.29"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

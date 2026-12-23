@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.card.Card
@@ -45,6 +48,7 @@ internal fun SettingsSearchBar(
     onOpenSection: (SettingsSection) -> Unit,
     onReplayIntro: () -> Unit,
     backdrop: GlassBackdrop?,
+    expandedContentMinHeight: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val vm: AppViewModel = viewModel()
@@ -56,8 +60,10 @@ internal fun SettingsSearchBar(
         onOpenSection = onOpenSection,
         onReplayIntro = onReplayIntro
     )
+    // 展开后、输入关键词前不显示任何内容：背景保持纯空白，
+    // 只有真正输入了关键词才在搜索框下方直接列出匹配项。
     val q = query.trim()
-    val visibleGroups = filterGroups(groups, q)
+    val visibleGroups = if (q.isEmpty()) emptyList() else filterGroups(groups, q)
 
     SearchBar(
         inputField = {
@@ -83,30 +89,52 @@ internal fun SettingsSearchBar(
         backdropAlpha = 0f,
         modifier = modifier
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            if (visibleGroups.isEmpty()) {
-                Card(Modifier.fillMaxWidth()) {
+        // SearchBar 的 content 槽自带 surface 不透明底，展开时至少铺满一屏，
+        // 把后方设置卡片完全遮住；关闭时由库内 AnimatedVisibility 连续收起。
+        // 未输入时只显示居中提示，输入后才按关键词给出结果。
+        if (q.isEmpty()) {
+            Column(Modifier.fillMaxWidth().heightIn(min = expandedContentMinHeight)) {
+                Spacer(Modifier.height(48.dp))
+                NexioText(
+                    "输入设置项名称或关键词",
+                    style = NexioTheme.textStyles.body1,
+                    color = NexioTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        } else {
+            // 不另套 verticalScroll：本 SearchBar 位于设置页外层滚动容器里，
+            // 再嵌一层滚动会在测量期拿到无限高度约束而崩溃；外层滚动已覆盖结果区。
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = expandedContentMinHeight)
+                    .padding(vertical = 12.dp)
+            ) {
+                if (visibleGroups.isEmpty()) {
                     NexioText(
                         "没有匹配的设置项",
-                        style = NexioTheme.textStyles.body2,
+                        style = NexioTheme.textStyles.body1,
                         color = NexioTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp)
                     )
-                }
-            } else {
-                visibleGroups.forEachIndexed { index, group ->
-                    if (index > 0) Spacer(Modifier.height(AppCardSpacing))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                    ) {
-                        group.entries.forEach { entry ->
-                            SettingRow(entry)
+                } else {
+                    visibleGroups.forEachIndexed { index, group ->
+                        if (index > 0) Spacer(Modifier.height(AppCardSpacing))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                        ) {
+                            group.entries.forEach { entry ->
+                                SettingRow(entry)
+                            }
                         }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(12.dp))
         }
     }
 }

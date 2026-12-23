@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -128,10 +129,17 @@ fun SettingsScreen(
         onReplayIntro = onReplayIntro
     )
 
+    // 展开搜索时归零滚动位置，让搜索框与顶栏折叠动画同步；
+    // SearchBar 始终处在同一组合位置，库内的 AnimatedVisibility 展开/收起动画才不会被打断。
+    LaunchedEffect(expanded) {
+        if (expanded) scrollState.scrollTo(0)
+    }
+
     // 内容不足一屏时 verticalScroll 没有滚动区间，全局 NexioOverscrollFactory 进不了越界分支；
     // 与统计页记录子页同样按容器高度补足滚动余量，回弹仍只来自全局唯一来源。
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val minContentHeight = maxHeight + 80.dp
+        val expandedContentMinHeight = maxHeight
         Column(
             modifier = modifier
                 .fillMaxSize()
@@ -140,11 +148,11 @@ fun SettingsScreen(
                 .scrollEndHaptic()
                 .padding(horizontal = PageHorizontalPadding)
         ) {
+            // 顶栏折叠时搜索框留在原位（与参考图一致），只有大标题收成小标题，
+            // 内容位移不另加动画，避免与小标题挤在一起。
             Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
                 Spacer(Modifier.height(16.dp + topPadding))
 
-                // 搜索栏就在设置页内容里：展开时由 SearchBar 的 content 槽就地给出结果，
-                // 下方原设置分组让位不显示，顶栏大标题与底栏保持不动。
                 SettingsSearchBar(
                     query = query,
                     onQueryChange = onQueryChange,
@@ -152,20 +160,19 @@ fun SettingsScreen(
                     onExpandedChange = onExpandedChange,
                     onOpenSection = onOpenSection,
                     onReplayIntro = onReplayIntro,
-                    backdrop = backdrop
+                    backdrop = backdrop,
+                    expandedContentMinHeight = expandedContentMinHeight
                 )
 
-                if (!expanded) {
-                    Spacer(Modifier.height(18.dp))
-                    groups.forEachIndexed { index, group ->
-                        if (index > 0) Spacer(Modifier.height(AppCardSpacing))
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            insideMargin = PaddingValues(0.dp)
-                        ) {
-                            group.entries.forEach { entry ->
-                                SettingRow(entry)
-                            }
+                Spacer(Modifier.height(18.dp))
+                groups.forEachIndexed { index, group ->
+                    if (index > 0) Spacer(Modifier.height(AppCardSpacing))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        group.entries.forEach { entry ->
+                            SettingRow(entry)
                         }
                     }
                 }
