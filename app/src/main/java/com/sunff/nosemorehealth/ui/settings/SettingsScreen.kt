@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -59,6 +60,7 @@ import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.switch.Switch
 import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.nexioui.topappbar.SharedScrollBehavior
@@ -665,16 +667,26 @@ private fun TimeSheet(
         dimBackground = false,
         liquidGlassBackdrop = overlayDialogBackdrop(sheetBackdrop),
         title = "预警时间",
-        endAction = {
+        startAction = {
             IconButton(
                 onClick = onDismiss,
                 backdrop = sheetBackdrop,
                 icon = NexioIcons.Close,
-                contentDescription = "关闭"
+                contentDescription = "关闭",
+                modifier = Modifier.padding(start = 16.dp)
+            )
+        },
+        endAction = {
+            TextButton(
+                text = "确定",
+                onClick = onConfirm,
+                backdrop = sheetBackdrop,
+                modifier = Modifier.padding(end = 16.dp).width(96.dp),
+                primary = true
             )
         }
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().padding(top = 66.dp).padding(horizontal = 16.dp).navigationBarsPadding()) {
             NexioText(
                 "只有样本不足时才会用到这里的时间。",
                 style = NexioTheme.textStyles.footnote2,
@@ -706,25 +718,6 @@ private fun TimeSheet(
                     label = { "%02d".format(it) },
                     modifier = Modifier.weight(1f)
                 )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors()
-                ) {
-                    NexioText("取消", style = NexioTheme.textStyles.button)
-                }
-                Button(
-                    onClick = onConfirm,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary()
-                ) {
-                    NexioText("确定", style = NexioTheme.textStyles.button)
-                }
             }
 
             Spacer(Modifier.height(24.dp))

@@ -4,12 +4,20 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.icon.extended.Home
 import com.haooz.nexioui.icon.extended.GridView
@@ -37,10 +46,16 @@ import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.segmentedcontrol.SegmentedControl
+import com.haooz.nexioui.segmentedcontrol.SegmentedControlDefaults
 import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.nexioui.topappbar.CollapsibleTopAppBar
 import com.haooz.nexioui.topappbar.rememberSharedScrollBehavior
+import com.haooz.nexioui.topappbar.topBarContentTopPadding
+import com.haooz.nexioui.topbarmaterial.rememberTopBarMaterialState
+import com.haooz.nexioui.window.isTabletWidth
+import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
 import com.sunff.nosemorehealth.data.ProfileEntity
@@ -77,11 +92,13 @@ private fun homeTitle(profile: ProfileEntity?): String =
 @Composable
 fun RootScreen(rescueTicket: Int = 0) {
     val vm: AppViewModel = viewModel()
+    val homeVm: HomeViewModel = viewModel()
     val settings by vm.settings.collectAsState()
     val guard by vm.guard.collectAsState()
     val active by vm.activeProfile.collectAsState()
     val profiles by vm.profiles.collectAsState()
     val activeStats by vm.activeStats.collectAsState()
+    val homeUi by homeVm.ui.collectAsState()
 
     // 直接切换页签，滚动状态都留在 RootScreen，切回来仍在原处。
     // 这里不用 HorizontalPager：它在 layerBackdrop 录制层内会触发 HWUI RenderNode 树递归崩溃。
@@ -93,6 +110,7 @@ fun RootScreen(rescueTicket: Int = 0) {
     var statsTab by rememberSaveable { mutableIntStateOf(0) }
     var introOpen by rememberSaveable { mutableStateOf(false) }
     var profileSheet by rememberSaveable { mutableStateOf(false) }
+    var relapseSheet by rememberSaveable { mutableStateOf(false) }
     var startSheet by rememberSaveable { mutableStateOf(false) }
     var endDialog by rememberSaveable { mutableStateOf(false) }
     var detailProfileId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -154,6 +172,11 @@ fun RootScreen(rescueTicket: Int = 0) {
     val backdrop = rememberLayerBackdrop()
     val scrollBehavior = rememberSharedScrollBehavior()
 
+    // 切页签时大标题重新展开，不把上一页的折叠状态带到新页。
+    LaunchedEffect(currentTab) {
+        scrollBehavior.state.heightOffset = 0f
+    }
+
     val homeScroll = androidx.compose.foundation.rememberScrollState()
     val statsScroll = androidx.compose.foundation.rememberScrollState()
     val statsTimelineScroll = androidx.compose.foundation.rememberScrollState()
@@ -165,6 +188,8 @@ fun RootScreen(rescueTicket: Int = 0) {
     }
 
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        val material = rememberTopBarMaterialState(scrollBehavior)
+        val layoutDirection = LocalLayoutDirection.current
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = NexioTheme.colorScheme.surface,
@@ -173,32 +198,58 @@ fun RootScreen(rescueTicket: Int = 0) {
                     title = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
                     largeTitle = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
                     scrollBehavior = scrollBehavior,
-                    startAction = { alpha, _ ->
+                    materialState = material,
+                    titleStartAligned = isTabletWidth(),
+                    // 首页没有返回键，「换一段」是动作按钮，按手册 §1 / §5.4 放 endAction；
+                    // backdropAlpha / shadowAlpha 原样透传，顶栏收起时按钮才会一起变淡。
+                    endAction = { backdropAlpha, shadowAlpha ->
                         if (currentTab == Tab.HOME) {
                             IconButton(
                                 onClick = { profileSheet = true },
                                 backdrop = backdrop,
                                 icon = NexioIcons.Contacts,
                                 contentDescription = "换一段",
-                                backdropAlpha = alpha
+                                backdropAlpha = backdropAlpha,
+                                shadowAlpha = shadowAlpha
                             )
                         }
                     }
                 )
             },
             bottomBar = {
-                BottomBar(
-                    items = navItems,
-                    selectedIndex = tabIndex,
-                    onSelect = { index ->
-                        tabIndex = index
-                    },
-                    backdrop = backdrop,
-                    modifier = Modifier.navigationBarsPadding()
-                )
+                Column {
+                    // 首页主操作固定在底栏上方（§5.2「底部主操作标准形态」），
+                    // 不埋在滚动内容里被底栏裁切或逼着用户滚到底。
+                    if (currentTab == Tab.HOME && homeUi.ready && homeUi.profile != null) {
+                        HomeBottomActions(
+                            dailyMode = homeUi.dailyMode,
+                            todayRecorded = homeUi.todayRecorded,
+                            backdrop = backdrop,
+                            onRescue = {
+                                rescueSession += 1
+                                rescue = true
+                            },
+                            onRelapse = { relapseSheet = true }
+                        )
+                    }
+                    // 底栏是悬浮玻璃胶囊：按 gallery 手机端样式留左右与手势条上方 16dp，
+                    // 不贴底通栏，也不自造圆角或背景（§10.1）。
+                    BottomBar(
+                        items = navItems,
+                        selectedIndex = tabIndex,
+                        onSelect = { index ->
+                            tabIndex = index
+                        },
+                        backdrop = backdrop,
+                        modifier = Modifier
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 16.dp)
+                    )
+                }
             },
             snackbarHost = { NexioSnackbar(snackbar) }
         ) { inner ->
+            val topPadding = topBarContentTopPadding(scrollBehavior)
             Box(Modifier.fillMaxSize()) {
             // 录制层只包页面内容：顶栏、底栏、弹层、分段控件都是它的兄弟，玻璃才不会采到自己。
             Box(
@@ -207,21 +258,34 @@ fun RootScreen(rescueTicket: Int = 0) {
                     .layerBackdrop(backdrop, alwaysRecord = true)
             ) {
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
-                // 必须消费 Scaffold 给的 padding（顶栏高度、底栏、系统栏都在里面）。
-                Box(Modifier.fillMaxSize().padding(inner).clipToBounds()) {
+                // 顶部让位走折叠顶栏三件套的 topBarContentTopPadding（§10.5 / §13.1），
+                // 折叠/展开时与顶栏同步；其余 insets 消费 Scaffold 给的 padding。
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        // 顶栏折叠由 SharedScrollBehavior.nestedScrollConnection 驱动；
+                        // scrollEdge 只上报边缘状态，不接这一条，顶栏就永远不折叠。
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .padding(
+                            top = topPadding,
+                            bottom = inner.calculateBottomPadding(),
+                            start = inner.calculateStartPadding(layoutDirection),
+                            end = inner.calculateEndPadding(layoutDirection)
+                        )
+                        .consumeWindowInsets(inner)
+                        .clipToBounds()
+                ) {
                 when (currentTab) {
                     Tab.HOME -> HomeScreen(
-                        onRescue = {
-                            rescueSession += 1
-                            rescue = true
-                        },
                         onOpenJournal = {
                             tabIndex = Tab.JOURNAL.ordinal
                         },
                         onOpenProfiles = { profileSheet = true },
                         backdrop = backdrop,
                         scrollState = homeScroll,
-                        scrollBehavior = scrollBehavior
+                        scrollBehavior = scrollBehavior,
+                        showRelapse = relapseSheet,
+                        onRelapseSheetChange = { relapseSheet = it }
                     )
 
                     Tab.STATS -> StatsScreen(
@@ -262,7 +326,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(top = inner.calculateTopPadding() + 4.dp)
+                        .padding(top = topPadding)
                         .padding(horizontal = 16.dp)
                 )
             }
@@ -319,6 +383,43 @@ fun RootScreen(rescueTicket: Int = 0) {
                 endDialog = false
                 ending?.let { vm.endProfile(it.id, reason) }
             }
+        )
+    }
+}
+
+/** 首页底部主操作：库内 TextButton 是「底部主操作」的标准形态（§5.2），常驻在底栏上方。 */
+@Composable
+private fun HomeBottomActions(
+    dailyMode: Boolean,
+    todayRecorded: Boolean,
+    backdrop: GlassBackdrop,
+    onRescue: () -> Unit,
+    onRelapse: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        TextButton(
+            text = if (dailyMode) "我现在想做" else "我有点想",
+            onClick = onRescue,
+            backdrop = backdrop,
+            primary = true,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(
+            text = when {
+                !dailyMode -> "破戒了，记录一次"
+                todayRecorded -> "今天已经记过了"
+                else -> "今天失控了，记一次"
+            },
+            onClick = onRelapse,
+            backdrop = backdrop,
+            enabled = !dailyMode || !todayRecorded,
+            primary = false,
+            modifier = Modifier.weight(1f)
         )
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,13 +24,13 @@ import androidx.compose.ui.unit.dp
 import com.haooz.nexioui.icon.extended.Close
 import com.haooz.nexioui.blurbottomsheet.BlurBottomSheet
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
-import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.numberpicker.NumberPicker
 import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.sunff.nosemorehealth.data.RelapseEntity
@@ -126,19 +127,32 @@ fun RelapseTimeSheet(
         dimBackground = false,
         liquidGlassBackdrop = overlayDialogBackdrop(sheetBackdrop),
         onDismissRequest = onDismiss,
-        endAction = {
+        startAction = {
             IconButton(
                 onClick = onDismiss,
                 backdrop = sheetBackdrop,
                 icon = NexioIcons.Close,
-                contentDescription = "关闭"
+                contentDescription = "关闭",
+                modifier = Modifier.padding(start = 16.dp)
+            )
+        },
+        // 保存常驻在弹层标题栏右侧，不随轮盘滚动（§9.3 / §13.2）。
+        endAction = {
+            TextButton(
+                text = "保存",
+                onClick = { onConfirm(picked) },
+                backdrop = sheetBackdrop,
+                modifier = Modifier.padding(end = 16.dp).width(96.dp),
+                enabled = changed,
+                primary = true
             )
         }
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                // 标题栏悬浮在内容之上，按 gallery SheetBody(topInset = 66.dp) 留出让位。
+                .padding(top = 66.dp).padding(horizontal = 16.dp)
                 .navigationBarsPadding()
         ) {
             NexioText(
@@ -249,26 +263,6 @@ fun RelapseTimeSheet(
                     label = { "%02d".format(it) },
                     modifier = Modifier.weight(1f)
                 )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors()
-                ) {
-                    NexioText("取消", style = NexioTheme.textStyles.button)
-                }
-                Button(
-                    onClick = { onConfirm(picked) },
-                    enabled = changed,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary()
-                ) {
-                    NexioText("保存", style = NexioTheme.textStyles.button)
-                }
             }
 
             Spacer(Modifier.height(24.dp))

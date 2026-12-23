@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
@@ -98,19 +100,32 @@ fun ProfileSheet(
         dimBackground = false,
         liquidGlassBackdrop = overlayDialogBackdrop(sheetBackdrop),
         title = "档案",
-        endAction = {
+        startAction = {
             IconButton(
                 onClick = onDismiss,
                 backdrop = sheetBackdrop,
                 icon = NexioIcons.Close,
-                contentDescription = "关闭"
+                contentDescription = "关闭",
+                modifier = Modifier.padding(start = 16.dp)
+            )
+        },
+        // 常驻主操作：长档案列表下不用滑到底才能开新的一段（§9.3 / §13.2）。
+        endAction = {
+            TextButton(
+                text = "开始新的",
+                onClick = onStartNew,
+                backdrop = sheetBackdrop,
+                modifier = Modifier.padding(end = 16.dp).width(144.dp),
+                enabled = active == null,
+                primary = true
             )
         }
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                // 标题栏悬浮在内容之上，按 gallery SheetBody(topInset = 66.dp) 留出让位。
+                .padding(top = 66.dp).padding(horizontal = 16.dp)
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
         ) {
@@ -192,15 +207,6 @@ fun ProfileSheet(
             }
 
             Spacer(Modifier.height(14.dp))
-
-            Button(
-                onClick = onStartNew,
-                enabled = active == null,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary()
-            ) {
-                NexioText("开始新的", style = NexioTheme.textStyles.button)
-            }
 
             if (active != null) {
                 Spacer(Modifier.height(8.dp))
@@ -316,19 +322,31 @@ fun StartProfileSheet(
         dimBackground = false,
         liquidGlassBackdrop = dropdownBackdrop,
         title = "开始新的一段",
-        endAction = {
+        startAction = {
             IconButton(
                 onClick = onDismiss,
                 backdrop = sheetBackdrop,
                 icon = NexioIcons.Close,
-                contentDescription = "关闭"
+                contentDescription = "关闭",
+                modifier = Modifier.padding(start = 16.dp)
+            )
+        },
+        endAction = {
+            TextButton(
+                text = "开始",
+                onClick = { onConfirm(cat, cat.subTag(subTagId), goal) },
+                backdrop = sheetBackdrop,
+                modifier = Modifier.padding(end = 16.dp).width(96.dp),
+                enabled = valid,
+                primary = true
             )
         }
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                // 标题栏悬浮在内容之上，按 gallery SheetBody(topInset = 66.dp) 留出让位。
+                .padding(top = 66.dp).padding(horizontal = 16.dp)
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
         ) {
@@ -444,14 +462,6 @@ fun StartProfileSheet(
             }
 
             Spacer(Modifier.height(18.dp))
-            Button(
-                onClick = { onConfirm(cat, cat.subTag(subTagId), goal) },
-                enabled = valid,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary()
-            ) {
-                NexioText("开始", style = NexioTheme.textStyles.button)
-            }
 
             Spacer(Modifier.height(8.dp))
             NexioText(

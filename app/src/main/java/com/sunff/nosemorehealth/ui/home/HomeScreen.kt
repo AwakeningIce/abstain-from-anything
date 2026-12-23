@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
-import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.card.CardDefaults
 import com.haooz.nexioui.divider.HorizontalDivider
@@ -68,17 +67,17 @@ import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
  */
 @Composable
 fun HomeScreen(
-    onRescue: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenProfiles: () -> Unit,
     backdrop: GlassBackdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
     scrollBehavior: SharedScrollBehavior? = null,
+    showRelapse: Boolean = false,
+    onRelapseSheetChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val vm: HomeViewModel = viewModel()
     val ui by vm.ui.collectAsState()
-    var showRelapse by rememberSaveable { mutableStateOf(false) }
 
     val stats = ui.stats
     val trusted = ui.chainIntact && !ui.clockTampered
@@ -164,43 +163,7 @@ fun HomeScreen(
             HeatmapCard(stats = stats, onTodayClick = onOpenJournal)
         }
 
-        Spacer(Modifier.height(22.dp))
-
-        Button(
-            onClick = onRescue,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColorsPrimary()
-        ) {
-            NexioText(
-                if (ui.dailyMode) "我现在想做" else "我有点想",
-                style = NexioTheme.textStyles.button
-            )
-        }
-
-        // 日结类目的一天只有一次判定，记过就把入口关上。
-        if (ui.dailyMode) {
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = { showRelapse = true },
-                enabled = !ui.todayRecorded,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors()
-            ) {
-                NexioText(
-                    if (ui.todayRecorded) "今天已经记过了" else "今天失控了，记一次",
-                    style = NexioTheme.textStyles.button
-                )
-            }
-        } else {
-            Spacer(Modifier.height(4.dp))
-            FlatTextButton(
-                text = "破戒了，记录一次",
-                onClick = { showRelapse = true },
-                modifier = Modifier.fillMaxWidth(),
-                textColor = NexioTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
+        // 主操作已固定在底栏上方常驻区（RootScreen.HomeBottomActions），不随内容滚动。
         Spacer(Modifier.height(24.dp))
     }
 
@@ -210,10 +173,10 @@ fun HomeScreen(
     RelapseSheet(
         show = showRelapse,
         backdrop = backdrop,
-        onDismiss = { showRelapse = false },
+        onDismiss = { onRelapseSheetChange(false) },
         onSubmit = { tags, context, note, occurredAt ->
             vm.recordRelapse(tags, context, note, occurredAt)
-            showRelapse = false
+            onRelapseSheetChange(false)
         },
         triggers = resolved.triggerTags,
         places = resolved.places,

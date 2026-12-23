@@ -15,17 +15,28 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
-## beta-2.10（本机测试线：模拟器逐页走查后按手册修，暂不推送）
+## beta-2.11（本机测试线：顶栏 / 底栏 / 按钮位置严格按手册收口，暂不推送）
 
-在 beta-2.09 之上把模拟器逐页走查发现的问题按 **NexioUI 0.1.13 + SoftGlass 0.1.11** 手册修掉，
-`versionCode 11` / `versionName beta-2.10`。按约定**这几个测试版只在本机提交、构建、验收，
+在 beta-2.10 之上按 **NexioUI 0.1.13 + SoftGlass 0.1.11** 手册与 gallery 示例修正顶栏、底栏、
+常驻按钮位置，`versionCode 12` / `versionName beta-2.11`。按约定**这几个测试版只在本机提交、构建、验收，
 不 push `main`、不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版仍是 `v1.6.0`，
 测试包不参与正式版更新。
 
-- **底部系统栏避让**：5 个 `BlurBottomSheet` 的内容与引导页、救援页补 `navigationBarsPadding()`。
-  `BlurBottomSheet` 只做 `imePadding()` 且半屏态会下移状态栏高度把底边溢出屏幕，调用方必须自己避让
-  （手册 §3.1 / §9.3）——此前破戒表单「算了 / 记下」、档案页「开始新的」及说明文字、救援页「我放弃」
-  都被手势条压住。
+- **折叠顶栏三件套补全**：`RootScreen` 补 `Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)`
+  （`scrollEdge` 只上报边缘状态、不驱动折叠）、`rememberTopBarMaterialState(scrollBehavior)`、
+  `titleStartAligned = isTabletWidth()`；`endAction` 透传 `backdropAlpha` / `shadowAlpha`，
+  首页「换一段」按手册 §1 / §5.4 从 `startAction` 移到 `endAction`；内容顶部让位改走
+  `topBarContentTopPadding(scrollBehavior)`，切页时重置 `heightOffset` 展开大标题（§10.5 / §13.1）。
+- **底栏悬浮胶囊**：`BottomBar` 按 gallery 手机端样式留左右与手势条上方 16dp（`navigationBarsPadding()`
+  + `padding(horizontal = 16.dp, vertical = 16.dp)`），不再贴底通栏（§10.1）；统计页分段控件跟随顶栏
+  折叠同步移动，内容让位取 `SegmentedControlDefaults.ContainerHeight + 8.dp` 而非硬编码 68dp（§6.4）。
+- **主操作回到常驻区**：首页两个主操作改为 `TextButton`（§5.2「底部主操作标准形态」）固定在 `bottomBar`
+  槽上方，不再埋在滚动内容里被底栏裁切；5 个 `BlurBottomSheet` 的提交按钮移到 `endAction`、关闭移到
+  `startAction`（§9.3 / §13.2），并按 gallery `SheetBody(topInset = 66.dp)` 给内容顶部留出让位，
+  标题栏与关闭键不再压住内容第一行；`TextButton` 内部 `fillMaxWidth`，标题栏槽内显式限宽 96/112dp。
+- **beta-2.10 已修**：5 个 `BlurBottomSheet` 与引导页、救援页补 `navigationBarsPadding()`；
+  主题色板补齐消除蓝色禁用态与亮灰输入框；标签与模式切换选中态走 `FlatTextButton`；
+  成就弹窗改 `onDismissFinished` 退场后再开档案面板。
 - **主题色板补齐**：`Theme.kt` 原先只覆写了 `NexioDarkColorScheme` 的一部分令牌，残留的蓝色系
   `disabledPrimaryButton` / `disabledOnPrimaryButton` / `tertiaryContainer` / `sliderKeyPointForeground`
   与亮灰 `secondaryContainer` 让禁用按钮发蓝、`TextField` 底色突兀。现在按手册 §12.1 在主题层整体替换
@@ -332,14 +343,14 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 11 / beta-2.10（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 12 / beta-2.11（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（beta-2.08）及本机 beta-2.10 都直接走 JitPack，clone 下来就能编。**
+**当前 `main`（beta-2.08）及本机 beta-2.11 都直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 

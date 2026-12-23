@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import com.haooz.nexioui.numberpicker.NumberPicker
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
@@ -100,25 +102,53 @@ fun RelapseSheet(
     val length = note.trim().length
     val valid = tags.isNotEmpty() && place.isNotEmpty() && length >= NOTE_MIN_CHARS
 
+    // 主操作放弹层常驻的 endAction（§9.3 / §13.2）：表单再长也不用滚到底才能提交。
+    fun submit() {
+        val picked = LocalDate.now()
+            .atTime(hour, minute)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+        onSubmit(
+            tags.toList(),
+            place,
+            note.trim(),
+            picked.coerceAtMost(System.currentTimeMillis())
+        )
+    }
+
     BlurBottomSheet(
         show = show,
         title = if (daily) "今天失控了" else "记录这次",
         dimBackground = false,
         liquidGlassBackdrop = overlayDialogBackdrop(sheetBackdrop),
         onDismissRequest = onDismiss,
-        endAction = {
+        startAction = {
             IconButton(
                 onClick = onDismiss,
                 backdrop = sheetBackdrop,
                 icon = NexioIcons.Close,
-                contentDescription = "关闭"
+                contentDescription = "关闭",
+                modifier = Modifier.padding(start = 16.dp)
+            )
+        },
+        endAction = {
+            // TextButton 内部 fillMaxWidth，标题栏槽里必须给固定宽度，否则会盖住标题和关闭键。
+            TextButton(
+                text = "记下",
+                onClick = ::submit,
+                backdrop = sheetBackdrop,
+                modifier = Modifier.padding(end = 16.dp).width(96.dp),
+                enabled = valid,
+                primary = true
             )
         }
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                // 标题栏悬浮在内容之上，按 gallery SheetBody(topInset = 66.dp) 留出让位。
+                .padding(top = 66.dp).padding(horizontal = 16.dp)
                 // BlurBottomSheet 只做 imePadding，半屏态还会下移状态栏高度把底边溢出屏幕，
                 // 底部系统手势条必须由调用方避让（手册 §3.1 / §9.3）。
                 .navigationBarsPadding()
@@ -207,40 +237,6 @@ fun RelapseSheet(
                     .fillMaxWidth()
                     .padding(top = 6.dp)
             )
-
-            Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors()
-                ) {
-                    NexioText("算了", style = NexioTheme.textStyles.button)
-                }
-                Button(
-                    onClick = {
-                        val picked = LocalDate.now()
-                            .atTime(hour, minute)
-                            .atZone(ZoneId.systemDefault())
-                            .toInstant()
-                            .toEpochMilli()
-                        onSubmit(
-                            tags.toList(),
-                            place,
-                            note.trim(),
-                            picked.coerceAtMost(System.currentTimeMillis())
-                        )
-                    },
-                    enabled = valid,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary()
-                ) {
-                    NexioText("记下", style = NexioTheme.textStyles.button)
-                }
-            }
 
             Spacer(Modifier.height(28.dp))
         }
