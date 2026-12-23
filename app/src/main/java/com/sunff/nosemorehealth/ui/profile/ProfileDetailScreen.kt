@@ -31,12 +31,14 @@ import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.navigationback.NavigationBackHandlerFor
+import com.haooz.nexioui.progressiveblurtopbar.ProgressiveBlurTopBar
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.nexioui.topappbar.CollapsibleTopAppBar
 import com.haooz.nexioui.topappbar.rememberSharedScrollBehavior
+import com.haooz.nexioui.topappbar.topBarContentTopPadding
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
 import com.haooz.softglass.shape.continuousBackground
@@ -82,24 +84,31 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
     )
 
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+        val topPadding = topBarContentTopPadding(scrollBehavior)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = NexioTheme.colorScheme.surface,
             topBar = {
-                CollapsibleTopAppBar(
-                    title = "历史档案",
-                    showLargeTitle = false,
-                    scrollBehavior = scrollBehavior,
-                    startAction = { alpha, _ ->
-                        IconButton(
-                            onClick = onBack,
-                            backdrop = backdrop,
-                            icon = NexioIcons.ChevronBackward,
-                            contentDescription = "返回",
-                            backdropAlpha = alpha
-                        )
-                    }
-                )
+                ProgressiveBlurTopBar(
+                    backdrop = backdrop,
+                    height = topPadding,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    CollapsibleTopAppBar(
+                        title = "历史档案",
+                        showLargeTitle = false,
+                        scrollBehavior = scrollBehavior,
+                        startAction = { alpha, _ ->
+                            IconButton(
+                                onClick = onBack,
+                                backdrop = backdrop,
+                                icon = NexioIcons.ChevronBackward,
+                                contentDescription = "返回",
+                                backdropAlpha = alpha
+                            )
+                        }
+                    )
+                }
             }
         ) { inner ->
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = true)) {
@@ -108,13 +117,13 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(scrollState)
-                    .scrollEdge(scrollState, scrollBehavior)
-                    .padding(inner)
-                    .padding(horizontal = 16.dp)
+                        .scrollEdge(scrollState, scrollBehavior)
+                        .padding(bottom = inner.calculateBottomPadding())
+                        .padding(horizontal = 16.dp)
             ) {
                 val p = profile
                 if (p == null || stats == null) {
-                    Spacer(Modifier.height(40.dp))
+                    Spacer(Modifier.height(40.dp + topPadding))
                     NexioText(
                         "这一段找不到了。",
                         style = NexioTheme.textStyles.footnote1,
@@ -124,7 +133,7 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                     return@Column
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp + topPadding))
                 NexioText(
                     p.displayName,
                     style = NexioTheme.textStyles.title1,

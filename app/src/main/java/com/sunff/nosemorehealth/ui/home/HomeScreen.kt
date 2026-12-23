@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -72,6 +73,8 @@ fun HomeScreen(
     backdrop: GlassBackdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
     scrollBehavior: SharedScrollBehavior? = null,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
     showRelapse: Boolean = false,
     onRelapseSheetChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
@@ -92,9 +95,10 @@ fun HomeScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
+                .verticalScroll(scrollState)
                 .padding(horizontal = 22.dp)
         ) {
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(26.dp + topPadding))
             NexioText(
                 "还没有开始的一段",
                 style = NexioTheme.textStyles.title3,
@@ -114,6 +118,7 @@ fun HomeScreen(
             ) {
                 NexioText("选一类开始", style = NexioTheme.textStyles.button)
             }
+            Spacer(Modifier.height(bottomPadding))
         }
         return
     }
@@ -125,7 +130,7 @@ fun HomeScreen(
             .scrollEdge(scrollState, scrollBehavior)
             .padding(horizontal = 22.dp)
     ) {
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(18.dp + topPadding))
 
         NexioText(
             text = "当前周期",
@@ -164,7 +169,7 @@ fun HomeScreen(
         }
 
         // 主操作已固定在底栏上方常驻区（RootScreen.HomeBottomActions），不随内容滚动。
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(24.dp + bottomPadding))
     }
 
     val profile = ui.profile

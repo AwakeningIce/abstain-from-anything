@@ -56,6 +56,8 @@ fun JournalScreen(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     scrollBehavior: SharedScrollBehavior? = null,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
     minContentHeight: Dp = 0.dp,
 ) {
     val vm: JournalViewModel = viewModel()
@@ -71,7 +73,7 @@ fun JournalScreen(
             .scrollEdge(scrollState, scrollBehavior)
             .padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.dp + topPadding))
 
         NexioText(
             text = if (ui.unconfirmed > 0) {
@@ -161,7 +163,7 @@ fun JournalScreen(
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(28.dp + bottomPadding))
     }
 }
 

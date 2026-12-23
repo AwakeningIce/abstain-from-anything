@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -96,6 +97,8 @@ fun SettingsScreen(
     backdrop: GlassBackdrop? = null,
     scrollState: ScrollState = rememberScrollState(),
     scrollBehavior: SharedScrollBehavior? = null,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val vm: AppViewModel = viewModel()
@@ -162,7 +165,7 @@ fun SettingsScreen(
             .padding(horizontal = PagePadding)
     ) {
         // 大标题下面留一口气：0 的话展开态「设置」两个字几乎是贴着「预警」的。
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp + topPadding))
 
         // ---------- 预警 ----------
         SmallTitle("预警", insideMargin = SectionTitle)
@@ -498,7 +501,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(8.dp))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.dp + bottomPadding))
     }
 
     // 时间面板常驻 + show 开关：收起动画要它一直在场才播得出来（P7 的教训）。

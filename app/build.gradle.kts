@@ -27,10 +27,10 @@ android {
         // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 8 → 9 → 10 → 11 → 12：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
-        versionCode = 12
-        // beta-2.11：顶栏折叠三件套、底栏悬浮胶囊、按钮常驻位置按 NexioUI / SoftGlass 规范收口。
-        versionName = "beta-2.11"
+        // 8 → 9 → 10 → 11 → 12 → 13：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
+        versionCode = 13
+        // beta-2.12：顶栏补 ProgressiveBlurTopBar 渐进模糊；内容铺满全屏让底栏玻璃透出真实界面。
+        versionName = "beta-2.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

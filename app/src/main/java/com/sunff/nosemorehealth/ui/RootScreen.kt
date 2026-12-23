@@ -9,15 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,6 +37,7 @@ import com.haooz.nexioui.icon.extended.Settings
 import com.haooz.nexioui.icon.extended.Contacts
 import com.haooz.nexioui.bottombar.BottomBar
 import com.haooz.nexioui.bottombar.BottomBarItem
+import com.haooz.nexioui.progressiveblurtopbar.ProgressiveBlurTopBar
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.scaffold.Scaffold
@@ -189,32 +185,41 @@ fun RootScreen(rescueTicket: Int = 0) {
 
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
         val material = rememberTopBarMaterialState(scrollBehavior)
-        val layoutDirection = LocalLayoutDirection.current
+        // 顶栏（含状态栏）的展开高度，作为渐进模糊条高度与各页内容起点。
+        val topPadding = topBarContentTopPadding(scrollBehavior)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = NexioTheme.colorScheme.surface,
             topBar = {
-                CollapsibleTopAppBar(
-                    title = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
-                    largeTitle = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
-                    scrollBehavior = scrollBehavior,
-                    materialState = material,
-                    titleStartAligned = isTabletWidth(),
-                    // 首页没有返回键，「换一段」是动作按钮，按手册 §1 / §5.4 放 endAction；
-                    // backdropAlpha / shadowAlpha 原样透传，顶栏收起时按钮才会一起变淡。
-                    endAction = { backdropAlpha, shadowAlpha ->
-                        if (currentTab == Tab.HOME) {
-                            IconButton(
-                                onClick = { profileSheet = true },
-                                backdrop = backdrop,
-                                icon = NexioIcons.Contacts,
-                                contentDescription = "换一段",
-                                backdropAlpha = backdropAlpha,
-                                shadowAlpha = shadowAlpha
-                            )
+                // CollapsibleTopAppBar 只画标题和按钮，模糊来自 ProgressiveBlurTopBar（§10.6）；
+                // gallery 的 MaterialPhone 也是这一对组合。糊层在录制层之外，采的是下方滚动内容。
+                ProgressiveBlurTopBar(
+                    backdrop = backdrop,
+                    height = topPadding,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    CollapsibleTopAppBar(
+                        title = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
+                        largeTitle = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
+                        scrollBehavior = scrollBehavior,
+                        materialState = material,
+                        titleStartAligned = isTabletWidth(),
+                        // 首页没有返回键，「换一段」是动作按钮，按手册 §1 / §5.4 放 endAction；
+                        // backdropAlpha / shadowAlpha 原样透传，顶栏收起时按钮才会一起变淡。
+                        endAction = { backdropAlpha, shadowAlpha ->
+                            if (currentTab == Tab.HOME) {
+                                IconButton(
+                                    onClick = { profileSheet = true },
+                                    backdrop = backdrop,
+                                    icon = NexioIcons.Contacts,
+                                    contentDescription = "换一段",
+                                    backdropAlpha = backdropAlpha,
+                                    shadowAlpha = shadowAlpha
+                                )
+                            }
                         }
-                    }
-                )
+                    )
+                }
             },
             bottomBar = {
                 Column {
@@ -249,7 +254,9 @@ fun RootScreen(rescueTicket: Int = 0) {
             },
             snackbarHost = { NexioSnackbar(snackbar) }
         ) { inner ->
-            val topPadding = topBarContentTopPadding(scrollBehavior)
+            // 内容铺满整屏（含顶栏和底栏背后），顶栏糊层与底栏胶囊才采得到真实内容；
+            // 顶栏 / 底栏各自需要的留白由各页滚动内容的首尾 Spacer 承担。
+            val bottomPadding = inner.calculateBottomPadding()
             Box(Modifier.fillMaxSize()) {
             // 录制层只包页面内容：顶栏、底栏、弹层、分段控件都是它的兄弟，玻璃才不会采到自己。
             Box(
@@ -257,22 +264,14 @@ fun RootScreen(rescueTicket: Int = 0) {
                     .fillMaxSize()
                     .layerBackdrop(backdrop, alwaysRecord = true)
             ) {
+                // 采样层的空隙必须是不透明页面底，否则玻璃着色器在透明像素上糊成灰雾。
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
-                // 顶部让位走折叠顶栏三件套的 topBarContentTopPadding（§10.5 / §13.1），
-                // 折叠/展开时与顶栏同步；其余 insets 消费 Scaffold 给的 padding。
                 Box(
                     Modifier
                         .fillMaxSize()
                         // 顶栏折叠由 SharedScrollBehavior.nestedScrollConnection 驱动；
                         // scrollEdge 只上报边缘状态，不接这一条，顶栏就永远不折叠。
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .padding(
-                            top = topPadding,
-                            bottom = inner.calculateBottomPadding(),
-                            start = inner.calculateStartPadding(layoutDirection),
-                            end = inner.calculateEndPadding(layoutDirection)
-                        )
-                        .consumeWindowInsets(inner)
                         .clipToBounds()
                 ) {
                 when (currentTab) {
@@ -284,6 +283,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                         backdrop = backdrop,
                         scrollState = homeScroll,
                         scrollBehavior = scrollBehavior,
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding,
                         showRelapse = relapseSheet,
                         onRelapseSheetChange = { relapseSheet = it }
                     )
@@ -295,12 +296,16 @@ fun RootScreen(rescueTicket: Int = 0) {
                         statsTab = statsTab,
                         onStatsTabChange = { statsTab = it },
                         scrollBehavior = scrollBehavior,
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding,
                         onOutOfWindow = { snackbar = "只能改最近 3 天" }
                     )
 
                     Tab.JOURNAL -> JournalScreen(
                         scrollState = journalScroll,
-                        scrollBehavior = scrollBehavior
+                        scrollBehavior = scrollBehavior,
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding
                     )
 
                     Tab.SETTINGS -> SettingsScreen(
@@ -310,7 +315,9 @@ fun RootScreen(rescueTicket: Int = 0) {
                         },
                         backdrop = backdrop,
                         scrollState = settingsScroll,
-                        scrollBehavior = scrollBehavior
+                        scrollBehavior = scrollBehavior,
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding
                     )
                 }
                 }

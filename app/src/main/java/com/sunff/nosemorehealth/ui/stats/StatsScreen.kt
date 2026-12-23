@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.icon.extended.ChevronForward
@@ -72,6 +73,8 @@ fun StatsScreen(
     statsTab: Int = 0,
     onStatsTabChange: (Int) -> Unit = {},
     scrollBehavior: SharedScrollBehavior? = null,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
     onOutOfWindow: () -> Unit = {}
 ) {
     val vm: StatsViewModel = viewModel()
@@ -90,7 +93,7 @@ fun StatsScreen(
     ) {
         // 给录制层外、顶栏下的「画像 / 记录」分段控件让位：
         // 控件高度取库内默认 42dp，下方再留 8dp 间距（§6.4）。
-        Spacer(Modifier.height(SegmentedControlDefaults.ContainerHeight + 8.dp))
+        Spacer(Modifier.height(topPadding + SegmentedControlDefaults.ContainerHeight + 8.dp))
 
         when (statsTab) {
             0 -> {
@@ -112,7 +115,7 @@ fun StatsScreen(
                 onOutOfWindow = onOutOfWindow
             )
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(28.dp + bottomPadding))
     }
 
     RelapseTimeSheet(

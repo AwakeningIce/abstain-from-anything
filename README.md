@@ -15,6 +15,23 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.12（本机测试线：顶栏渐进模糊与底栏玻璃透传，暂不推送）
+
+`versionCode 13` / `versionName beta-2.12`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **顶栏模糊回来**：`CollapsibleTopAppBar` 本身只画标题与按钮，模糊由 `ProgressiveBlurTopBar`
+  提供（§10.6，gallery `MaterialPhone` 配方）。`RootScreen`、`ProfileDetailScreen` 均把顶栏包进
+  `ProgressiveBlurTopBar(backdrop = backdrop, height = topBarContentTopPadding(scrollBehavior))`，
+  糊层与录制层是兄弟，滚动内容经过顶栏时会被渐进糊化。
+- **底栏真正透过界面**：删掉内容 Box 的 `bottom = inner.calculateBottomPadding()` 与外层 top padding，
+  录制层铺满整屏（含顶栏、底栏背后），让滚动内容从玻璃胶囊底下经过；顶栏与底栏各自需要的留白
+  改由四页滚动内容首尾的 `topPadding` / `bottomPadding` 承担，`bottomPadding` 直接取 Scaffold 的
+  `inner.calculateBottomPadding()`（已含首页常驻主操作与手势条）。采样层空隙仍保留不透明页面底，
+  避免玻璃着色器在透明像素上糊成灰雾。
+- **验证**：`:app:assembleRelease` 与 87 项单测通过；host GPU 模拟器上滚动设置页可见顶栏糊化卡片、
+  底栏胶囊透出背后卡片与文字，统计 / 日志页无回归。
+
 ## beta-2.11（本机测试线：顶栏 / 底栏 / 按钮位置严格按手册收口，暂不推送）
 
 在 beta-2.10 之上按 **NexioUI 0.1.13 + SoftGlass 0.1.11** 手册与 gallery 示例修正顶栏、底栏、
@@ -343,14 +360,14 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 12 / beta-2.11（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 13 / beta-2.12（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（beta-2.08）及本机 beta-2.11 都直接走 JitPack，clone 下来就能编。**
+**当前 `main`（beta-2.08）及本机 beta-2.12 都直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 
