@@ -34,11 +34,14 @@ sealed interface UpdateCheck {
     /** 已经是最新。`version` 是远端那个版本号，用来让用户看见"确实查过了"。 */
     data class UpToDate(val version: String) : UpdateCheck
 
-    /** 当前是测试包：能查、能看见远端版本，但不引导安装 —— 测试包不参与更新。 */
-    data class BetaChannel(val latest: String) : UpdateCheck
+    /** 当前与远端属于不同版本线：能看见远端版本，但不引导跨线切换。 */
+    data class OtherLine(val latest: String) : UpdateCheck
 
     data class Failed(val message: String) : UpdateCheck
 }
+
+/** 远端版本与当前版本的关系，由 [Updates.compareVersions] 判定。 */
+enum class VersionRelation { SAME, OTHER_LINE, REMOTE_NEWER, REMOTE_OLDER }
 
 /**
  * 应用内更新：只认 GitHub Releases 的**最新正式版**。
@@ -71,31 +74,34 @@ object Updates {
                 return@runCatching UpdateCheck.Failed("最新发布是预发布版，先不提醒")
             }
             val tag = json.optString("tag_name").removePrefix("v")
-            val remote = parseVersion(tag) ?: return@runCatching UpdateCheck.Failed("版本号看不懂：$tag")
+            val mine = currentVersion()
+            // 先判关系：同 tag、旧版或跨版本线都不需要 APK 附件，更不该把"已经是最新"报成出错。
+            when (compareVersions(tag, mine)) {
+                VersionRelation.SAME, VersionRelation.REMOTE_OLDER -> UpdateCheck.UpToDate(tag)
+                VersionRelation.OTHER_LINE -> UpdateCheck.OtherLine(tag)
+                VersionRelation.REMOTE_NEWER -> {
+                    val remote = parseVersion(tag)
+                        ?: return@runCatching UpdateCheck.Failed("版本号看不懂：$tag")
+                    val asset = json.optJSONArray("assets")
+                        ?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }
+                        ?.firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
+                        ?: return@runCatching UpdateCheck.Failed("这一版没有 APK 附件")
 
-            val asset = json.optJSONArray("assets")
-                ?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }
-                ?.firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
-                ?: return@runCatching UpdateCheck.Failed("这一版没有 APK 附件")
-
-            val info = UpdateInfo(
-                version = tag,
-                url = asset.optString("browser_download_url"),
-                size = asset.optLong("size"),
-                sha256 = asset.optString("digest")
-                    .removePrefix("sha256:")
-                    .takeIf { it.length == 64 }
-                    ?.lowercase(Locale.ROOT),
-                notes = json.optString("body")
-            )
-
-            val mine = parseVersion(currentVersion())
-            when {
-                // 测试包的版本号不是 x.y.z，没法跟正式版排先后；照样把远端版本告诉他，
-                // 但不给安装按钮 —— 让 beta 用户"降级"回正式版不是更新。
-                mine == null -> UpdateCheck.BetaChannel(info.version)
-                isNewer(remote, mine) -> UpdateCheck.Available(info)
-                else -> UpdateCheck.UpToDate(info.version)
+                    val info = UpdateInfo(
+                        version = tag,
+                        url = asset.optString("browser_download_url"),
+                        size = asset.optLong("size"),
+                        sha256 = asset.optString("digest")
+                            .removePrefix("sha256:")
+                            .takeIf { it.length == 64 }
+                            ?.lowercase(Locale.ROOT),
+                        notes = json.optString("body")
+                    )
+                    val local = parseVersion(mine)
+                        ?: return@runCatching UpdateCheck.OtherLine(tag)
+                    if (isNewer(remote, local)) UpdateCheck.Available(info)
+                    else UpdateCheck.UpToDate(tag)
+                }
             }
         }.getOrElse { e ->
             UpdateCheck.Failed(describe(e))
@@ -215,6 +221,28 @@ object Updates {
         }
         return false
     }
+
+    /**
+     * 判断远端 tag 与当前版本的关系。
+     *
+     * 同 tag 一律算「已是最新」——`re-0.1.9` 这类非 `x.y.z` 的正式版本线，
+     * 只要远端发布的正是它，就不该再被当成无法比较的版本报错或提示测试包。
+     * 只有两边都能解析成 `x.y.z` 时才排先后；一边能解析一边不能则属于不同版本线。
+     */
+    fun compareVersions(remoteTag: String, currentTag: String): VersionRelation {
+        val remote = remoteTag.removePrefix("v")
+        val current = currentTag.removePrefix("v")
+        if (remote == current) return VersionRelation.SAME
+        val remoteNums = parseVersion(remote)
+        val currentNums = parseVersion(current)
+        if (remoteNums == null || currentNums == null) return VersionRelation.OTHER_LINE
+        return if (isNewer(remoteNums, currentNums)) VersionRelation.REMOTE_NEWER
+        else VersionRelation.REMOTE_OLDER
+    }
+
+    /** 显示用：数字版补 `v`，`re-0.1.9` 这类保持原样，避免出现 `v re-0.1.9`。 */
+    fun displayTag(raw: String): String =
+        if (parseVersion(raw) != null) "v$raw" else raw
 
     /** `v1.5.0` / `1.5` → `[1, 5, 0]`；`beta-2.04` / `re-0.1.9` 这类返回 null。 */
     fun parseVersion(raw: String): List<Int>? {

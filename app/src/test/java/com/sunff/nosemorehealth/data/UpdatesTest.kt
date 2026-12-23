@@ -51,4 +51,24 @@ class UpdatesTest {
         assertNull(Updates.parseVersion("1.5.0.1"))
         assertNull(Updates.parseVersion("1.x.0"))
     }
+
+    @Test
+    fun `远端与当前同 tag 一律算已是最新`() {
+        assertEquals(VersionRelation.SAME, Updates.compareVersions("re-0.1.9", "re-0.1.9"))
+        assertEquals(VersionRelation.SAME, Updates.compareVersions("v1.6.0", "1.6.0"))
+    }
+
+    @Test
+    fun `只有两边都是纯数字版本才排先后`() {
+        assertEquals(VersionRelation.REMOTE_NEWER, Updates.compareVersions("1.7.0", "1.6.0"))
+        assertEquals(VersionRelation.REMOTE_OLDER, Updates.compareVersions("1.5.0", "1.6.0"))
+        assertEquals(VersionRelation.OTHER_LINE, Updates.compareVersions("1.6.0", "re-0.1.9"))
+        assertEquals(VersionRelation.OTHER_LINE, Updates.compareVersions("re-0.1.9", "1.6.0"))
+    }
+
+    @Test
+    fun `显示版本号时只给数字版补 v 前缀`() {
+        assertEquals("v1.6.0", Updates.displayTag("1.6.0"))
+        assertEquals("re-0.1.9", Updates.displayTag("re-0.1.9"))
+    }
 }

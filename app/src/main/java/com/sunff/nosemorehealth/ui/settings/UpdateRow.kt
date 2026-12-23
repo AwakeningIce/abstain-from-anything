@@ -52,9 +52,9 @@ fun UpdateRow(backdrop: GlassBackdrop? = null) {
 private fun summaryOf(state: UpdateUi, percent: Int): String = when (state) {
     UpdateUi.Idle -> "当前 ${Updates.currentVersion()}"
     UpdateUi.Checking -> "正在查 GitHub 上的最新发布…"
-    is UpdateUi.UpToDate -> "已是最新（远端 v${state.version}）"
-    is UpdateUi.Beta -> "测试包 · 远端正式版 v${state.latest}"
-    is UpdateUi.Available -> "有新版本 v${state.info.version}，点开更新"
+    is UpdateUi.UpToDate -> "已是最新（远端 ${Updates.displayTag(state.version)}）"
+    is UpdateUi.OtherLine -> "当前 ${Updates.currentVersion()} · 远端 ${Updates.displayTag(state.latest)}"
+    is UpdateUi.Available -> "有新版本 ${Updates.displayTag(state.info.version)}，点开更新"
     is UpdateUi.Downloading -> "正在下载 ${state.version}，$percent%"
     is UpdateUi.Ready -> "下载完成，点开安装"
     is UpdateUi.Error ->

@@ -31,17 +31,19 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
      启动时抛 `IllegalAccessError`，这条不能碰。
   2. 打开 `isShrinkResources = true`。
   3. `ui-tooling-preview` 由 `implementation` 移到 `debugImplementation`，不进 release 依赖图。
-- **顺手修掉一个升级误判**：`Updates.parseVersion` 以前会剥掉 `re-` 前缀把 `re-0.1.9` 当成
-  `0.1.9`，于是「检查更新」会把用户往 `v1.6.0` 推（而 `versionCode 31 > 8`，系统还会拒装成降级）。
-  现在只认以数字开头的版本号，`re-` / `beta-` 一律识别为测试线，只报远端版本、不引导降级，并补了单测。
-- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+- **检查更新对齐正式包定位**：`Updates.parseVersion` 以前会剥掉 `re-` 前缀把 `re-0.1.9` 当成
+  `0.1.9`，于是「检查更新」会把用户往旧版 `v1.6.0` 推；随后收紧解析又把 `re-` 归进
+  `BetaChannel`，弹窗写「这是测试包」——两处都不对。现在 `Updates.compareVersions` 先按 tag 判等：
+  `re-0.1.9` 与远端同 tag 直接报「已经是最新」，跨版本线才用中性的「版本线不同」，
+  不再出现「测试包」字样；只有两边都是纯数字版本才排先后。补了 3 条单测（共 90 项）。
+- **验证**：`:app:testDebugUnitTest`（90 项全绿）、`:app:assembleRelease` 通过；
   `apksigner verify` 确认签名证书指纹与 v1.6.0 一致；host GPU 模拟器逐页冒烟——首页 / 统计 / 日志 /
   设置、搜索展开与收起、二级设置页、检查更新弹窗、开档、破戒时间轮盘，均无 `IllegalAccessError` /
   `NoClassDefFoundError` / shader / Fatal 错误。
 - **产物**：`dist/abstain-from-anything-re-0.1.9.apk`（5,231,548 字节，
-  sha256 `532e3c9e2b3d3e31da1bcd5448f92ee02ee9e4c157ff55c6373b1ed44cf09525`）。
-  已推送 `origin/main`；GitHub Releases 里以 pre-release 附带同一份 APK，
-  正式版 `/releases/latest` 仍保持 `v1.6.0`，应用内更新不受影响。
+  sha256 `f4ad92bbb6675ebf98296ed42dca12f951feb5142f8edd9e1030161d6f16ffce`）。
+  已推送 `origin/main`；GitHub Releases 上 `re-0.1.9` 是正式发布（已设为 latest）并附带同一份 APK，
+  应用内「检查更新」显示「已经是最新」。
 
 ## beta-2.23（本机测试线：消除统计页顶部空帧、恢复记录页回弹，后随 re-0.1.9 推送）
 
@@ -325,18 +327,18 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 | 装法 | 怎么做 | 代价 |
 |---|---|---|
-| 用 Releases 里的正式包 | 下载 `abstain-from-anything-1.6.0.apk` | 快；签名在我手上，新版能在应用内自查自装 |
-| 用最新预发布包 | 下载 `re-0.1.9` 的 pre-release 附件 `abstain-from-anything-re-0.1.9.apk` | 体积减 43%、含 NexioUI 重构与全部修正；测试线，不参与应用内更新 |
+| 用 Releases 里的正式包 | 下载 `abstain-from-anything-re-0.1.9.apk`（`/releases/latest`） | 快；签名在我手上，新版能在应用内自查自装 |
+| 用旧正式包 | 下载 `abstain-from-anything-1.6.0.apk` | miuix 版，体积大 75%，不含后续修正 |
 | 自己构建并签名 | 见 [自己打包和签名](#自己打包和签名) | 麻烦一次；签名在你手上，更新不看任何人 |
 
 ### 这个包是什么
 
-**当前 `main` 是 `re-0.1.9`（`versionCode 31`），5,231,548 字节（约 5.0 MiB）**，
-sha256 `532e3c9e2b3d3e31da1bcd5448f92ee02ee9e4c157ff55c6373b1ed44cf09525`，
-签名证书指纹与下面的 1.6.0 完全相同，可以直接盖装。它是 pre-release，不占 `/releases/latest`，
-所以应用内「检查更新」仍指向正式版 `v1.6.0`，不会把 `re-0.1.9` 用户往旧版推。
+**当前正式包是 `re-0.1.9`（`versionCode 31`），5,231,548 字节（约 5.0 MiB）**，
+sha256 `f4ad92bbb6675ebf98296ed42dca12f951feb5142f8edd9e1030161d6f16ffce`，
+签名证书指纹与下面的 1.6.0 完全相同，可以直接盖装。它是 `/releases/latest` 指向的正式版，
+应用内「检查更新」会显示「已经是最新」，不会再写成测试包或往旧版推。
 
-**最新正式版仍是 1.6.0**：
+**上一代正式版是 1.6.0**：
 
 - **1.6.0**（`versionCode 8`），构建自 tag `v1.6.0`（代码即该 tag 指向的树），工作树干净，没有本地改动。
 - **Android 13 及以上**（`minSdk 33`，`targetSdk 37`）。这一版把最低版本从 Android 8.0 抬到了 13，
@@ -382,7 +384,7 @@ sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 同一个签名的新版本可以直接盖装，数据保留：`adb install -r`，或者点开 APK 装。
 
 **beta-2.05 起可以在应用里更新**：设置 →「检查更新」，弹窗会告诉你四种结论之一——有新版本 /
-已是最新 / 当前是测试包（能查到远端正式版，但不引导降级）/ 没查成（断网、被墙、匿名额度用完）。
+已是最新 / 版本线不同（能查到远端版本，但不引导跨线切换）/ 没查成（断网、被墙、匿名额度用完）。
 有新版本时点「下载更新」，进度条在弹窗里走；收起弹窗，进度留在设置那一行上继续，
 再点开还是同一条进度。下完点「安装」，交给系统安装器。
 
@@ -392,10 +394,9 @@ sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 
 **从 v1.5.0 升到 1.6.0 没有额外条件**：`minSdk` 没变，签名没变，能直接盖装。
 
-**手上如果是 beta-2.07 或 re-0.1.9，得手动装这一次。** 测试线的版本号不是 `x.y.z`，
-没法跟正式版排先后，应用内只告诉你"远端正式版是 1.6.0、你现在是测试包"，不给安装按钮——
-把测试线用户推回正式版这件事该你自己决定，不该是弹窗里一个手滑就点的按钮。
-下载 APK 盖上就行（`versionCode` 31 > 8，签名没变）；从正式版往后，应用内更新照常。
+**从 v1.6.0 升到 re-0.1.9 得手动装这一次。** `re-0.1.9` 不是 `x.y.z`，没法跟 `1.6.0` 排先后，
+应用内只告诉你"版本线不同"、不给自动切换按钮——跨线换版该你自己决定，不该是弹窗里一个手滑就点的按钮。
+下载 APK 盖上就行（`versionCode` 31 > 8，签名没变）；从 `re-0.1.9` 往后，应用内更新照常。
 
 **从 v1.1.2 升到 v1.5.0 多一道条件：设备得是 Android 13 及以上。** 包本身能盖装（签名没变），
 但系统会以 `INSTALL_FAILED_OLDER_SDK` 拒绝——这不是签名的问题，是这一版抬了最低版本。

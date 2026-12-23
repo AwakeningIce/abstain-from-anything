@@ -80,19 +80,20 @@ fun UpdateDialog(
                 is UpdateUi.UpToDate -> {
                     Headline("已经是最新")
                     Spacer(Modifier.height(8.dp))
-                    Note("远端最新是 v${s.version}，你手上是 ${Updates.currentVersion()}。")
+                    Note("远端最新是 ${Updates.displayTag(s.version)}，你手上是 ${Updates.currentVersion()}。")
                     Actions {
                         PrimaryButton("知道了", onDismiss)
                     }
                 }
 
-                is UpdateUi.Beta -> {
-                    Headline("这是测试包")
+                is UpdateUi.OtherLine -> {
+                    Headline("版本线不同")
                     Spacer(Modifier.height(8.dp))
-                    // 说清"为什么这里没有更新按钮"：测试包的版本号跟正式版排不出先后，
-                    // 而且 beta 的 versionCode 比正式版高，硬装正式版会被系统判成降级。
+                    // 说清"为什么这里没有更新按钮"：两边的版本号排不出先后，
+                    // 跨线切换该由用户自己决定，不该是弹窗里一个手滑就点的按钮。
                     Note(
-                        "远端正式版是 v${s.latest}。测试包不参与更新，所以这里不提示升级。"
+                        "远端最新是 ${Updates.displayTag(s.latest)}，你手上是 ${Updates.currentVersion()}。" +
+                            "两条版本线不混排，这里不提示切换。"
                     )
                     Actions {
                         PrimaryButton("知道了", onDismiss)
@@ -100,7 +101,7 @@ fun UpdateDialog(
                 }
 
                 is UpdateUi.Available -> {
-                    Headline("有新版本 v${s.info.version}")
+                    Headline("有新版本 ${Updates.displayTag(s.info.version)}")
                     Spacer(Modifier.height(6.dp))
                     Note(
                         "${megabytes(s.info.size)} · 你手上是 ${Updates.currentVersion()}" +
@@ -128,7 +129,7 @@ fun UpdateDialog(
                 }
 
                 is UpdateUi.Downloading -> {
-                    Headline("正在下载 v${s.version}")
+                    Headline("正在下载 ${Updates.displayTag(s.version)}")
                     Spacer(Modifier.height(14.dp))
                     LinearProgressIndicator(
                         progress = percent / 100f,

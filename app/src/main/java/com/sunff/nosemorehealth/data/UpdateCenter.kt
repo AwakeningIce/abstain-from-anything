@@ -15,8 +15,8 @@ sealed interface UpdateUi {
     data object Checking : UpdateUi
     data class UpToDate(val version: String) : UpdateUi
 
-    /** 测试包：能查出远端是哪个版本，但不给装 —— 让测试用户"降级"不是更新。 */
-    data class Beta(val latest: String) : UpdateUi
+    /** 不同版本线：能查出远端是哪个版本，但不引导跨线切换。 */
+    data class OtherLine(val latest: String) : UpdateUi
     data class Available(val info: UpdateInfo) : UpdateUi
 
     /** 带上版本号：面板要能写「正在下载 v9.9.9」，而不是干巴巴一句「正在下载」。 */
@@ -58,7 +58,7 @@ object UpdateCenter {
             _state.value = when (val r = Updates.check()) {
                 is UpdateCheck.Available -> UpdateUi.Available(r.info)
                 is UpdateCheck.UpToDate -> UpdateUi.UpToDate(r.version)
-                is UpdateCheck.BetaChannel -> UpdateUi.Beta(r.latest)
+                is UpdateCheck.OtherLine -> UpdateUi.OtherLine(r.latest)
                 is UpdateCheck.Failed -> UpdateUi.Error(r.message)
             }
         }
