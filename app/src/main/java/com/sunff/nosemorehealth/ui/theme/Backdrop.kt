@@ -12,6 +12,8 @@ import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
+import com.haooz.softglass.melt.GlassMeltConfig
+import com.haooz.softglass.melt.GlassMeltGroup
 
 /**
  * 整页唯一的玻璃采样层，由 RootScreen 的 Scaffold 创建并下发。
@@ -21,6 +23,20 @@ import com.haooz.softglass.backdrop.GlassBackdrop
  * 都从这一个 Local 取同一份引用。
  */
 val LocalPageBackdrop = compositionLocalOf<GlassBackdrop?> { null }
+
+/**
+ * SoftGlass 0.1.11（及 0.1.12）的融球 AGSL 在 `glassMeltedLook`/`glassSelfLook` 两个
+ * `GlassLook` 结构体之间用了三元表达式，Android Skia 拒绝编译该 shader，玻璃靠近时
+ * 会出现黑块与撕裂。这里用组件库公开的 `GlassMeltGroup(config = GlassMeltConfig(enabled = false))`
+ * 关闭子树融球邻接入链，保留柔光玻璃、按压高光、渐进模糊与折射，不改组件库文件。
+ *
+ * 组件库内部（NexioNavStack / DialogLayout / PopupHost）会各自新建默认融球组，
+ * 因此二级页与弹层的内容 lambda 也要各自包一层，才能覆盖它们的 LocalGlassMeltRegistry。
+ */
+@Composable
+fun NoMelt(content: @Composable () -> Unit) {
+    GlassMeltGroup(config = GlassMeltConfig(enabled = false), content = content)
+}
 
 @Composable
 fun requirePageBackdrop(): GlassBackdrop =

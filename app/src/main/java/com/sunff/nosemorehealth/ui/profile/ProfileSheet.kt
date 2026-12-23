@@ -49,6 +49,7 @@ import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.domain.SubTag
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
+import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.Instant
 import java.time.ZoneId
@@ -121,6 +122,7 @@ fun ProfileSheet(
             )
         }
     ) {
+        NoMelt {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -234,6 +236,7 @@ fun ProfileSheet(
 
             Spacer(Modifier.height(28.dp))
         }
+        }
     }
 }
 
@@ -342,6 +345,7 @@ fun StartProfileSheet(
             )
         }
     ) {
+        NoMelt {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -471,6 +475,7 @@ fun StartProfileSheet(
             )
             Spacer(Modifier.height(28.dp))
         }
+        }
     }
 }
 
@@ -503,6 +508,7 @@ fun EndProfileDialog(
         summary = "结束不是删除。这一段会永久留在档案列表里，没达成的标「未成功」，" +
             "达成过的仍写「已达成」，记录和链都还在。"
     ) {
+        NoMelt {
         Column(Modifier.fillMaxWidth()) {
             TextField(
                 value = reason,
@@ -535,6 +541,7 @@ fun EndProfileDialog(
                     NexioText("结束", style = NexioTheme.textStyles.button)
                 }
             }
+        }
         }
     }
 }

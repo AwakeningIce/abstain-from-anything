@@ -57,7 +57,9 @@ import com.haooz.nexioui.icon.extended.Close
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.numberpicker.NumberPicker
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
+import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.scrolledge.scrollEdge
+import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.switch.Switch
 import com.haooz.nexioui.text.NexioText
@@ -76,6 +78,7 @@ import com.sunff.nosemorehealth.domain.Quotes
 import com.sunff.nosemorehealth.domain.ReminderPlanner
 import com.sunff.nosemorehealth.domain.RiskWindow
 import com.sunff.nosemorehealth.ui.AppViewModel
+import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import kotlinx.coroutines.launch
 
@@ -160,6 +163,8 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(scrollState)
             .scrollEdge(scrollState, scrollBehavior)
+            .overScrollVertical()
+            .scrollEndHaptic()
             .padding(horizontal = PageHorizontalPadding)
     ) {
         // 大标题下面留一口气：0 的话展开态「设置」两个字几乎是贴着「预警」的。
@@ -687,6 +692,7 @@ private fun TimeSheet(
             )
         }
     ) {
+        NoMelt {
         Column(Modifier.fillMaxWidth().padding(top = 66.dp).padding(horizontal = 16.dp).navigationBarsPadding()) {
             NexioText(
                 "只有样本不足时才会用到这里的时间。",
@@ -722,6 +728,7 @@ private fun TimeSheet(
             }
 
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 }

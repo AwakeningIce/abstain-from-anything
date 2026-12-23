@@ -49,9 +49,11 @@ import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.navstack.LocalContentFrozen
 import com.haooz.nexioui.navstack.LocalPageVisible
+import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.progressindicator.LinearProgressIndicator
+import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.progressindicator.ProgressIndicatorDefaults
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.text.NexioText
@@ -549,6 +551,8 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .overScrollVertical()
+            .scrollEndHaptic()
     ) {
         Spacer(Modifier.height(56.dp))
         Kicker("先算一笔账")
@@ -625,7 +629,9 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .overScrollVertical()
+            .scrollEndHaptic(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -718,6 +724,8 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .overScrollVertical()
+            .scrollEndHaptic()
     ) {
         Spacer(Modifier.height(64.dp))
         NexioText(

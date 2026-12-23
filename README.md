@@ -15,6 +15,33 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.14（本机测试线：弹簧回弹、融球渲染错误、gallery 切页动画，暂不推送）
+
+`versionCode 15` / `versionName beta-2.14`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **页面上下回弹**：按 NexioUI 手册 §10.7，四页滚动容器统一挂
+  `.verticalScroll(scrollState).scrollEdge(scrollState, scrollBehavior).overScrollVertical().scrollEndHaptic()`，
+  引导页、救援页与档案详情页的滚动容器同样补齐；`scrollEdge` 必须挂在滚动容器本身，
+  越界位移上报 `scrollBehavior.edge`，顶栏折叠由当前页的 `nestedScroll(scrollBehavior.nestedScrollConnection)`
+  接住余量。实测顶部下拉越界 629px 后弹簧回落归零，无双重回弹。
+- **融球渲染错误**：根因是 SoftGlass 0.1.11（及 0.1.12）融球 AGSL 在 `GlassLook` 结构体上用了
+  三元表达式，Android Skia 编译失败（`ERROR: 0:812: '?:' : ternary operator is not allowed for structures or arrays`），
+  表现为主操作按压、玻璃靠近时的黑块与撕裂。不改组件库文件，改用公开 API
+  `GlassMeltGroup(config = GlassMeltConfig(enabled = false))` 封装 `NoMelt`，
+  在主界面（含弹层）与 `NexioNavStack` 二级页内容 lambda 各包一层，覆盖库内自带融球组；
+  柔光玻璃、按压高光、渐进模糊与折射全部保留，**融球邻接入链因库缺陷关闭**。
+- **页面切换动画**：主 tab 改为 gallery `GalleryApp.kt` 的标准写法——四页横向平铺，
+  `pageSpring`（`DampingRatioNoBouncy` / `StiffnessMediumLow` / `visibilityThreshold 0.0005f`）
+  驱动 `Animatable` 与 `offset`，切页只做位移；非当前页不接折叠嵌套滚动，也不重建录制层，
+  规避 `HorizontalPager` 在 `layerBackdrop` 内的 RenderNode 递归崩溃。二级页继续走
+  `NexioNavStack` 默认转场（600/320ms、黑幕 42%、下层视差 24%）。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器逐页验收回弹中间帧、切页横移中间帧、主操作与弹层、二级页转场，
+  全场景无 `Shader compilation error` / `Fatal signal`。签名包
+  `dist/abstain-from-anything-beta-2.14.apk`（13,107,392 字节，
+  sha256 `a7837c9451208e01e6b813fb3b19f313acfa2a1599ee7283087ec6c69ec13279`）。
+
 ## beta-2.13（本机测试线：页面栈转场、融球隔离、卡片与文字排版，暂不推送）
 
 `versionCode 14` / `versionName beta-2.13`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -379,14 +406,14 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 14 / beta-2.13（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 15 / beta-2.14（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（beta-2.08）及本机 beta-2.13 都直接走 JitPack，clone 下来就能编。**
+**当前 `main`（beta-2.08）及本机 beta-2.14 都直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 

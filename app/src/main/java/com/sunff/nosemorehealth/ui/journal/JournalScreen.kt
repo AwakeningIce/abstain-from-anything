@@ -35,7 +35,9 @@ import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.divider.HorizontalDivider
+import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.scrolledge.scrollEdge
+import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.textfield.TextField
@@ -72,6 +74,8 @@ fun JournalScreen(
             .verticalScroll(scrollState)
             .heightIn(min = minContentHeight)
             .scrollEdge(scrollState, scrollBehavior)
+            .overScrollVertical()
+            .scrollEndHaptic()
             .padding(horizontal = PageHorizontalPadding)
     ) {
         Spacer(Modifier.height(AppCardSpacing + topPadding))

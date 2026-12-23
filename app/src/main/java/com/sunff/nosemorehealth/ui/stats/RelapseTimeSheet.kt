@@ -36,6 +36,7 @@ import com.haooz.softglass.backdrop.GlassBackdrop
 import com.sunff.nosemorehealth.data.RelapseEntity
 import com.sunff.nosemorehealth.domain.AmendWindow
 import com.sunff.nosemorehealth.domain.DayCut
+import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 
 private val WEEKDAYS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
@@ -148,6 +149,7 @@ fun RelapseTimeSheet(
             )
         }
     ) {
+        NoMelt {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -266,6 +268,7 @@ fun RelapseTimeSheet(
             }
 
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 }

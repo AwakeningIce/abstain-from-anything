@@ -31,6 +31,7 @@ import com.sunff.nosemorehealth.data.Graph
 import com.sunff.nosemorehealth.data.ImportReport
 import com.sunff.nosemorehealth.data.Importer
 import com.sunff.nosemorehealth.data.Snapshot
+import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -133,6 +134,7 @@ fun ImportBackupButton(
         title = if (plan?.hasLocalData == true) "作为只读历史导入" else "恢复这份备份",
         summary = plan?.snapshot?.countLabel
     ) {
+        NoMelt {
         if (plan != null) {
             ConfirmBody(
                 plan = plan,
@@ -158,6 +160,7 @@ fun ImportBackupButton(
                 }
             )
         }
+        }
     }
 
     OverlayDialog(
@@ -177,6 +180,7 @@ fun ImportBackupButton(
                 "欲望 ${it.urges} 条 · 日志 ${it.journals} 篇"
         }
     ) {
+        NoMelt {
         val r = report
         if (r != null) {
             Column(Modifier.fillMaxWidth()) {
@@ -209,6 +213,7 @@ fun ImportBackupButton(
                 }
             }
         }
+        }
     }
 
     OverlayDialog(
@@ -220,6 +225,7 @@ fun ImportBackupButton(
         title = "这个备份没有导入",
         summary = failure
     ) {
+        NoMelt {
         Column(Modifier.fillMaxWidth()) {
             DialogNote(
                 "库没有任何变化。链校验不通过通常意味着文件被改过、被截断，" +
@@ -233,6 +239,7 @@ fun ImportBackupButton(
             ) {
                 NexioText("知道了", style = NexioTheme.textStyles.button)
             }
+        }
         }
     }
 }

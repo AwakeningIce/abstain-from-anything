@@ -27,10 +27,10 @@ android {
         // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 8 → 9 → 10 → 11 → 12 → 13 → 14：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
-        versionCode = 14
-        // beta-2.13：二级页统一 NexioNavStack 页面栈（隔离融球注册表）；卡片与文字排版按手册收口。
-        versionName = "beta-2.13"
+        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
+        versionCode = 15
+        // beta-2.14：全页弹簧回弹、关闭有 Skia 兼容问题的融球接入链、主 tab 按 gallery 弹簧横移。
+        versionName = "beta-2.14"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -39,7 +44,9 @@ import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.divider.VerticalDivider
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
+import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.scrolledge.scrollEdge
+import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.theme.NexioTheme
@@ -88,6 +95,7 @@ fun HomeScreen(
     val stats = ui.stats
     val trusted = ui.chainIntact && !ui.clockTampered
 
+
     if (!ui.ready) {
         Box(modifier.fillMaxSize())
         return
@@ -99,6 +107,9 @@ fun HomeScreen(
             modifier = modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
+                .scrollEdge(scrollState, scrollBehavior)
+                .overScrollVertical()
+                .scrollEndHaptic()
                 .padding(horizontal = PageHorizontalPadding)
         ) {
             Spacer(Modifier.height(26.dp + topPadding))
@@ -126,12 +137,18 @@ fun HomeScreen(
         return
     }
 
+    Box(
+        modifier
+            .fillMaxSize()
+            .padding(horizontal = PageHorizontalPadding)
+    ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
             .scrollEdge(scrollState, scrollBehavior)
-            .padding(horizontal = PageHorizontalPadding)
+            .overScrollVertical()
+            .scrollEndHaptic()
     ) {
         Spacer(Modifier.height(18.dp + topPadding))
 
@@ -172,6 +189,7 @@ fun HomeScreen(
 
         // 主操作已固定在底栏上方常驻区（RootScreen.HomeBottomActions），不随内容滚动。
         Spacer(Modifier.height(24.dp + bottomPadding))
+    }
     }
 
     val profile = ui.profile

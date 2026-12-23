@@ -4,15 +4,20 @@ import android.Manifest
 import android.view.RoundedCorner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
@@ -20,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,10 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.icon.extended.Home
 import com.haooz.nexioui.icon.extended.GridView
@@ -78,6 +86,18 @@ import com.sunff.nosemorehealth.ui.settings.SettingsScreen
 import com.sunff.nosemorehealth.ui.stats.StatsScreen
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.NexioSnackbar
+import com.sunff.nosemorehealth.ui.theme.NoMelt
+import kotlin.math.roundToInt
+
+/**
+ * 主 tab 切页统一曲线，取自 NexioUI gallery `GalleryApp.kt` 的 `pageSpring`：
+ * 无回弹、中低刚度、亚像素阈值，避免「差一点突然跳到位」。
+ */
+private val pageSpring = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow,
+    visibilityThreshold = 0.0005f,
+)
 
 /** 四个页签。图标一律取 NexioIcons（库内 160+ 矢量，不自造）。 */
 private enum class Tab(
@@ -146,10 +166,14 @@ fun RootScreen(rescueTicket: Int = 0) {
     val activeStats by vm.activeStats.collectAsState()
     val homeUi by homeVm.ui.collectAsState()
 
-    // 直接切换页签，滚动状态都留在 RootScreen，切回来仍在原处。
-    // 这里不用 HorizontalPager：它在 layerBackdrop 录制层内会触发 HWUI RenderNode 树递归崩溃。
+    // 按 gallery GalleryApp.kt 的写法：四页横向平铺、只做位移，不做淡入淡出。
+    // 不用 HorizontalPager：它在 layerBackdrop 录制层内会触发 HWUI RenderNode 树递归崩溃。
     var tabIndex by rememberSaveable { mutableIntStateOf(Tab.HOME.ordinal) }
     val currentTab = Tab.entries[tabIndex]
+    val shift = remember { Animatable(tabIndex.toFloat()) }
+    LaunchedEffect(tabIndex) {
+        shift.animateTo(targetValue = tabIndex.toFloat(), animationSpec = pageSpring)
+    }
 
     var rescueSession by rememberSaveable { mutableIntStateOf(0) }
     var statsTab by rememberSaveable { mutableIntStateOf(0) }
@@ -219,6 +243,9 @@ fun RootScreen(rescueTicket: Int = 0) {
     Box(Modifier.fillMaxSize()) {
     // 主界面是常驻底座：二级页推入时由 MainLayerTransition 施加视差并冻结动效（§10.4）。
     MainLayerTransition(state = mainTransition) {
+    // SoftGlass 0.1.11 的融球 AGSL 在 Android Skia 上编译失败，按压靠近时出黑块与撕裂。
+    // 用组件库公开的 GlassMeltGroup 开关关闭子树融球邻接入链，保留柔光玻璃与模糊。
+    NoMelt {
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
         val material = rememberTopBarMaterialState(scrollBehavior)
         // 顶栏（含状态栏）的展开高度，作为渐进模糊条高度与各页内容起点。
@@ -302,60 +329,75 @@ fun RootScreen(rescueTicket: Int = 0) {
             ) {
                 // 采样层的空隙必须是不透明页面底，否则玻璃着色器在透明像素上糊成灰雾。
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        // 顶栏折叠由 SharedScrollBehavior.nestedScrollConnection 驱动；
-                        // scrollEdge 只上报边缘状态，不接这一条，顶栏就永远不折叠。
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .clipToBounds()
-                ) {
-                when (currentTab) {
-                    Tab.HOME -> HomeScreen(
-                        onOpenJournal = {
-                            tabIndex = Tab.JOURNAL.ordinal
-                        },
-                        onOpenProfiles = { profileSheet = true },
-                        backdrop = backdrop,
-                        scrollState = homeScroll,
-                        scrollBehavior = scrollBehavior,
-                        topPadding = topPadding,
-                        bottomPadding = bottomPadding,
-                        showRelapse = relapseSheet,
-                        onRelapseSheetChange = { relapseSheet = it }
-                    )
+                // gallery GalleryApp.kt 的标准主 tab 切换：四页横向平铺，切页只做位移，
+                // 用 Animatable + pageSpring 驱动，不淡入淡出、不重建录制层、不用 HorizontalPager。
+                BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+                    val pageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                    for (index in Tab.entries.indices) {
+                        key(index) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .offset {
+                                        IntOffset(((index - shift.value) * pageWidthPx).roundToInt(), 0)
+                                    }
+                                    // 顶栏折叠接的是当前页的嵌套滚动；非当前页不接，避免边缘状态串页。
+                                    .then(
+                                        if (index == tabIndex) {
+                                            Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                                        } else Modifier
+                                    )
+                            ) {
+                                val pageBehavior = if (index == tabIndex) scrollBehavior else null
+                                when (Tab.entries[index]) {
+                                    Tab.HOME -> HomeScreen(
+                                        onOpenJournal = {
+                                            tabIndex = Tab.JOURNAL.ordinal
+                                        },
+                                        onOpenProfiles = { profileSheet = true },
+                                        backdrop = backdrop,
+                                        scrollState = homeScroll,
+                                        scrollBehavior = pageBehavior,
+                                        topPadding = topPadding,
+                                        bottomPadding = bottomPadding,
+                                        showRelapse = relapseSheet,
+                                        onRelapseSheetChange = { relapseSheet = it }
+                                    )
 
-                    Tab.STATS -> StatsScreen(
-                        backdrop = backdrop,
-                        scrollState = statsScroll,
-                        timelineScrollState = statsTimelineScroll,
-                        statsTab = statsTab,
-                        onStatsTabChange = { statsTab = it },
-                        scrollBehavior = scrollBehavior,
-                        topPadding = topPadding,
-                        bottomPadding = bottomPadding,
-                        onOutOfWindow = { snackbar = "只能改最近 3 天" }
-                    )
+                                    Tab.STATS -> StatsScreen(
+                                        backdrop = backdrop,
+                                        scrollState = statsScroll,
+                                        timelineScrollState = statsTimelineScroll,
+                                        statsTab = statsTab,
+                                        onStatsTabChange = { statsTab = it },
+                                        scrollBehavior = pageBehavior,
+                                        topPadding = topPadding,
+                                        bottomPadding = bottomPadding,
+                                        onOutOfWindow = { snackbar = "只能改最近 3 天" }
+                                    )
 
-                    Tab.JOURNAL -> JournalScreen(
-                        scrollState = journalScroll,
-                        scrollBehavior = scrollBehavior,
-                        topPadding = topPadding,
-                        bottomPadding = bottomPadding
-                    )
+                                    Tab.JOURNAL -> JournalScreen(
+                                        scrollState = journalScroll,
+                                        scrollBehavior = pageBehavior,
+                                        topPadding = topPadding,
+                                        bottomPadding = bottomPadding
+                                    )
 
-                    Tab.SETTINGS -> SettingsScreen(
-                        onReplayIntro = { pushPage(SecondaryPage.Onboarding(replay = true)) },
-                        onRequestNotificationPermission = {
-                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        },
-                        backdrop = backdrop,
-                        scrollState = settingsScroll,
-                        scrollBehavior = scrollBehavior,
-                        topPadding = topPadding,
-                        bottomPadding = bottomPadding
-                    )
-                }
+                                    Tab.SETTINGS -> SettingsScreen(
+                                        onReplayIntro = { pushPage(SecondaryPage.Onboarding(replay = true)) },
+                                        onRequestNotificationPermission = {
+                                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        },
+                                        backdrop = backdrop,
+                                        scrollState = settingsScroll,
+                                        scrollBehavior = pageBehavior,
+                                        topPadding = topPadding,
+                                        bottomPadding = bottomPadding
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             // 统计页「画像 / 记录」分段控件：玻璃组件必须留在录制层外，
@@ -429,6 +471,7 @@ fun RootScreen(rescueTicket: Int = 0) {
         )
     }
     }
+    }
 
     NexioNavStack(
         routes = stack,
@@ -448,6 +491,8 @@ fun RootScreen(rescueTicket: Int = 0) {
         },
         predictiveBackEnabled = { true },
     ) { _, page ->
+        // NexioNavStack 每层自带默认 GlassMeltGroup，这里再覆盖为关闭融球的子树。
+        NoMelt {
         when (page) {
             is SecondaryPage.Onboarding -> OnboardingScreen(
                 replay = page.replay,
@@ -482,6 +527,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                     vm.refresh()
                 }
             )
+        }
         }
     }
     }

@@ -42,8 +42,10 @@ import com.haooz.nexioui.dropdown.DropdownItem
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
 import com.haooz.nexioui.navstack.LocalContentFrozen
 import com.haooz.nexioui.navstack.LocalPageVisible
+import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.scaffold.Scaffold
+import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
@@ -279,6 +281,8 @@ private fun TextPage(page: Page) {
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .overScrollVertical()
+            .scrollEndHaptic()
             .padding(top = 40.dp)
     ) {
         NexioText(
@@ -328,6 +332,8 @@ private fun PickPage(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .overScrollVertical()
+            .scrollEndHaptic()
             .padding(top = 36.dp)
     ) {
         NexioText(
@@ -426,6 +432,8 @@ private fun DeclarePage(scroll: ScrollState) {
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(scroll)
+            .overScrollVertical()
+            .scrollEndHaptic()
             .padding(top = 36.dp)
     ) {
         NexioText(

@@ -37,7 +37,9 @@ import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.progressindicator.LinearProgressIndicator
+import com.haooz.nexioui.overscroll.overScrollVertical
 import com.haooz.nexioui.scrolledge.scrollEdge
+import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.segmentedcontrol.SegmentedControlDefaults
 import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.theme.NexioTheme
@@ -90,6 +92,8 @@ fun StatsScreen(
             .fillMaxSize()
             .verticalScroll(activeScroll)
             .scrollEdge(activeScroll, scrollBehavior)
+            .overScrollVertical()
+            .scrollEndHaptic()
             .padding(horizontal = PageHorizontalPadding)
     ) {
         // 给录制层外、顶栏下的「画像 / 记录」分段控件让位：

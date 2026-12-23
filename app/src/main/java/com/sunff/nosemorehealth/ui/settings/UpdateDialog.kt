@@ -37,6 +37,7 @@ import com.haooz.softglass.backdrop.GlassBackdrop
 import com.sunff.nosemorehealth.data.UpdateCenter
 import com.sunff.nosemorehealth.data.UpdateUi
 import com.sunff.nosemorehealth.data.Updates
+import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.io.File
 import java.util.Locale
@@ -70,6 +71,7 @@ fun UpdateDialog(
         renderInRootScaffold = true,
         title = "检查更新"
     ) {
+        NoMelt {
         Column(Modifier.fillMaxWidth()) {
             when (val s = state) {
                 UpdateUi.Idle, UpdateUi.Checking -> CheckingBody()
@@ -177,6 +179,7 @@ fun UpdateDialog(
                     }
                 }
             }
+        }
         }
     }
 }

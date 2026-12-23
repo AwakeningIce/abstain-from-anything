@@ -40,6 +40,7 @@ import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
+import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.LocalDate
 import java.time.LocalTime
@@ -144,6 +145,7 @@ fun RelapseSheet(
             )
         }
     ) {
+        NoMelt {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -240,6 +242,7 @@ fun RelapseSheet(
 
             Spacer(Modifier.height(28.dp))
         }
+        }
     }
 
     // 时间滚轮。用 OverlayDialog 注册到根 Scaffold 的 popupHost，压在表单之上；
@@ -252,6 +255,7 @@ fun RelapseSheet(
         onDismissRequest = { timeOpen = false },
         renderInRootScaffold = true
     ) {
+        NoMelt {
         Column(Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -299,6 +303,7 @@ fun RelapseSheet(
                     NexioText("确定", style = NexioTheme.textStyles.button)
                 }
             }
+        }
         }
     }
 }
