@@ -290,8 +290,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                 }
             },
             bottomBar = {
-                // 底栏是悬浮玻璃胶囊：按参考图实测占屏宽 90%、高度占屏宽 16.8%
-                // （本屏 411dp 宽对应 69dp），图标 22dp、标签 14sp；仍走库内 BottomBar 参数。
+                // 底栏是悬浮玻璃胶囊：厚度回到 58dp，整体比手势条再抬高 8dp，
+                // 图标 22dp、标签 14sp；仍走库内 BottomBar 参数，不自造容器。
                 BottomBar(
                     items = navItems,
                     selectedIndex = tabIndex,
@@ -299,13 +299,14 @@ fun RootScreen(rescueTicket: Int = 0) {
                         tabIndex = index
                     },
                     backdrop = backdrop,
-                    height = 69.dp,
+                    height = 58.dp,
                     tabWidthFraction = 0.242f,
                     iconSize = 22.dp,
                     labelFontSize = 14.sp,
                     modifier = Modifier
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp)
+                        .padding(bottom = 8.dp)
                 )
             },
             snackbarHost = { NexioSnackbar(snackbar) }

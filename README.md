@@ -15,6 +15,24 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.19（本机测试线：底栏回厚并上抬、档案弹层按库重排，暂不推送）
+
+`versionCode 20` / `versionName beta-2.19`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **底栏只上抬不加厚**：`BottomBar(height = 58.dp)` 回到原厚度，外层在
+  `.navigationBarsPadding()` 之上再加 `.padding(bottom = 8.dp)` 把胶囊整体上抬约 21px。
+- **档案弹层严格按库重排**：`ProfileSheet` 标题栏左侧 `IconButton` 用库内
+  `IconButtonDefaults.IconSize`，右侧按手册 §9.3 / §13.2 改用库内 `TextButton`
+  （`minHeight = IconButtonDefaults.ButtonHeight`，外层定宽 124dp 约束内部 `fillMaxWidth`，
+  与左侧图标按钮等高且不裁字）；内容照 gallery `SheetBody(topInset = 66.dp)` 改成
+  「先 `verticalScroll`、再左右 16dp / 底部 65dp、顶部 `Spacer(66.dp)` 让位」，
+  去掉重复 Spacer 与多余分割线上下留白。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器实测首页底栏与档案弹层排版，无 shader / Fatal 错误。签名包
+  `dist/abstain-from-anything-beta-2.19.apk`（13,124,008 字节，
+  sha256 `322202eab430841711eb61f390a693b389134071d0b00d73277d446a8f2a11ac`）。
+
 ## beta-2.18（本机测试线：底栏高度对齐、仅首页固定大标题、档案按钮严格按库实现，暂不推送）
 
 `versionCode 19` / `versionName beta-2.18`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -491,7 +509,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 19 / beta-2.18（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 20 / beta-2.19（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。

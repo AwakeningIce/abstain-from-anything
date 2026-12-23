@@ -1,6 +1,7 @@
 package com.sunff.nosemorehealth.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,10 +35,12 @@ import com.haooz.nexioui.dropdown.DropdownItem
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.iconbutton.IconButton
+import com.haooz.nexioui.iconbutton.IconButtonDefaults
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textbutton.TextButton
 import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.GlassBackdrop
@@ -47,7 +50,6 @@ import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.domain.SubTag
 import com.sunff.nosemorehealth.ui.theme.SlotTextButton
-import com.sunff.nosemorehealth.ui.theme.SlotWideButtonWidth
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.NoMelt
@@ -108,30 +110,41 @@ fun ProfileSheet(
                 backdrop = sheetBackdrop,
                 icon = NexioIcons.Close,
                 contentDescription = "关闭",
-                modifier = Modifier.padding(start = 16.dp)
+                modifier = Modifier.padding(start = 16.dp),
+                iconSize = IconButtonDefaults.IconSize
             )
         },
-        // 常驻主操作：长档案列表下不用滑到底才能开新的一段（§9.3 / §13.2）。
+        // 按手册 §9.3 / §13.2 用库内 TextButton 做常驻主操作；外层定宽只为约束
+        // TextButton 内部 fillMaxWidth 的横向尺寸，高度与左侧 IconButton 对齐。
         endAction = {
-            SlotTextButton(
-                text = "开始新的",
-                onClick = onStartNew,
-                backdrop = sheetBackdrop,
-                modifier = Modifier.padding(end = 16.dp),
-                enabled = active == null,
-                width = SlotWideButtonWidth
-            )
+            Box(
+                Modifier
+                    .padding(end = 16.dp)
+                    .width(124.dp)
+            ) {
+                TextButton(
+                    text = "开始新的",
+                    onClick = onStartNew,
+                    backdrop = sheetBackdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IconButtonDefaults.ButtonHeight),
+                    enabled = active == null,
+                    minHeight = IconButtonDefaults.ButtonHeight
+                )
+            }
         }
     ) {
         NoMelt {
+        // 严格照 gallery SheetBody(topInset = 66.dp)：先滚动，再左右 16dp / 底部 65dp，
+        // 内容顶部用 Spacer 让出悬浮标题栏，底部留出手势条与弹窗圆角。
         Column(
             Modifier
                 .fillMaxWidth()
-                // 标题栏悬浮在内容之上，按 gallery SheetBody(topInset = 66.dp) 留出让位。
-                .padding(top = 66.dp).padding(horizontal = 16.dp)
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 65.dp)
         ) {
+            Spacer(Modifier.height(66.dp))
             NexioText(
                 "一次只戒一类。换目标不是切视图，是结束一段、开始一段。",
                 style = NexioTheme.textStyles.footnote1,
@@ -192,8 +205,7 @@ fun ProfileSheet(
                             color = NexioTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(modifier = Modifier.padding(top = 10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         // 破坏性动作用 error 色，不用 primary：这一下是收尾，不是推进。
                         FlatTextButton(
@@ -209,10 +221,8 @@ fun ProfileSheet(
                 }
             }
 
-            Spacer(Modifier.height(AppCardSpacing))
-
             if (active != null) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppCardSpacing))
                 NexioText(
                     "想换目标，先结束当前这一段 —— 结束要写一句为什么，它会永久留在下面。",
                     style = NexioTheme.textStyles.footnote1,
@@ -234,8 +244,6 @@ fun ProfileSheet(
                     }
                 }
             }
-
-            Spacer(Modifier.height(28.dp))
         }
         }
     }
