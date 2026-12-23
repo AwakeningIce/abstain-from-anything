@@ -214,20 +214,21 @@ fun RootScreen(rescueTicket: Int = 0) {
     val scrollBehavior = rememberSharedScrollBehavior()
     val density = LocalDensity.current
 
-    // 切页签时顶栏从折叠态随切页弹簧展开，不把上一页的折叠状态带到新页。
-    // 首页无大标题（52dp），其余页有大标题；直接置 0 会让切到统计页的第一帧顶栏高度跳一截，
-    // 表现为「顶上闪一下」。先预置一个超过大标题展开量的负 offset 让首帧仍是 52dp，
-    // 等 CollapsibleTopAppBar 在测量期写入真实 heightOffsetLimit 后，再按库内折叠动画平滑展开。
+    // 只有「首页 → 统计页」需要顶栏高度平滑过渡：首页无大标题（52dp），统计页有大标题，
+    // 直接置 0 会让第一帧顶栏跳高。其余切页一律恢复 gallery 的纯横移，不干预 heightOffset，
+    // 否则每次切页顶栏都会先折叠再展开、内容跟着上下抽动，破坏全局翻页动画。
+    var lastTab by remember { mutableStateOf(Tab.HOME) }
     LaunchedEffect(currentTab) {
-        if (currentTab == Tab.HOME) {
-            scrollBehavior.state.heightOffset = 0f
-        } else {
+        if (currentTab == Tab.STATS && lastTab == Tab.HOME) {
             val limit = snapshotFlow { scrollBehavior.state.heightOffsetLimit }
                 .first { it < -1f }
             Animatable(limit).animateTo(0f, PageSwitchSpring) {
                 scrollBehavior.state.heightOffset = value
             }
+        } else {
+            scrollBehavior.state.heightOffset = 0f
         }
+        lastTab = currentTab
     }
 
     val homeScroll = androidx.compose.foundation.rememberScrollState()
@@ -310,11 +311,11 @@ fun RootScreen(rescueTicket: Int = 0) {
                     items = navItems,
                     selectedIndex = tabIndex,
                     onSelect = { index ->
-                        // 切到带大标题的页时先预置折叠态，与首页 52dp 顶栏无缝衔接，
-                        // 随后由 LaunchedEffect(currentTab) 按库内折叠动画平滑展开。
-                        val foldedPx = with(density) { 56.dp.toPx() }
-                        scrollBehavior.state.heightOffset =
-                            if (index == Tab.HOME.ordinal) 0f else -foldedPx
+                        // 仅首页→统计页预置折叠态消除首帧顶栏跳变；其余切页不动折叠状态，
+                        // 保持 gallery 式纯横移，不把顶栏动画叠到全局翻页上。
+                        if (index == Tab.STATS.ordinal && tabIndex == Tab.HOME.ordinal) {
+                            scrollBehavior.state.heightOffset = -with(density) { 56.dp.toPx() }
+                        }
                         tabIndex = index
                     },
                     backdrop = backdrop,
@@ -347,6 +348,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
                 // gallery GalleryApp.kt 的标准主 tab 切换：四页横向平铺，切页只做位移，
                 // 用 Animatable + pageSpring 驱动，不淡入淡出、不重建录制层、不用 HorizontalPager。
+                // 裁切放在录制层内，横移出屏的页不进入 backdrop 采样，与 gallery 保持一致。
+                Box(Modifier.fillMaxSize().clipToBounds()) {
                 for (index in Tab.entries.indices) {
                         key(index) {
                             Box(
@@ -416,6 +419,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                             }
                             }
                         }
+                }
                 }
                 // 统计页「画像 / 记录」分段控件：玻璃组件必须留在录制层外，
                 // 否则运行时玻璃着色器会递归采样自身并触发 RenderThread 崩溃。

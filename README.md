@@ -15,6 +15,22 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.22（本机测试线：收窄顶栏折叠过渡，恢复全局翻页动画，暂不推送）
+
+`versionCode 23` / `versionName beta-2.22`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **全局翻页动画恢复 gallery 纯横移**：beta-2.21 把「顶栏先折叠再弹簧展开」挂到了所有非首页切页上，
+  导致每次切页顶栏先空一帧、内容跟着上下抽动。现只在「首页 → 统计页」这条确实存在 52dp → 大标题
+  高度差的路径上保留平滑过渡，其余切页一律 `heightOffset = 0f`、不干预折叠状态，
+  四页仍由 `Animatable + PageSwitchSpring` 驱动纯横移。
+- **录制层裁切回到 gallery 位置**：横移出屏的页在录制层内 `clipToBounds()`，不进入 backdrop 采样。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器逐帧核对首页→统计、统计→日志、日志→设置、设置→首页四条切换路径，
+  统计页顶部保持平滑、其余切页无顶栏空白或内容抽动，无 shader / Fatal 错误。
+  签名包 `dist/abstain-from-anything-beta-2.22.apk`（13,124,008 字节，
+  sha256 `ae91729cbb931cb9acd6564a14ce4a4c33775dcead45f25a9fc9984da8dd662a`）。
+
 ## beta-2.21（本机测试线：档案按钮下缘与视觉平衡、首页→统计页顶栏闪烁，暂不推送）
 
 `versionCode 22` / `versionName beta-2.21`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -541,7 +557,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 22 / beta-2.21（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 23 / beta-2.22（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
