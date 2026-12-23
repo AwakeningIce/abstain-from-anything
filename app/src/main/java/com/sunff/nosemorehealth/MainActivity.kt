@@ -17,8 +17,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sunff.nosemorehealth.ui.AppViewModel
 import com.sunff.nosemorehealth.ui.RootScreen
+import com.haooz.nexioui.material.NexioMaterial
 import com.haooz.nexioui.surface.Surface
 import com.haooz.nexioui.theme.NexioTheme
+import com.sunff.nosemorehealth.ui.theme.MaterialLevels
 import com.sunff.nosemorehealth.ui.theme.NoSeMoreHealthTheme
 
 class MainActivity : ComponentActivity() {
@@ -47,19 +49,17 @@ class MainActivity : ComponentActivity() {
         consume(intent)
 
         setContent {
-            // 不发光开关要在 RootScreen 之前拿到：底色一变，整棵树都得重画。
             // 同一个 Activity 里 viewModel() 复用实例，RootScreen 里拿到的是同一份。
             val vm: AppViewModel = viewModel()
             val settings by vm.settings.collectAsState()
 
-            NoSeMoreHealthTheme(pureBlack = settings.pureBlack) {
-                /*
-                 * 导航栏底色跟着页面底走。
-                 *
-                 * 纯黑模式下它就是黑的，和手势条连成一片；关掉不发光之后页面底成了
-                 * 一档近黑深灰，导航栏还留纯黑就会在屏幕最下面横出一条比页面更黑的带子，
-                 * 三键导航时那三个按钮也压在它上面，颜色得跟页面一致才不突兀。
-                 */
+            // 材质档由 NexioMaterial 全局持有，与 gallery 同一入口；设置页一改，全站控件即时重画。
+            LaunchedEffect(settings.materialLevel) {
+                NexioMaterial.level = MaterialLevels[settings.materialLevel.coerceIn(0, MaterialLevels.lastIndex)]
+            }
+
+            NoSeMoreHealthTheme(accentIndex = settings.accentIndex) {
+                // 导航栏底色跟页面底一致（恒为纯黑），和手势条连成一片。
                 val surface = NexioTheme.colorScheme.surface
                 LaunchedEffect(surface) {
                     enableEdgeToEdge(

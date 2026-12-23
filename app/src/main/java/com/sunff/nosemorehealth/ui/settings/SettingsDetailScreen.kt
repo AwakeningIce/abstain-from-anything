@@ -8,6 +8,7 @@ import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -55,9 +56,11 @@ import com.haooz.nexioui.icon.extended.ChevronBackward
 import com.haooz.nexioui.icon.extended.Close
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.numberpicker.NumberPicker
+import com.haooz.nexioui.progressbar.ProgressBar
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.progressiveblurtopbar.ProgressiveBlurTopBar
 import com.haooz.nexioui.scaffold.Scaffold
+import com.haooz.nexioui.segmentedcontrol.SegmentedControl
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.smalltitle.SmallTitle
@@ -81,7 +84,10 @@ import com.sunff.nosemorehealth.domain.Quotes
 import com.sunff.nosemorehealth.domain.ReminderPlanner
 import com.sunff.nosemorehealth.domain.RiskWindow
 import com.sunff.nosemorehealth.ui.AppViewModel
+import com.sunff.nosemorehealth.ui.theme.AccentLabels
+import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
+import com.sunff.nosemorehealth.ui.theme.MaterialLevelLabels
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import com.sunff.nosemorehealth.ui.theme.SlotTextButton
@@ -89,7 +95,7 @@ import kotlinx.coroutines.launch
 
 /** 「我的」页分组明细路由。分类首页只做导航，具体设置落在各自的二级页。 */
 enum class SettingsSection(val title: String, val keywords: String = "") {
-    Appearance("外观与玻璃材质", "不发光 纯黑 深色 材质 柔光"),
+    Appearance("外观与玻璃材质", "纯黑 深色 材质 柔光 液态 磨砂 色调 颜色 墨绿 雾蓝 石墨 灰紫"),
     Alerts("高危时段预警", "提醒 预警 时段 来源 时间 通知 精确闹钟 电池优化"),
     Quotes("文案包与提示音", "格言 文案 联网 JSON 地址 更新 提示音"),
     DayCut("切日与作息分界线", "04:00 凌晨 熬夜 作息 两套数字 周期 最长纪录"),
@@ -221,16 +227,33 @@ fun SettingsDetailScreen(
                                 Modifier.fillMaxWidth(),
                                 insideMargin = PaddingValues(0.dp)
                             ) {
-                                SwitchPreference(
-                                    checked = settings.pureBlack,
-                                    onCheckedChange = { on -> vm.update { it.copy(pureBlack = on) } },
-                                    title = "不发光",
-                                    summary = if (settings.pureBlack) {
-                                        "页面底压到纯黑，OLED 像素不点亮"
-                                    } else {
-                                        "近黑深灰，卡片和页面底分得更清"
-                                    }
+                                PresetPicker(
+                                    options = MaterialLevelLabels,
+                                    selectedIndex = settings.materialLevel,
+                                    onSelect = { index -> vm.update { it.copy(materialLevel = index) } }
                                 )
+                            }
+
+                            Spacer(Modifier.height(AppCardSpacing))
+                            SmallTitle("色调", insideMargin = DetailSectionTitle)
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                insideMargin = PaddingValues(0.dp)
+                            ) {
+                                PresetPicker(
+                                    options = AccentLabels,
+                                    selectedIndex = settings.accentIndex,
+                                    onSelect = { index -> vm.update { it.copy(accentIndex = index) } }
+                                )
+                                RowDivider()
+                                NexioText(
+                                    "低饱和中性色，冷静、不刺激；只提供预设，不开放自由调色。",
+                                    style = NexioTheme.textStyles.footnote1,
+                                    color = NexioTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(NoteMargin)
+                                )
+                                RowDivider()
+                                AccentPreview()
                             }
                         }
 
@@ -608,6 +631,96 @@ fun SettingsDetailScreen(
 
 private val DetailSectionTitle = PaddingValues(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 12.dp)
 private val NoteMargin = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+
+/**
+ * 色调预览：全部用 NexioUI 现成控件搭，不自绘色块。
+ * 切换上面的色调预设时，主按钮、次按钮、开关与进度条会同步呈现当前强调色。
+ */
+@Composable
+private fun AccentPreview() {
+    var previewSwitch by remember { mutableStateOf(true) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        NexioText(
+            "效果预览",
+            style = NexioTheme.textStyles.footnote1,
+            color = NexioTheme.colorScheme.onSurfaceVariantSummary
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                onClick = {}
+            ) {
+                NexioText("我有点想", style = NexioTheme.textStyles.button)
+            }
+            FlatTextButton(
+                text = "记一笔",
+                onClick = {},
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        SwitchPreference(
+            checked = previewSwitch,
+            onCheckedChange = { previewSwitch = it },
+            title = "开关与状态",
+            summary = "预览当前色调下的开关与进度"
+        )
+        ProgressBar(
+            progress = 0.62f,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+        )
+        NexioText(
+            "仅预览配色，不产生记录。",
+            style = NexioTheme.textStyles.footnote1,
+            color = NexioTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * 预设档选择器：严格照 NexioUI gallery 的 `GlassStage` 写，材质档与色调档共用。
+ *
+ * 单独录一层不透明底色给 `SegmentedControl` 采样，玻璃滑块画在这层之外；
+ * 不能直接把页面那个 `backdrop` 传进来，否则滑块会采样自己所在的录制层，
+ * 造成 RenderNode 自引用、RenderThread 递归崩溃。
+ */
+@Composable
+private fun PresetPicker(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val stage = rememberLayerBackdrop()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 14.dp)
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .layerBackdrop(stage, recordKey = NexioTheme.isDark)
+        ) {
+            Box(Modifier.matchParentSize().background(NexioTheme.colorScheme.surfaceContainer))
+        }
+        SegmentedControl(
+            options = options,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            backdrop = stage,
+            modifier = Modifier.fillMaxWidth().align(Alignment.Center)
+        )
+    }
+}
 
 private fun lastUpdateNexioText(at: Long): String =
     if (at <= 0L) "还没有更新过" else "上次更新：${ReminderPlanner.dateOf(at).let { "${it.monthValue} 月 ${it.dayOfMonth} 日" }}"

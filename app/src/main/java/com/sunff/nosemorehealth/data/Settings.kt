@@ -17,13 +17,10 @@ data class AppSettings(
     val alertMinuteTwo: Int = 22 * 60 + 40,
     val remoteQuotesEnabled: Boolean = false,
     val quotesUrl: String = "",
-    /**
-     * 不发光：页面底色压到纯黑，OLED 的像素真的不点亮。
-     *
-     * 默认开 —— 这个应用大多在睡前看，纯黑是对眼睛和电池都更好的那一档；
-     * 关掉换成 NexioTheme 的深灰表面，卡片和页面底的分层会明显一些。
-     */
-    val pureBlack: Boolean = true,
+    /** 材质档索引：0 柔光 / 1 液态 / 2 磨砂 / 3 无，对应 NexioMaterialLevel。 */
+    val materialLevel: Int = 0,
+    /** 中性色调预设索引：0 墨绿 / 1 雾蓝 / 2 石墨 / 3 灰紫，对应 AccentPreset。 */
+    val accentIndex: Int = 0,
     val onboarded: Boolean = false,
     val lastPackUpdate: Long = 0L
 ) {
@@ -44,11 +41,12 @@ internal object SettingKeys {
     const val MIN_TWO = "alert_minute_two"
     const val REMOTE = "quotes_remote"
     const val URL = "quotes_url"
-    const val PURE_BLACK = "pure_black"
+    const val MATERIAL_LEVEL = "material_level"
+    const val ACCENT_INDEX = "accent_index"
     const val ONBOARDED = "onboarded"
     const val PACK_AT = "quotes_pack_at"
 
-    val ALL = listOf(ALERTS, FROM_DATA, MIN_ONE, MIN_TWO, REMOTE, URL, PURE_BLACK, ONBOARDED, PACK_AT)
+    val ALL = listOf(ALERTS, FROM_DATA, MIN_ONE, MIN_TWO, REMOTE, URL, MATERIAL_LEVEL, ACCENT_INDEX, ONBOARDED, PACK_AT)
 }
 
 class SettingsStore(private val meta: MetaDao) {
@@ -63,7 +61,8 @@ class SettingsStore(private val meta: MetaDao) {
             alertMinuteTwo = int(KEY_MIN_TWO, 22 * 60 + 40),
             remoteQuotesEnabled = bool(KEY_REMOTE, false),
             quotesUrl = meta.get(KEY_URL).orEmpty(),
-            pureBlack = bool(KEY_PURE_BLACK, true),
+            materialLevel = int(KEY_MATERIAL_LEVEL, 0).coerceIn(0, 3),
+            accentIndex = int(KEY_ACCENT_INDEX, 0).coerceIn(0, 3),
             onboarded = bool(KEY_ONBOARDED, false),
             lastPackUpdate = meta.get(KEY_PACK_AT)?.toLongOrNull() ?: 0L
         )
@@ -81,7 +80,8 @@ class SettingsStore(private val meta: MetaDao) {
         put(KEY_MIN_TWO, next.alertMinuteTwo.toString())
         put(KEY_REMOTE, next.remoteQuotesEnabled.toString())
         put(KEY_URL, next.quotesUrl)
-        put(KEY_PURE_BLACK, next.pureBlack.toString())
+        put(KEY_MATERIAL_LEVEL, next.materialLevel.toString())
+        put(KEY_ACCENT_INDEX, next.accentIndex.toString())
         put(KEY_ONBOARDED, next.onboarded.toString())
         put(KEY_PACK_AT, next.lastPackUpdate.toString())
 
@@ -104,7 +104,8 @@ class SettingsStore(private val meta: MetaDao) {
         const val KEY_MIN_TWO = SettingKeys.MIN_TWO
         const val KEY_REMOTE = SettingKeys.REMOTE
         const val KEY_URL = SettingKeys.URL
-        const val KEY_PURE_BLACK = SettingKeys.PURE_BLACK
+        const val KEY_MATERIAL_LEVEL = SettingKeys.MATERIAL_LEVEL
+        const val KEY_ACCENT_INDEX = SettingKeys.ACCENT_INDEX
         const val KEY_ONBOARDED = SettingKeys.ONBOARDED
         const val KEY_PACK_AT = SettingKeys.PACK_AT
     }

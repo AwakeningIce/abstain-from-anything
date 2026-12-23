@@ -55,7 +55,8 @@ internal fun SettingsSearchBar(
     val settings by vm.settings.collectAsState()
 
     val groups = buildGroups(
-        pureBlack = settings.pureBlack,
+        materialLevel = settings.materialLevel,
+        accentIndex = settings.accentIndex,
         alertsEnabled = settings.alertsEnabled,
         onOpenSection = onOpenSection,
         onReplayIntro = onReplayIntro

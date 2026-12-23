@@ -2,6 +2,7 @@ package com.sunff.nosemorehealth.ui
 
 import android.Manifest
 import android.view.RoundedCorner
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +86,6 @@ import com.sunff.nosemorehealth.ui.settings.SettingsScreen
 import com.sunff.nosemorehealth.ui.settings.SettingsSection
 import com.sunff.nosemorehealth.ui.stats.StatsScreen
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
-import com.sunff.nosemorehealth.ui.theme.NexioSnackbar
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.PageSwitchSpring
 import kotlin.math.roundToInt
@@ -124,10 +125,18 @@ private sealed interface SecondaryPage {
     }
 }
 
-/** 顶栏标题：类目名按 Category.homeTitleOf 走，敏感类目显示「这一段」。 */
+/**
+ * 顶栏标题：类目名按 Category.homeTitleOf 走，敏感类目显示「这一段」；
+ * 自定义类目显示用户自己填的名字，不然首页顶着「自定义」等于白填。
+ */
 private fun homeTitle(profile: ProfileEntity?): String =
-    if (profile == null) "还没有开始"
-    else Categories.of(profile.categoryId, profile.subTagId).homeTitle
+    if (profile == null) {
+        "还没有开始"
+    } else if (profile.categoryId == Categories.CUSTOM.id && profile.displayName.isNotBlank()) {
+        profile.displayName
+    } else {
+        Categories.of(profile.categoryId, profile.subTagId).homeTitle
+    }
 
 /** 实测屏幕物理圆角，供 NexioNavStack 转场裁切；读不到时用兜底圆角，不露直角。 */
 @Composable
@@ -173,8 +182,13 @@ fun RootScreen(rescueTicket: Int = 0) {
     var relapseSheet by rememberSaveable { mutableStateOf(false) }
     var startSheet by rememberSaveable { mutableStateOf(false) }
     var endDialog by rememberSaveable { mutableStateOf(false) }
-    var snackbar by remember { mutableStateOf<String?>(null) }
     var rescueBackRequest by remember { mutableIntStateOf(0) }
+
+    // 结果提示统一走系统 Toast，不自绘浮层：关闭救援页 / 弹层后依然能看见，也不遮挡底栏。
+    val context = LocalContext.current
+    fun notice(text: String) {
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    }
 
     // 二级页统一走 NexioNavStack（§10.4）：栈顶裁成圆角卡片、下层视差推开、每层独立融球组。
     var stack by remember { mutableStateOf<List<SecondaryPage>>(emptyList()) }
@@ -201,13 +215,19 @@ fun RootScreen(rescueTicket: Int = 0) {
     LaunchedEffect(rescueTicket) {
         if (rescueTicket > 0) {
             rescueSession += 1
+            rescueBackRequest = 0
             pushPage(SecondaryPage.Rescue(rescueSession))
         }
     }
 
     val introRequired = guard.ready && !settings.onboarded
-    LaunchedEffect(introRequired) {
-        if (introRequired && stack.none { it is SecondaryPage.Onboarding }) {
+    // 通知直达救援时救援优先：等救援页退出后再补首次引导，
+    // 否则引导页会压在救援页上面，用户只看到引导、以为「救援页打不开」。
+    LaunchedEffect(introRequired, stack) {
+        if (introRequired &&
+            stack.none { it is SecondaryPage.Onboarding } &&
+            stack.none { it is SecondaryPage.Rescue }
+        ) {
             pushPage(SecondaryPage.Onboarding(replay = false))
         }
     }
@@ -334,7 +354,6 @@ fun RootScreen(rescueTicket: Int = 0) {
                         .padding(bottom = 8.dp)
                 )
             },
-            snackbarHost = { NexioSnackbar(snackbar) }
         ) { inner ->
             // 内容铺满整屏（含顶栏和底栏背后），顶栏糊层与底栏胶囊才采得到真实内容；
             // 顶栏 / 底栏各自需要的留白由各页滚动内容的首尾 Spacer 承担。
@@ -376,6 +395,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                                         onOpenProfiles = { profileSheet = true },
                                         onRescue = {
                                             rescueSession += 1
+                                            rescueBackRequest = 0
                                             pushPage(SecondaryPage.Rescue(rescueSession))
                                         },
                                         backdrop = backdrop,
@@ -396,7 +416,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                                         scrollBehavior = pageBehavior,
                                         topPadding = topPadding,
                                         bottomPadding = bottomPadding,
-                                        onOutOfWindow = { snackbar = "只能改最近 3 天" }
+                                        onOutOfWindow = { notice("只能改最近 3 天") }
                                     )
 
                                     Tab.JOURNAL -> JournalScreen(
@@ -484,12 +504,12 @@ fun RootScreen(rescueTicket: Int = 0) {
             show = startSheet,
             backdrop = backdrop,
             onDismiss = { startSheet = false },
-            onConfirm = { category, subTag, goal ->
+            onConfirm = { category, subTag, goal, displayName ->
                 startSheet = false
                 vm.startProfile(
                     categoryId = category.id,
                     subTagId = subTag?.id,
-                    displayName = category.displayNameOf(subTag?.id),
+                    displayName = displayName,
                     goalDays = goal
                 )
             }
@@ -562,6 +582,7 @@ fun RootScreen(rescueTicket: Int = 0) {
                 is SecondaryPage.Rescue -> RescueScreen(
                     sessionKey = page.session,
                     backRequest = rescueBackRequest,
+                    onNotice = ::notice,
                     onClose = {
                         popPage()
                         vm.refresh()

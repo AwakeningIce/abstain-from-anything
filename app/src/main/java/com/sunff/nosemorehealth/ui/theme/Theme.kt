@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.DeviceFontFamilyName
@@ -13,6 +14,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.haooz.nexioui.material.LocalMaterialNoneEnabled
+import com.haooz.nexioui.material.NexioMaterial
+import com.haooz.nexioui.material.NexioMaterialLevel
 import com.haooz.nexioui.theme.NexioDarkColorScheme
 import com.haooz.nexioui.theme.NexioTextStyles
 import com.haooz.nexioui.theme.NexioTheme
@@ -25,34 +29,34 @@ import com.haooz.nexioui.theme.NexioTheme
  * 页面只需用 `scrollEdge(..., overscroll = false)` 上报滚动位置驱动顶栏折叠，
  * 不要在各页再叠 `overScrollVertical()` 或打开 `scrollEdge` 自带引擎，避免多重回弹。
  *
- * 这个 app 只有深色一种观感：高危时段在睡前，浅色屏刺眼。
- * 强调色不用系统 Monet —— 低饱和墨绿是「如实记录、不带惩罚性」的一部分，
+ * 这个 app 只有深色一种观感：高危时段在睡前，浅色屏刺眼，页面底恒为纯黑。
+ * 强调色不用系统 Monet —— 只从几套低饱和中性色预设里选，
  * 而 NexioUI 的 `isDynamicColor = false` 正是为这种固定色板准备的。
  *
- * @param pureBlack 不发光开关。开（默认）时把页面底压到纯黑，像素不点亮；
- *   关掉时退回 NexioDarkColorScheme 自带的柔和深灰。
+ * @param accentIndex 当前强调色预设索引，来自设置页的色调选择器。
  */
 @Composable
 fun NoSeMoreHealthTheme(
-    pureBlack: Boolean = true,
+    accentIndex: Int = 0,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = remember(pureBlack) {
+    val accent = AccentPresets[accentIndex.coerceIn(0, AccentPresets.lastIndex)]
+    val colorScheme = remember(accent) {
         NexioDarkColorScheme.copy(
-            background = if (pureBlack) Ink0 else NexioDarkColorScheme.background,
-            surface = if (pureBlack) Ink0 else NexioDarkColorScheme.surface,
-            primary = Mist,
+            background = Ink0,
+            surface = Ink0,
+            primary = accent.primary,
             onPrimary = Ink0,
             primaryContainer = Ink3,
             onPrimaryContainer = Paper,
-            secondary = MistDim,
+            secondary = accent.dim,
             onSecondary = Ink0,
-            secondaryVariant = MistDim,
+            secondaryVariant = accent.dim,
             onSurface = Paper,
             onBackground = Paper,
             onSurfaceVariant = Fade,
             onSurfaceVariantSummary = Fade,
-            onSurfaceVariantActions = Mist,
+            onSurfaceVariantActions = accent.primary,
             surfaceVariant = Ink1,
             surfaceContainer = Ink1,
             surfaceContainerHigh = Ink2,
@@ -60,37 +64,51 @@ fun NoSeMoreHealthTheme(
             onSurfaceContainer = Paper,
             onSurfaceContainerHigh = Paper,
             onSurfaceContainerHighest = Paper,
-            outline = MistDim,
+            outline = accent.dim,
             error = Scar,
             // 以下令牌若沿用库默认会露出蓝色（disabled/tertiary/slider）与亮灰
-            // （secondaryContainer，TextField 底色），整体换成同一套墨绿派生色。
+            // （secondaryContainer，TextField 底色），整体按当前预设派生。
             onSecondaryVariant = Paper,
-            disabledSecondaryVariant = DisabledNeutral,
+            disabledSecondaryVariant = accent.disabledNeutral,
             secondaryContainer = Ink2,
             onSecondaryContainer = Fade,
             tertiaryContainer = Ink3,
-            onTertiaryContainer = Mist,
+            onTertiaryContainer = accent.primary,
             onSurfaceSecondary = OnSurfaceSecondary,
-            disabledPrimarySlider = DisabledPrimarySlider,
-            disabledPrimaryButton = DisabledButton,
-            disabledOnPrimaryButton = DisabledOnButton,
-            disabledSecondary = DisabledNeutral,
-            disabledOnPrimary = DisabledOnButton,
-            disabledOnSurface = DisabledOnNeutral,
-            disabledOnSecondaryVariant = DisabledOnNeutral,
-            sliderBackground = SliderBackground,
-            sliderKeyPoint = SliderKeyPoint,
-            sliderKeyPointForeground = Mist
+            disabledPrimarySlider = accent.dim.copy(alpha = 0.45f),
+            disabledPrimaryButton = accent.disabledButton,
+            disabledOnPrimaryButton = accent.disabledOnButton,
+            disabledSecondary = accent.disabledNeutral,
+            disabledOnPrimary = accent.disabledOnButton,
+            disabledOnSurface = accent.disabledOnNeutral,
+            disabledOnSecondaryVariant = accent.disabledOnNeutral,
+            sliderBackground = accent.dim.copy(alpha = 0.15f),
+            sliderKeyPoint = accent.dim.copy(alpha = 0.30f),
+            sliderKeyPointForeground = accent.primary
         )
     }
-    NexioTheme(
-        isDark = true,
-        colorScheme = colorScheme,
-        textStyles = AppTextStyles,
-        isDynamicColor = false,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalAccent provides accent,
+        LocalMaterialNoneEnabled provides NexioMaterial.isNone()
+    ) {
+        NexioTheme(
+            isDark = true,
+            colorScheme = colorScheme,
+            textStyles = AppTextStyles,
+            isDynamicColor = false,
+            content = content
+        )
+    }
 }
+
+/** 材质档：与 NexioUI gallery 保持一致，顺序即 SegmentedControl 的选项顺序。 */
+val MaterialLevels: List<NexioMaterialLevel> = listOf(
+    NexioMaterialLevel.Soft,
+    NexioMaterialLevel.Liquid,
+    NexioMaterialLevel.Frosted,
+    NexioMaterialLevel.None
+)
+val MaterialLevelLabels: List<String> = listOf("柔光", "液态", "磨砂", "无")
 
 /**
  * 中文行高统一收在这里，业务页只选档位、不再逐个写 fontSize / lineHeight
@@ -123,11 +141,10 @@ val AppCardSpacing = 12.dp
 val AppCardPadding = PaddingValues(18.dp)
 
 /**
- * 按钮尺寸锁定：实机字体缩放、文案长短都不改变按钮占位与行高。
- * 主操作与弹层提交按钮等高；标题栏槽按钮固定宽高且互相不侵占标题。
+ * 按钮尺寸：主操作与弹层提交按钮等高；标题栏槽按钮固定宽度，高度随库内最小高度自然排，
+ * 避免锁死高度在实机字体缩放时裁掉文字下缘。
  */
 val PrimaryActionHeight = 48.dp
-val SlotButtonHeight = 40.dp
 val SlotButtonWidth = 96.dp
 val SlotWideButtonWidth = 144.dp
 

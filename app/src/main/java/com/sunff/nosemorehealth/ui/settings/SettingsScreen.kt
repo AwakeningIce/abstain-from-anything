@@ -51,7 +51,9 @@ import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import com.sunff.nosemorehealth.BuildConfig
 import com.sunff.nosemorehealth.domain.Quotes
 import com.sunff.nosemorehealth.ui.AppViewModel
+import com.sunff.nosemorehealth.ui.theme.AccentLabels
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
+import com.sunff.nosemorehealth.ui.theme.MaterialLevelLabels
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 
 /** 分类图标底色：与参考图同一组彩色圆角方块，深色底下压一档饱和度。 */
@@ -123,7 +125,8 @@ fun SettingsScreen(
     val settings by vm.settings.collectAsState()
 
     val groups = buildGroups(
-        pureBlack = settings.pureBlack,
+        materialLevel = settings.materialLevel,
+        accentIndex = settings.accentIndex,
         alertsEnabled = settings.alertsEnabled,
         onOpenSection = onOpenSection,
         onReplayIntro = onReplayIntro
@@ -238,7 +241,8 @@ private fun IconTile(icon: ImageVector, tint: Color) {
 }
 
 internal fun buildGroups(
-    pureBlack: Boolean,
+    materialLevel: Int,
+    accentIndex: Int,
     alertsEnabled: Boolean,
     onOpenSection: (SettingsSection) -> Unit,
     onReplayIntro: () -> Unit
@@ -262,7 +266,7 @@ internal fun buildGroups(
                 title = "外观与玻璃材质",
                 icon = NexioIcons.Theme,
                 tint = TilePurple,
-                value = if (pureBlack) "不发光" else "柔光",
+                value = "${MaterialLevelLabels.getOrElse(materialLevel) { "柔光" }} · ${AccentLabels.getOrElse(accentIndex) { "墨绿" }}",
                 keywords = SettingsSection.Appearance.keywords,
                 onClick = { onOpenSection(SettingsSection.Appearance) }
             ),

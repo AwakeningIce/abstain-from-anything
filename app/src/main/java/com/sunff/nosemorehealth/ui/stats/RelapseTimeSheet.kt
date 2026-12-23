@@ -38,7 +38,6 @@ import com.sunff.nosemorehealth.domain.DayCut
 import com.sunff.nosemorehealth.ui.theme.SlotTextButton
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
-import com.sunff.nosemorehealth.ui.theme.SlotButtonHeight
 
 private val WEEKDAYS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
@@ -185,7 +184,7 @@ fun RelapseTimeSheet(
                         FlatTextButton(
                             text = relativeLabel(d, DayCut.calendarDayOf(now)),
                             onClick = { pickedDay = d },
-                            modifier = Modifier.weight(1f).height(SlotButtonHeight),
+                            modifier = Modifier.weight(1f),
                             textStyle = NexioTheme.textStyles.button,
                             colors = if (on) {
                                 ButtonDefaults.textButtonColorsPrimary()

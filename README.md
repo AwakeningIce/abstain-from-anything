@@ -15,6 +15,40 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## re-0.1.10（救援页稳定性、自定义档案闭环与材质/色调预设，已推送 main）
+
+`versionCode 41` / `versionName re-0.1.10`，把 beta-2.30 ~ beta-2.38 的本机迭代一次性转正。
+
+- **救援页真机崩溃修掉了**：根因是 `RescueScreen` 把采样 `backdrop` 的库内玻璃按钮放在
+  `layerBackdrop(backdrop, alwaysRecord = true)` 的录制子树内部，玻璃按钮在绘制时采样了自己所在的
+  RenderNode，形成自引用环，RenderThread 在 `RenderNode::prepareTreeImpl` 递归爆栈（`SIGSEGV`）。
+  呼吸段没有玻璃按钮所以不崩，一进引用 / 算账 / 出口段就必崩。现在所有采样 `backdrop` 的按钮
+  统一移到 `Scaffold` 的 `bottomBar` 槽（录制层的兄弟，仍采页内真实内容，玻璃质感保留），
+  算账表单状态上提为 `rememberSaveable`。同时修掉首次引导盖住通知直达救援、以及上一次救援的
+  返回请求计数带到下一次救援的问题。
+- **救援页呼吸与引文**：呼吸圆盘恢复 4 秒吸气 / 4 秒呼气真实扩张与收回，配合描边与填充明暗起伏
+  （只做 RenderNode `scale` 变换，不采样 backdrop）；引文页按 gallery 标准重排为
+  `SmallTitle + Card + HorizontalDivider` 三段式卡片，去掉自绘装饰短线。
+- **结果提示接系统 Toast**：删掉自绘 `NexioSnackbar`，救援页「我放弃」「忍住了」「记录破戒」
+  与改期越界提示统一走 `Toast.makeText`，关页后仍可见。
+- **开档闭环**：`StartProfileSheet` 改回库内 `OverlayDialog` 的标题 / 摘要 / 底部双按钮排版，
+  解决「开始」按钮截字；「戒什么」与「多少天算戒住」都支持自定义输入，自定义名称落库并驱动
+  首页大标题；顶栏槽按钮 `SlotTextButton` 去掉锁死 40dp，改 `heightIn(min = TextButtonDefaults.MinHeight)`，
+  一次修好「记下」「开始」及所有同源按钮的下缘截字。
+- **外观与玻璃材质页**：移除「不发光」开关（底色固定纯黑）；用库内 `SegmentedControl` 接入
+  四档材质（柔光 / 液态 / 磨砂 / 无，对应 `NexioMaterialLevel`）与四档低饱和中性色调预设
+  （墨绿 / 雾蓝 / 石墨 / 灰紫），都不开放自由调色；新增用库内 `Button` / `FlatTextButton` /
+  `SwitchPreference` / `ProgressBar` 搭的配色效果预览，切换即时联动并持久化。
+- **验证**：`:app:testDebugUnitTest`（90 项全绿）、`:app:assembleRelease` 通过；
+  `apksigner verify` 确认签名证书与 1.6.0 / re-0.1.9 一致。模拟器逐项回归：首页 / 统计 / 日志 /
+  设置四页、搜索态、全部设置二级页、导出与导入（SAF）、冷启动直达救援、真实 60 秒呼吸与
+  引文 / 出口 / 替代清单、三条中段分支（呼吸 / 十分钟 / 算账）、返回确认、放弃与忍住 Toast、
+  破戒表单提交与改时间、结束这段与自定义开档、首页大标题联动、四档材质与四档色调切换及重启持久化，
+  全程 crash buffer 为空。
+- **产物**：`dist/abstain-from-anything-re-0.1.10.apk`（5,264,312 字节，
+  sha256 `8f42aeda0691d90c6d52d31ac41487fb9d0e55e9dd7a9d6f60d27134c2e5d4f7`）。
+  已推送 `origin/main`，GitHub Releases 上 `re-0.1.10` 为正式发布并设为 latest。
+
 ## re-0.1.9（体积压缩与构建优化，已推送 main）
 
 `versionCode 31` / `versionName re-0.1.9`。这一版把之前只在本机的 beta-2.09 ~ beta-2.29
@@ -327,14 +361,14 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 | 装法 | 怎么做 | 代价 |
 |---|---|---|
-| 用 Releases 里的正式包 | 下载 `abstain-from-anything-re-0.1.9.apk`（`/releases/latest`） | 快；签名在我手上，新版能在应用内自查自装 |
+| 用 Releases 里的正式包 | 下载 `abstain-from-anything-re-0.1.10.apk`（`/releases/latest`） | 快；签名在我手上，新版能在应用内自查自装 |
 | 用旧正式包 | 下载 `abstain-from-anything-1.6.0.apk` | miuix 版，体积大 75%，不含后续修正 |
 | 自己构建并签名 | 见 [自己打包和签名](#自己打包和签名) | 麻烦一次；签名在你手上，更新不看任何人 |
 
 ### 这个包是什么
 
-**当前正式包是 `re-0.1.9`（`versionCode 31`），5,231,548 字节（约 5.0 MiB）**，
-sha256 `f4ad92bbb6675ebf98296ed42dca12f951feb5142f8edd9e1030161d6f16ffce`，
+**当前正式包是 `re-0.1.10`（`versionCode 41`），5,264,312 字节（约 5.0 MiB）**，
+sha256 `8f42aeda0691d90c6d52d31ac41487fb9d0e55e9dd7a9d6f60d27134c2e5d4f7`，
 签名证书指纹与下面的 1.6.0 完全相同，可以直接盖装。它是 `/releases/latest` 指向的正式版，
 应用内「检查更新」会显示「已经是最新」，不会再写成测试包或往旧版推。
 
@@ -396,7 +430,8 @@ sha256 只用来核对"你手上这个文件是不是我传上去的那个"。
 
 **从 v1.6.0 升到 re-0.1.9 得手动装这一次。** `re-0.1.9` 不是 `x.y.z`，没法跟 `1.6.0` 排先后，
 应用内只告诉你"版本线不同"、不给自动切换按钮——跨线换版该你自己决定，不该是弹窗里一个手滑就点的按钮。
-下载 APK 盖上就行（`versionCode` 31 > 8，签名没变）；从 `re-0.1.9` 往后，应用内更新照常。
+下载 APK 盖上就行（`versionCode` 31 > 8，签名没变）；从 `re-0.1.9` 往后（包括 `re-0.1.10`），
+同为 `re-` 线，应用内更新照常。
 
 **从 v1.1.2 升到 v1.5.0 多一道条件：设备得是 Android 13 及以上。** 包本身能盖装（签名没变），
 但系统会以 `INSTALL_FAILED_OLDER_SDK` 拒绝——这不是签名的问题，是这一版抬了最低版本。
@@ -613,7 +648,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 31 / re-0.1.9（`origin/main` 已推送；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 41 / re-0.1.10（`origin/main` 已推送；`v1.6.0` tag 是 8 / 1.6.0） |
 | R8 优化范围 | `androidx.**, kotlinx.**, com.haooz.**, com.sunff.**`（`kotlin.**` 放行，见 Kotlin 2.5 stdlib 说明） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
@@ -621,7 +656,7 @@ SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（re-0.1.9）直接走 JitPack，clone 下来就能编。**
+**当前 `main`（re-0.1.10）直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 
@@ -669,14 +704,14 @@ keyPassword=你的密钥口令
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-产物在 `app/build/outputs/apk/release/app-release.apk`，当前 `re-0.1.9` 约 **5.0 MB**（5,231,548 字节）。
+产物在 `app/build/outputs/apk/release/app-release.apk`，当前 `re-0.1.10` 约 **5.0 MB**（5,264,312 字节）。
 同版本的 debug 包是 42.6 MB——差的是 R8 优化，不是功能。v1.6.0 是 8.8 MB（9,177,714 字节），
 beta-2.29 是 12.6 MB（13,205,948 字节）：`re-0.1.9` 把 R8 `packageScope` 扩到组件库、kotlinx 与自身代码，
 未使用的组件类不再整包打进 dex，体积压掉 60.4%。`kotlin.**` 必须留在优化范围外——
 Kotlin 2.5 stdlib 的内部类在 full mode 下会被降权，启动时 `IllegalAccessError`。
 
 ```bash
-./gradlew :app:testDebugUnitTest    # 87 个单元测试
+./gradlew :app:testDebugUnitTest    # 90 个单元测试
 ```
 
 **`release.jks` 丢了没有补救。** 同一个 `applicationId` 换了密钥就只能卸载重装，
@@ -686,16 +721,16 @@ Kotlin 2.5 stdlib 的内部类在 full mode 下会被降权，启动时 `Illegal
 
 ## 边界
 
-- **还没有经过长期真机验证。** 目前是在模拟器上跑通完整流程，加上 87 个单元测试覆盖算法层与哈希链。
-  Releases 里的 1.6.0 就是这个状态——版本号是正式版，但它还是个自用工具，没有遥测，也没有别人的使用数据。
+- **还没有经过长期真机验证。** 目前是在模拟器上跑通完整流程，加上 90 个单元测试覆盖算法层与哈希链。
+  Releases 里的 re-0.1.10 就是这个状态——版本号是正式版，但它还是个自用工具，没有遥测，也没有别人的使用数据。
 - **没有云同步。** 数据只在本机，系统备份也被关掉了（`allowBackup=false`），
   所以卸载、刷机、丢手机都等于数据永久消失。这是隐私的代价，所以提供了 JSON 快照导出——
   以及导回来的两条路（空库恢复 / 已有档案只读历史），换机不用从零开始，但也换不回一份被洗过的现状。
 - **国产 ROM（MIUI / ColorOS / 鸿蒙 / OriginOS）需要手动开自启动和忽略电池优化**，
   否则精确闹钟会被系统杀掉。设置页能看到三项权限的真实状态，但自启动只能去系统设置里开。
-- **配色跟着你的壁纸走。** 底色恒为纯黑（`#000000`，OLED 上这些像素不发光），
-  强调色从壁纸取色（Android 12 及以上）——所以别人的截图和你的手机颜色不一样，这不是 bug。
-  取不到色时退回内置的低饱和墨绿。
+- **配色是固定深色，不跟壁纸走。** 底色恒为纯黑（`#000000`，OLED 上这些像素不发光）；
+  强调色在「外观与玻璃材质」页从四档低饱和中性色预设中选（墨绿 / 雾蓝 / 石墨 / 灰紫），
+  默认墨绿，不联网、不取壁纸色，也不开放自由调色。
 - **玻璃在拿不到 GPU 的地方会退回纯色。** 顶栏、底栏胶囊、浮层的模糊走的是 Android 的
   `RenderEffect` / `RuntimeShader`；模拟器用软件渲染（`-gpu swiftshader`）、或者设备本身不支持时，
   组件会静默退回「纯色 + 描边」。看起来仍然是一块面板，只是不透明了——不是崩，也不是白屏。

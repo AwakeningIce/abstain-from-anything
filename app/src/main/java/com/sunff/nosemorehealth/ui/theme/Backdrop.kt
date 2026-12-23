@@ -2,19 +2,14 @@ package com.sunff.nosemorehealth.ui.theme
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.haooz.nexioui.card.Card
-import com.haooz.nexioui.text.NexioText
 import com.haooz.nexioui.textbutton.TextButton
-import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.nexioui.textbutton.TextButtonDefaults
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.melt.GlassMeltConfig
 import com.haooz.softglass.melt.GlassMeltGroup
@@ -51,7 +46,10 @@ fun requirePageBackdrop(): GlassBackdrop =
  *
  * NexioUI 的 `TextButton` 内部强制 `fillMaxWidth()`，直接给按钮传 `Modifier.width(96.dp)`
  * 会被覆盖，实机上就会撑满标题栏、挤歪标题与关闭键。必须用外层定宽 Box 锁住宽度，
- * 再让按钮 `fillMaxWidth()` 填满这个槽，并锁定高度。
+ * 再让按钮 `fillMaxWidth()` 填满这个槽。
+ *
+ * 高度不能锁死：库内 `TextButtonDefaults.MinHeight = 48.dp` 且上下各有 12.dp 内边距，
+ * 之前锁到 40.dp 会把「记下」「开始」这类按钮的文字下缘裁掉。只给最小高度，让内容自然排。
  */
 @Composable
 fun SlotTextButton(
@@ -70,34 +68,9 @@ fun SlotTextButton(
             backdrop = backdrop,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(SlotButtonHeight),
+                .heightIn(min = TextButtonDefaults.MinHeight),
             enabled = enabled,
             primary = primary
         )
-    }
-}
-
-/**
- * 挂在 Scaffold 的 `snackbarHost` 槽里，用 NexioUI 的 Card + NexioText 画提示。
- *
- * 位置由 Scaffold 安排在底栏之上，不自己算 navigationBars 高度。
- */
-@Composable
-fun NexioSnackbar(message: String?, modifier: Modifier = Modifier) {
-    if (message == null) return
-    Box(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Card(
-            insideMargin = androidx.compose.foundation.layout.PaddingValues(
-                horizontal = 16.dp,
-                vertical = 10.dp
-            )
-        ) {
-            NexioText(message, style = NexioTheme.textStyles.footnote1)
-        }
     }
 }

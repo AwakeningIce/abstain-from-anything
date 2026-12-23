@@ -48,6 +48,7 @@ import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.text.NexioText
+import com.haooz.nexioui.textfield.TextField
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
@@ -140,10 +141,16 @@ fun OnboardingScreen(
 
     var categoryId by rememberSaveable { mutableStateOf(Categories.PORN.id) }
     var subTagId by rememberSaveable { mutableStateOf<String?>(null) }
-    var goalDays by rememberSaveable { mutableIntStateOf(Category.DEFAULT_GOAL_DAYS) }
+    var customName by rememberSaveable { mutableStateOf("") }
+    var customGoal by rememberSaveable { mutableStateOf(false) }
+    var goalText by rememberSaveable { mutableStateOf(Category.DEFAULT_GOAL_DAYS.toString()) }
 
     val cat = Categories.byId(categoryId)
-    val chosen = !cat.requiresSubTag || cat.subTag(subTagId) != null
+    val goalDays = goalText.toIntOrNull() ?: 0
+    val needCustomName = cat.id == Categories.CUSTOM.id
+    val chosen = (!cat.requiresSubTag || cat.subTag(subTagId) != null) &&
+        (!needCustomName || customName.trim().isNotEmpty()) &&
+        goalDays in 1..3650
 
     val pickPage = if (replay) -1 else PAGES.size
     val declarePage = if (replay) -1 else PAGES.size + 1
@@ -188,14 +195,25 @@ fun OnboardingScreen(
                         pickPage -> PickPage(
                             categoryId = categoryId,
                             subTagId = subTagId,
-                            goalDays = goalDays,
+                            customName = customName,
+                            customGoal = customGoal,
+                            goalText = goalText,
                             backdrop = backdrop,
                             onCategory = {
                                 categoryId = it
                                 subTagId = null
+                                if (it != Categories.CUSTOM.id) customName = ""
                             },
                             onSubTag = { subTagId = it },
-                            onGoal = { goalDays = it }
+                            onCustomName = { customName = it.take(24) },
+                            onGoalText = {
+                                goalText = it.filter { c -> c.isDigit() }.take(4)
+                                customGoal = goalText.toIntOrNull() !in Category.GOAL_PRESETS
+                            },
+                            onCustomGoal = {
+                                customGoal = true
+                                goalText = ""
+                            }
                         )
 
                         declarePage -> DeclarePage(declScroll)
@@ -216,7 +234,8 @@ fun OnboardingScreen(
                                 if (replay) null else OnboardingChoice(
                                     categoryId = cat.id,
                                     subTagId = cat.subTag(subTagId)?.id,
-                                    displayName = cat.displayNameOf(subTagId),
+                                    displayName = if (needCustomName) customName.trim()
+                                    else cat.displayNameOf(subTagId),
                                     goalDays = goalDays
                                 )
                             )
@@ -234,7 +253,11 @@ fun OnboardingScreen(
                         // 又要开一段新的，写「看完了」才对应它真正做的事。
                         last && replay -> "看完了"
                         last -> "开始"
-                        blockedByChoice -> "先选到具体哪一类"
+                        blockedByChoice -> when {
+                            needCustomName && customName.isBlank() -> "先填要戒什么"
+                            goalDays !in 1..3650 -> "先填 1 到 3650 天"
+                            else -> "先选到具体哪一类"
+                        }
                         else -> "继续"
                     }
                     NexioText(label, style = NexioTheme.textStyles.button)
@@ -317,21 +340,27 @@ private fun TextPage(page: Page) {
  * 选择页。形态和「开始新的一段」面板完全一致（三行下拉），
  * 不是两排 `FilterChip` —— 类目名全是三个汉字，一排塞不下，塞下也会被截成「戒手…」。
  *
- * 这里没有「自定义天数」：引导只给四个预设，改天数留给以后的面板。
- * 迁移不加新功能。
+ * 选「自定义」类目或自定义天数时，紧跟一行输入框，不让人点了没反应。
  */
 @Composable
 private fun PickPage(
     categoryId: String,
     subTagId: String?,
-    goalDays: Int,
+    customName: String,
+    customGoal: Boolean,
+    goalText: String,
     backdrop: com.haooz.softglass.backdrop.GlassBackdrop,
     onCategory: (String) -> Unit,
     onSubTag: (String?) -> Unit,
-    onGoal: (Int) -> Unit
+    onCustomName: (String) -> Unit,
+    onGoalText: (String) -> Unit,
+    onCustomGoal: () -> Unit
 ) {
     val cat = Categories.byId(categoryId)
     val presets = Category.GOAL_PRESETS
+    val goal = goalText.toIntOrNull() ?: 0
+    val goalIndex = presets.indexOf(goal).takeIf { it >= 0 } ?: presets.size
+    val needCustomName = cat.id == Categories.CUSTOM.id
     val needSub = cat.requiresSubTag && cat.subTag(subTagId) == null
     val dropdownBackdrop = overlayDialogBackdrop(backdrop)
 
@@ -371,17 +400,32 @@ private fun PickPage(
         ) {
             OptionDropdownMenu(
                 entry = DropdownEntry(
-                    items = Categories.ALL.mapIndexed { index, c ->
+                    items = Categories.ALL.map { c ->
                         DropdownItem(
                             text = c.name,
                             selected = c.id == categoryId,
-                            onClick = { onCategory(Categories.ALL[index].id) }
+                            onClick = { onCategory(c.id) }
                         )
                     }
                 ),
                 title = "戒什么",
                 liquidGlassBackdrop = dropdownBackdrop
             )
+
+            if (needCustomName) {
+                RowDivider()
+                TextField(
+                    value = customName,
+                    onValueChange = onCustomName,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    label = "要戒什么（自己填）",
+                    useLabelAsPlaceholder = true,
+                    singleLine = true,
+                    maxLength = 24
+                )
+            }
 
             if (cat.requiresSubTag) {
                 RowDivider()
@@ -408,17 +452,36 @@ private fun PickPage(
             RowDivider()
             OptionDropdownMenu(
                 entry = DropdownEntry(
-                    items = presets.map { days ->
+                    items = presets.mapIndexed { index, days ->
                         DropdownItem(
                             text = "$days 天",
-                            selected = days == goalDays,
-                            onClick = { onGoal(days) }
+                            selected = !customGoal && goalIndex == index,
+                            onClick = { onGoalText(days.toString()) }
                         )
-                    }
+                    } + DropdownItem(
+                        text = "自定义",
+                        selected = customGoal,
+                        onClick = onCustomGoal
+                    )
                 ),
                 title = "多少天算戒住",
                 liquidGlassBackdrop = dropdownBackdrop
             )
+
+            if (customGoal) {
+                RowDivider()
+                TextField(
+                    value = goalText,
+                    onValueChange = onGoalText,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    label = "天数 · 1 到 3650",
+                    useLabelAsPlaceholder = true,
+                    singleLine = true,
+                    maxLength = 4
+                )
+            }
         }
 
         Spacer(Modifier.height(10.dp))

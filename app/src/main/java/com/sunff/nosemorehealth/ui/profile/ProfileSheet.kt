@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -50,7 +49,6 @@ import com.sunff.nosemorehealth.data.ProfileEntity
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.domain.SubTag
-import com.sunff.nosemorehealth.ui.theme.SlotTextButton
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.NoMelt
@@ -312,12 +310,13 @@ fun StartProfileSheet(
     show: Boolean,
     backdrop: GlassBackdrop?,
     onDismiss: () -> Unit,
-    onConfirm: (Category, SubTag?, Int) -> Unit
+    onConfirm: (Category, SubTag?, Int, String) -> Unit
 ) {
     val sheetBackdrop = backdrop ?: requirePageBackdrop()
     val dropdownBackdrop = overlayDialogBackdrop(sheetBackdrop)
     var category by rememberSaveable { mutableStateOf(Categories.PORN.id) }
     var subTagId by rememberSaveable { mutableStateOf<String?>(null) }
+    var customName by rememberSaveable { mutableStateOf("") }
     var custom by rememberSaveable { mutableStateOf(false) }
     // 天数的唯一真源是输入框的文字：选预设也是往里写字，不再维护第二份 goalText，
     // 否则「切到自定义」时输入框和预设会各说各话。
@@ -326,53 +325,27 @@ fun StartProfileSheet(
     val cat = Categories.byId(category)
     val goal = goalInput.toIntOrNull() ?: 0
     val needSub = cat.requiresSubTag && cat.subTag(subTagId) == null
-    val valid = goal in 1..3650 && !needSub
+    val needCustomName = cat.id == Categories.CUSTOM.id
+    val displayName = if (needCustomName) customName.trim() else cat.displayNameOf(subTagId)
+    val valid = goal in 1..3650 && !needSub && (!needCustomName || displayName.isNotEmpty())
 
     val presets = Category.GOAL_PRESETS
     // 下拉的当前项按「天数是不是预设」算；手填了 45 就显示「自定义」，填回 90 就显示「90 天」。
     val goalIndex = presets.indexOf(goal).takeIf { it >= 0 } ?: presets.size
 
-    BlurBottomSheet(
+    // 用 OverlayDialog 而非 BlurBottomSheet：库内 OverlayDialog 自带内层弹层宿主
+    // （NexioDialogInnerHost），其中的 OptionDropdownMenu 能在同一窗口正确锚定并画出玻璃下拉；
+    // BlurBottomSheet 在独立 Popup 窗口里会让下拉锚点失效，触发文字消失但列表不出现。
+    OverlayDialog(
         show = show,
         onDismissRequest = onDismiss,
-        dimBackground = false,
+        enableWindowDim = false,
         liquidGlassBackdrop = dropdownBackdrop,
         title = "开始新的一段",
-        startAction = {
-            IconButton(
-                onClick = onDismiss,
-                backdrop = sheetBackdrop,
-                icon = NexioIcons.Close,
-                contentDescription = "关闭",
-                modifier = Modifier.padding(start = 16.dp)
-            )
-        },
-        endAction = {
-            SlotTextButton(
-                text = "开始",
-                onClick = { onConfirm(cat, cat.subTag(subTagId), goal) },
-                backdrop = sheetBackdrop,
-                modifier = Modifier.padding(end = 16.dp),
-                enabled = valid
-            )
-        }
+        summary = "选一类要戒的东西。之前那段会留在历史里，这一段从第 0 天算。"
     ) {
         NoMelt {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                // 标题栏悬浮在内容之上，按 gallery SheetBody(topInset = 66.dp) 留出让位。
-                .padding(top = 66.dp).padding(horizontal = 16.dp)
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-        ) {
-            NexioText(
-                "选一类要戒的东西。之前那段会留在历史里，这一段从第 0 天算。",
-                style = NexioTheme.textStyles.footnote1,
-                color = NexioTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(Modifier.height(AppCardSpacing))
+        Column(Modifier.fillMaxWidth()) {
 
             // 没有用分段控件（TabRow）：五个类目名全是三个汉字，一行放不下的结果是
             // 被截成「戒手…」「自定…」。下拉不受宽度限制，也是 MIUI 表单的常见形态。
@@ -390,12 +363,28 @@ fun StartProfileSheet(
                                 onClick = {
                                     category = c.id
                                     subTagId = null
+                                    if (c.id != Categories.CUSTOM.id) customName = ""
                                 }
                             )
                         }
                     ),
                     liquidGlassBackdrop = dropdownBackdrop
                 )
+
+                if (needCustomName) {
+                    RowDivider()
+                    TextField(
+                        value = customName,
+                        onValueChange = { customName = it.take(24) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        label = "要戒什么（自己填）",
+                        useLabelAsPlaceholder = true,
+                        singleLine = true,
+                        maxLength = 24
+                    )
+                }
 
                 if (cat.requiresSubTag) {
                     RowDivider()
@@ -461,7 +450,7 @@ fun StartProfileSheet(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             NexioText(
                 "开档后这个数就锁住了，不能改小 —— 否则「达标」可以自己给自己发。",
                 style = NexioTheme.textStyles.footnote1,
@@ -469,7 +458,7 @@ fun StartProfileSheet(
             )
 
             if (!cat.detailed) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 NexioText(
                     "这一类还没写专属文案和标签，先用一套通用标签顶替；预警前两周会明显不准。",
                     style = NexioTheme.textStyles.footnote1,
@@ -477,15 +466,32 @@ fun StartProfileSheet(
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
-
             Spacer(Modifier.height(8.dp))
             NexioText(
                 "今天算第 0 天，明天是第 1 天。",
                 style = NexioTheme.textStyles.footnote1,
                 color = NexioTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(28.dp))
+
+            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FlatTextButton(
+                    text = "取消",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    enabled = valid,
+                    onClick = { onConfirm(cat, cat.subTag(subTagId), goal, displayName) }
+                ) {
+                    NexioText("开始", style = NexioTheme.textStyles.button)
+                }
+            }
         }
         }
     }
