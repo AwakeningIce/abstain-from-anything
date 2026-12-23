@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -547,12 +549,15 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
     val valid = amountValue != null && amountValue > 0 &&
         consequence.trim().length >= COST_LINE_MIN_CHARS
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .scrollEndHaptic()
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minContentHeight = maxHeight + 80.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .scrollEndHaptic()
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
         Spacer(Modifier.height(56.dp))
         Kicker("先算一笔账")
         Spacer(Modifier.height(10.dp))
@@ -620,19 +625,30 @@ private fun CostPanel(onDone: (String) -> Unit, onGiveUp: () -> Unit) {
 
         GiveUpLink(onGiveUp, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(24.dp))
+            }
+        }
     }
 }
 
 @Composable
 private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .scrollEndHaptic(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minContentHeight = maxHeight + 80.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .scrollEndHaptic(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = minContentHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
         Kicker("读一条")
         Spacer(Modifier.height(24.dp))
         NexioText(
@@ -660,6 +676,8 @@ private fun QuotePanel(text: String, from: String?, onRead: () -> Unit) {
             NexioText("读完了", style = NexioTheme.textStyles.button)
         }
         Spacer(Modifier.height(36.dp))
+            }
+        }
     }
 }
 
@@ -718,12 +736,15 @@ private fun ExitPanel(
 
 @Composable
 private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .scrollEndHaptic()
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minContentHeight = maxHeight + 80.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .scrollEndHaptic()
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
         Spacer(Modifier.height(64.dp))
         NexioText(
             "挑一件，现在就做",
@@ -763,5 +784,7 @@ private fun AlternativesPanel(onResisted: () -> Unit, onBack: () -> Unit) {
             style = NexioTheme.textStyles.footnote1
         )
         Spacer(Modifier.height(24.dp))
+            }
+        }
     }
 }

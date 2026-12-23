@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -101,45 +102,53 @@ fun HomeScreen(
     }
 
     // 一段都没开：首页不该显示「0 天」，那看起来像刚破戒。
+    // 内容不足一屏时 verticalScroll 没有滚动区间，全局 NexioOverscrollFactory 进不了越界分支，
+    // 因此按容器高度补足滚动内容，保证首页各态都有同一套下拉回弹。
     if (ui.profile == null) {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .scrollEdge(scrollState, scrollBehavior, overscroll = false)
-                .scrollEndHaptic()
-                .padding(horizontal = PageHorizontalPadding)
-        ) {
-            Spacer(Modifier.height(26.dp + topPadding))
-            NexioText(
-                "还没有开始的一段",
-                style = NexioTheme.textStyles.title3,
-                color = NexioTheme.colorScheme.onBackground
-            )
-            Spacer(Modifier.height(10.dp))
-            NexioText(
-                "选一类要戒的东西。记录只在本机，开了之后只能往后加，改动都会留痕。",
-                style = NexioTheme.textStyles.footnote1,
-                color = NexioTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(22.dp))
-            Button(
-                onClick = onOpenProfiles,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary()
+        BoxWithConstraints(modifier.fillMaxSize()) {
+            val minContentHeight = maxHeight + 80.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .scrollEdge(scrollState, scrollBehavior, overscroll = false)
+                    .scrollEndHaptic()
+                    .padding(horizontal = PageHorizontalPadding)
             ) {
-                NexioText("选一类开始", style = NexioTheme.textStyles.button)
+                Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
+                    Spacer(Modifier.height(26.dp + topPadding))
+                    NexioText(
+                        "还没有开始的一段",
+                        style = NexioTheme.textStyles.title3,
+                        color = NexioTheme.colorScheme.onBackground
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    NexioText(
+                        "选一类要戒的东西。记录只在本机，开了之后只能往后加，改动都会留痕。",
+                        style = NexioTheme.textStyles.footnote1,
+                        color = NexioTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    Button(
+                        onClick = onOpenProfiles,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColorsPrimary()
+                    ) {
+                        NexioText("选一类开始", style = NexioTheme.textStyles.button)
+                    }
+                    Spacer(Modifier.height(bottomPadding))
+                }
             }
-            Spacer(Modifier.height(bottomPadding))
         }
         return
     }
 
-    Box(
+    BoxWithConstraints(
         modifier
             .fillMaxSize()
             .padding(horizontal = PageHorizontalPadding)
     ) {
+    val minContentHeight = maxHeight + 80.dp
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -147,6 +156,7 @@ fun HomeScreen(
             .scrollEdge(scrollState, scrollBehavior, overscroll = false)
             .scrollEndHaptic()
     ) {
+        Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
         Spacer(Modifier.height(18.dp + topPadding))
 
         NexioText(
@@ -199,9 +209,8 @@ fun HomeScreen(
             onRelapse = { onRelapseSheetChange(true) }
         )
 
-        // 留足底部滚动余量：首页内容不能「正好一屏」，否则 verticalScroll 没有滚动区间，
-        // 顶部下拉也不会进入越界回弹（NexioOverscrollFactory 需要滚动容器处于可滚动状态）。
         Spacer(Modifier.height(120.dp + bottomPadding))
+        }
     }
     }
 

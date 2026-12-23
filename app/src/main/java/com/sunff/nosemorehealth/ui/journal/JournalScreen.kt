@@ -2,6 +2,7 @@ package com.sunff.nosemorehealth.ui.journal
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -67,15 +68,19 @@ fun JournalScreen(
 
     var backfillOpen by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .heightIn(min = minContentHeight)
-            .scrollEdge(scrollState, scrollBehavior, overscroll = false)
-            .scrollEndHaptic()
-            .padding(horizontal = PageHorizontalPadding)
-    ) {
+    // 补足滚动内容高度：内容不足一屏时 verticalScroll 没有滚动区间，
+    // 全局 NexioOverscrollFactory 进不了越界分支，回弹就会消失。
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val minScrollContent = maxOf(maxHeight + 80.dp, minContentHeight)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .scrollEdge(scrollState, scrollBehavior, overscroll = false)
+                .scrollEndHaptic()
+                .padding(horizontal = PageHorizontalPadding)
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(min = minScrollContent)) {
         Spacer(Modifier.height(AppCardSpacing + topPadding))
 
         NexioText(
@@ -167,6 +172,8 @@ fun JournalScreen(
         }
 
         Spacer(Modifier.height(28.dp + bottomPadding))
+            }
+        }
     }
 }
 

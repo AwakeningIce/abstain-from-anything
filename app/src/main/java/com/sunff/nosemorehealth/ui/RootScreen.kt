@@ -79,7 +79,11 @@ import com.sunff.nosemorehealth.ui.profile.ProfileDetailScreen
 import com.sunff.nosemorehealth.ui.profile.ProfileSheet
 import com.sunff.nosemorehealth.ui.profile.StartProfileSheet
 import com.sunff.nosemorehealth.ui.rescue.RescueScreen
+import com.sunff.nosemorehealth.ui.settings.SettingsDetailScreen
 import com.sunff.nosemorehealth.ui.settings.SettingsScreen
+import com.sunff.nosemorehealth.ui.settings.SettingsSearchBar
+import com.sunff.nosemorehealth.ui.settings.SettingsSearchBarHeight
+import com.sunff.nosemorehealth.ui.settings.SettingsSection
 import com.sunff.nosemorehealth.ui.stats.StatsScreen
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.NexioSnackbar
@@ -95,7 +99,7 @@ private enum class Tab(
     HOME("首页", NexioIcons.Home),
     STATS("统计", NexioIcons.GridView),
     JOURNAL("日志", NexioIcons.NotesFill),
-    SETTINGS("设置", NexioIcons.Settings)
+    SETTINGS("我的", NexioIcons.Settings)
 }
 
 /**
@@ -115,6 +119,10 @@ private sealed interface SecondaryPage {
 
     data class Rescue(val session: Int) : SecondaryPage {
         override val routeKey = "rescue:$session"
+    }
+
+    data class Settings(val section: SettingsSection) : SecondaryPage {
+        override val routeKey = "settings:${section.name}"
     }
 }
 
@@ -223,6 +231,10 @@ fun RootScreen(rescueTicket: Int = 0) {
     val statsTimelineScroll = androidx.compose.foundation.rememberScrollState()
     val journalScroll = androidx.compose.foundation.rememberScrollState()
     val settingsScroll = androidx.compose.foundation.rememberScrollState()
+
+    // 搜索栏严格按组件库放在录制层外，状态与设置页共享。
+    var settingsQuery by remember { mutableStateOf("") }
+    var settingsExpanded by remember { mutableStateOf(false) }
 
     val navItems = remember {
         Tab.entries.map { t -> BottomBarItem(icon = t.icon, label = t.label) }
@@ -386,11 +398,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                                     )
 
                                     Tab.SETTINGS -> SettingsScreen(
+                                        onOpenSection = { pushPage(SecondaryPage.Settings(it)) },
                                         onReplayIntro = { pushPage(SecondaryPage.Onboarding(replay = true)) },
-                                        onRequestNotificationPermission = {
-                                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        },
-                                        backdrop = backdrop,
                                         scrollState = settingsScroll,
                                         scrollBehavior = pageBehavior,
                                         topPadding = topPadding,
@@ -423,6 +432,31 @@ fun RootScreen(rescueTicket: Int = 0) {
                         options = listOf("画像", "记录"),
                         selectedIndex = statsTab,
                         onSelect = { statsTab = it },
+                        backdrop = backdrop
+                    )
+                }
+                // 「我的」页搜索栏：玻璃组件留在录制层外，随主 tab 横移，
+                // 严格按 SearchBar + InputField 手册组合，backdropAlpha = 1f。
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset {
+                            IntOffset(
+                                ((Tab.SETTINGS.ordinal - shift.value) * pageWidthPx).roundToInt(),
+                                0
+                            )
+                        }
+                        .fillMaxWidth()
+                        .padding(top = topPadding + 8.dp)
+                        .padding(horizontal = 16.dp)
+                ) {
+                    SettingsSearchBar(
+                        query = settingsQuery,
+                        onQueryChange = { settingsQuery = it },
+                        expanded = settingsExpanded,
+                        onExpandedChange = { settingsExpanded = it },
+                        onOpenSection = { pushPage(SecondaryPage.Settings(it)) },
+                        onReplayIntro = { pushPage(SecondaryPage.Onboarding(replay = true)) },
                         backdrop = backdrop
                     )
                 }
@@ -531,15 +565,24 @@ fun RootScreen(rescueTicket: Int = 0) {
                 onBack = { popPage() }
             )
 
-            is SecondaryPage.Rescue -> RescueScreen(
-                sessionKey = page.session,
-                backRequest = rescueBackRequest,
-                onClose = {
-                    popPage()
-                    vm.refresh()
-                }
-            )
-        }
+                is SecondaryPage.Rescue -> RescueScreen(
+                    sessionKey = page.session,
+                    backRequest = rescueBackRequest,
+                    onClose = {
+                        popPage()
+                        vm.refresh()
+                    }
+                )
+
+                is SecondaryPage.Settings -> SettingsDetailScreen(
+                    section = page.section,
+                    onBack = { popPage() },
+                    onReplayIntro = { pushPage(SecondaryPage.Onboarding(replay = true)) },
+                    onRequestNotificationPermission = {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                )
+            }
         }
     }
     }

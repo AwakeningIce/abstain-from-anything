@@ -3,6 +3,7 @@ package com.sunff.nosemorehealth.ui.profile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -111,15 +113,19 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
         ) { inner ->
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop, alwaysRecord = pageVisible && !contentFrozen)) {
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .scrollEdge(scrollState, scrollBehavior, overscroll = false)
-                        .scrollEndHaptic()
-                        .padding(bottom = inner.calculateBottomPadding())
-                        .padding(horizontal = PageHorizontalPadding)
-            ) {
+                // 补足滚动内容高度，保证不足一屏时也能进入全局弹簧回弹。
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val minContentHeight = maxHeight + 80.dp
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .scrollEdge(scrollState, scrollBehavior, overscroll = false)
+                            .scrollEndHaptic()
+                            .padding(bottom = inner.calculateBottomPadding())
+                            .padding(horizontal = PageHorizontalPadding)
+                    ) {
+                        Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
                 val p = profile
                 if (p == null || stats == null) {
                     Spacer(Modifier.height(40.dp + topPadding))
@@ -209,6 +215,8 @@ fun ProfileDetailScreen(profileId: Long, onBack: () -> Unit) {
                 MiniHeatmap(s)
 
                 Spacer(Modifier.height(28.dp))
+                        }
+                    }
                 }
             }
         }

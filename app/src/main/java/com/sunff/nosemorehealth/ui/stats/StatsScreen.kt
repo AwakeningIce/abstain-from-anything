@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,9 +101,9 @@ fun StatsScreen(
     // 用 Animatable + PageSwitchSpring 驱动 offset，切页只做位移，不瞬切、不重建录制层。
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val pageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        // 记录页空态只有一张卡片，内容不足一屏时 verticalScroll 没有滚动区间，
-        // 主题层的全局回弹工厂进不了越界分支；按容器高度补足余量，确保下拉回弹始终可用。
-        val recordBottomRoom = (maxHeight - 160.dp).coerceAtLeast(120.dp)
+        // 任一子页内容不足一屏时 verticalScroll 都没有滚动区间，
+        // 主题层的全局回弹工厂进不了越界分支；按容器高度补足内容，画像 / 记录两页统一回弹。
+        val minContentHeight = maxHeight + 80.dp
         val shift = remember { Animatable(statsTab.toFloat()) }
         LaunchedEffect(statsTab) {
             shift.animateTo(targetValue = statsTab.toFloat(), animationSpec = PageSwitchSpring)
@@ -131,6 +132,7 @@ fun StatsScreen(
                         .scrollEndHaptic()
                         .padding(horizontal = PageHorizontalPadding)
                 ) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
                     // 给录制层外、顶栏下的「画像 / 记录」分段控件让位：
                     // 控件高度取库内默认 42dp，下方再留 8dp 间距（§6.4）。
                     Spacer(Modifier.height(topPadding + SegmentedControlDefaults.ContainerHeight + 8.dp))
@@ -153,7 +155,8 @@ fun StatsScreen(
                             onOutOfWindow = onOutOfWindow
                         )
                     }
-                    Spacer(Modifier.height((if (index == 1) recordBottomRoom else 28.dp) + bottomPadding))
+                    Spacer(Modifier.height(28.dp + bottomPadding))
+                    }
                 }
             }
         }

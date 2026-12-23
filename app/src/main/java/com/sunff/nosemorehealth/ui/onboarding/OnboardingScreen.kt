@@ -4,6 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -277,31 +279,37 @@ fun OnboardingScreen(
  */
 @Composable
 private fun TextPage(page: Page) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .scrollEndHaptic()
-            .padding(top = 40.dp)
-    ) {
-        NexioText(
-            page.kicker,
-            style = KickerStyle,
-            color = NexioTheme.colorScheme.primary
-        )
-        Spacer(Modifier.height(16.dp))
-        NexioText(
-            page.title,
-            style = NexioTheme.textStyles.title1,
-            color = NexioTheme.colorScheme.onSurface
-        )
-        Spacer(Modifier.height(20.dp))
-        NexioText(
-            page.body,
-            style = NexioTheme.textStyles.paragraph,
-            color = NexioTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(24.dp))
+    // 补足滚动内容高度，正文不足一屏时也能下拉回弹（全局 NexioOverscrollFactory）。
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minContentHeight = maxHeight + 40.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .scrollEndHaptic()
+                .padding(top = 40.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
+                NexioText(
+                    page.kicker,
+                    style = KickerStyle,
+                    color = NexioTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(16.dp))
+                NexioText(
+                    page.title,
+                    style = NexioTheme.textStyles.title1,
+                    color = NexioTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(20.dp))
+                NexioText(
+                    page.body,
+                    style = NexioTheme.textStyles.paragraph,
+                    color = NexioTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(24.dp))
+            }
+        }
     }
 }
 
@@ -327,13 +335,16 @@ private fun PickPage(
     val needSub = cat.requiresSubTag && cat.subTag(subTagId) == null
     val dropdownBackdrop = overlayDialogBackdrop(backdrop)
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .scrollEndHaptic()
-            .padding(top = 36.dp)
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minContentHeight = maxHeight + 40.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .scrollEndHaptic()
+                .padding(top = 36.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
         NexioText(
             "先选一类",
             style = KickerStyle,
@@ -417,6 +428,8 @@ private fun PickPage(
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
+            }
+        }
     }
 }
 
@@ -426,13 +439,16 @@ private fun PickPage(
  */
 @Composable
 private fun DeclarePage(scroll: ScrollState) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(scroll)
-            .scrollEndHaptic()
-            .padding(top = 36.dp)
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minContentHeight = maxHeight + 40.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .scrollEndHaptic()
+                .padding(top = 36.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(min = minContentHeight)) {
         NexioText(
             "三件事",
             style = KickerStyle,
@@ -484,6 +500,8 @@ private fun DeclarePage(scroll: ScrollState) {
             color = NexioTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(40.dp))
+            }
+        }
     }
 }
 
