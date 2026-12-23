@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
@@ -240,7 +243,8 @@ fun RootScreen(rescueTicket: Int = 0) {
         Tab.entries.map { t -> BottomBarItem(icon = t.icon, label = t.label) }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val pageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
     // 主界面是常驻底座：二级页推入时由 MainLayerTransition 施加视差并冻结动效（§10.4）。
     MainLayerTransition(state = mainTransition) {
     // SoftGlass 0.1.11 的融球 AGSL 在 Android Skia 上编译失败，按压靠近时出黑块与撕裂。
@@ -328,9 +332,6 @@ fun RootScreen(rescueTicket: Int = 0) {
             // 顶栏 / 底栏各自需要的留白由各页滚动内容的首尾 Spacer 承担。
             val bottomPadding = inner.calculateBottomPadding()
             Box(Modifier.fillMaxSize().clipToBounds()) {
-            // 与四页横移共用同一 pageWidthPx / shift，分段控件才能跟统计页同步滑入，而不是在顶部凭空弹出闪一下。
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val pageWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             // 录制层只包页面内容：顶栏、底栏、弹层、分段控件都是它的兄弟，玻璃才不会采到自己。
             Box(
                 Modifier
@@ -435,33 +436,62 @@ fun RootScreen(rescueTicket: Int = 0) {
                         backdrop = backdrop
                     )
                 }
-                // 「我的」页搜索栏：玻璃组件留在录制层外，随主 tab 横移，
-                // 严格按 SearchBar + InputField 手册组合，backdropAlpha = 1f。
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .offset {
-                            IntOffset(
-                                ((Tab.SETTINGS.ordinal - shift.value) * pageWidthPx).roundToInt(),
-                                0
-                            )
-                        }
-                        .fillMaxWidth()
-                        .padding(top = topPadding + 8.dp)
-                        .padding(horizontal = 16.dp)
-                ) {
-                    SettingsSearchBar(
-                        query = settingsQuery,
-                        onQueryChange = { settingsQuery = it },
-                        expanded = settingsExpanded,
-                        onExpandedChange = { settingsExpanded = it },
-                        onOpenSection = { pushPage(SecondaryPage.Settings(it)) },
-                        onReplayIntro = { pushPage(SecondaryPage.Onboarding(replay = true)) },
-                        backdrop = backdrop
+            }
+        }
+
+        // 搜索展开时屏蔽后方全部内容：大标题、原设置列表与底栏都被盖住且不可点，
+        // 结果仍由 SearchBar 自身的 content 槽呈现，不是另起一层结果页。
+        if (settingsExpanded) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(NexioTheme.colorScheme.surface)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { settingsExpanded = false }
+            )
+        }
+        // 「我的」页搜索栏：玻璃组件留在录制层外，随主 tab 横移，
+        // 严格按 SearchBar + InputField 手册组合，backdropAlpha = 1f。
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .offset {
+                    IntOffset(
+                        ((Tab.SETTINGS.ordinal - shift.value) * pageWidthPx).roundToInt(),
+                        0
                     )
                 }
-            }
-            }
+                .then(
+                    if (settingsExpanded) {
+                        Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .padding(top = 8.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = topPadding + 8.dp)
+                    }
+                )
+                .padding(horizontal = 16.dp)
+        ) {
+            SettingsSearchBar(
+                query = settingsQuery,
+                onQueryChange = { settingsQuery = it },
+                expanded = settingsExpanded,
+                onExpandedChange = { settingsExpanded = it },
+                onOpenSection = {
+                    settingsExpanded = false
+                    pushPage(SecondaryPage.Settings(it))
+                },
+                onReplayIntro = {
+                    settingsExpanded = false
+                    pushPage(SecondaryPage.Onboarding(replay = true))
+                },
+                backdrop = backdrop
+            )
         }
 
         // 三个浮层常驻、只靠 show 开关，关闭动画才播得完（手册 §14.12）。

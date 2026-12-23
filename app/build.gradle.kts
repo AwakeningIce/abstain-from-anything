@@ -27,10 +27,10 @@ android {
         // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → 26：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
-        versionCode = 26
-        // beta-2.25：全站页面补足滚动内容保证回弹；搜索栏移到录制层外严格按 SearchBar + InputField 组合。
-        versionName = "beta-2.25"
+        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 25 → 26 → 27：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
+        versionCode = 27
+        // beta-2.26：搜索展开由 SearchBar content 槽铺满整屏并遮罩屏蔽后方页面与点击。
+        versionName = "beta-2.26"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

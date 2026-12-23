@@ -1,17 +1,20 @@
 package com.sunff.nosemorehealth.ui.settings
 
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -34,8 +37,10 @@ internal val SettingsSearchBarHeight = SearchBarDefaults.InputFieldMinHeight + 1
 /**
  * 「我的」页搜索栏，严格按 NexioUI 手册 §7.5 与 gallery 07 组合：
  * `SearchBar + InputField`，传真实 `backdrop` / `backdropAlpha = 1f`，保留库内默认
- * `insideMargin`，右侧水滴动作按钮走 `NexioIcons.Basic.Close`，展开结果放 `content` 槽。
+ * `insideMargin`，右侧水滴动作按钮走 `NexioIcons.Close`，展开结果放 `content` 槽。
  *
+ * 展开时 `SearchBar` 占满其所在区域，`content` 槽铺满输入框下方的全部空间，
+ * 由 RootScreen 在搜索栏下方铺不透明遮罩屏蔽后方页面，而不是另开一层结果页。
  * 玻璃控件必须留在主页面的 `layerBackdrop` 之外（否则运行时着色器递归采样自身），
  * 因此本组合由 RootScreen 与统计页分段控件并列放置，随主 tab 横移。
  */
@@ -62,8 +67,7 @@ internal fun SettingsSearchBar(
     val q = query.trim()
     val visibleGroups = filterGroups(groups, q)
 
-    BoxWithConstraints(modifier) {
-        val resultsMaxHeight = (maxHeight - SettingsSearchBarHeight - 16.dp).coerceAtLeast(160.dp)
+    Box(modifier.then(if (expanded) Modifier.fillMaxSize() else Modifier)) {
         SearchBar(
             inputField = {
                 InputField(
@@ -86,13 +90,17 @@ internal fun SettingsSearchBar(
             },
             backdrop = backdrop,
             backdropAlpha = 1f,
+            modifier = if (expanded) Modifier.fillMaxSize() else Modifier,
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = resultsMaxHeight)
+                    .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .scrollEndHaptic()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onExpandedChange(false) }
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 if (visibleGroups.isEmpty()) {
@@ -117,7 +125,8 @@ internal fun SettingsSearchBar(
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                // 底部留白兼顾手势条与列表滚动余量。
+                Spacer(Modifier.height(64.dp))
             }
         }
     }
