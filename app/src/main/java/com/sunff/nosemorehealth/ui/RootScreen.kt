@@ -38,7 +38,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.icon.extended.Home
 import com.haooz.nexioui.icon.extended.GridView
@@ -67,7 +69,6 @@ import com.haooz.nexioui.topappbar.rememberSharedScrollBehavior
 import com.haooz.nexioui.topappbar.topBarContentTopPadding
 import com.haooz.nexioui.topbarmaterial.rememberTopBarMaterialState
 import com.haooz.nexioui.window.ScreenCornerRadiiPx
-import com.haooz.nexioui.window.isTabletWidth
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
@@ -253,11 +254,24 @@ fun RootScreen(rescueTicket: Int = 0) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     CollapsibleTopAppBar(
-                        title = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
-                        largeTitle = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
+                        title = "",
+                        largeTitle = "",
+                        showLargeTitle = false,
+                        showSmallTitle = false,
                         scrollBehavior = scrollBehavior,
                         materialState = material,
-                        titleStartAligned = isTabletWidth(),
+                        // 大标题固定在顶栏那一行、与右侧按钮平齐，不随滚动折叠（对照 Glaze 顶栏）。
+                        // 用库内 startAction 槽承载标题，坐标与垂直居中由 CollapsibleTopAppBar 统一排布。
+                        startAction = { _, _ ->
+                            NexioText(
+                                text = if (currentTab == Tab.HOME) homeTitle(active) else currentTab.label,
+                                style = NexioTheme.textStyles.title1,
+                                color = NexioTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(end = 72.dp)
+                            )
+                        },
                         // 首页没有返回键，「换一段」是动作按钮，按手册 §1 / §5.4 放 endAction；
                         // backdropAlpha / shadowAlpha 原样透传，顶栏收起时按钮才会一起变淡。
                         endAction = { backdropAlpha, shadowAlpha ->
@@ -291,8 +305,8 @@ fun RootScreen(rescueTicket: Int = 0) {
                             onRelapse = { relapseSheet = true }
                         )
                     }
-                    // 底栏是悬浮玻璃胶囊：按 gallery 手机端样式留左右与手势条上方 16dp，
-                    // 不贴底通栏，也不自造圆角或背景（§10.1）。
+                    // 底栏是悬浮玻璃胶囊：尺寸按参考图实测（宽约屏宽 89%、高 58dp、图标 22dp、
+                    // 标签 14sp，胶囊底缘留出手势条间隙）；仍走库内 BottomBar 参数，不自造容器。
                     BottomBar(
                         items = navItems,
                         selectedIndex = tabIndex,
@@ -300,9 +314,13 @@ fun RootScreen(rescueTicket: Int = 0) {
                             tabIndex = index
                         },
                         backdrop = backdrop,
+                        height = 58.dp,
+                        tabWidthFraction = 0.242f,
+                        iconSize = 22.dp,
+                        labelFontSize = 14.sp,
                         modifier = Modifier
                             .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
+                            .padding(horizontal = 16.dp)
                     )
                 }
             },

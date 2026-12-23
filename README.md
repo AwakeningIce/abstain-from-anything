@@ -15,6 +15,23 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.16（本机测试线：底栏尺寸与首页大标题对齐参考图，暂不推送）
+
+`versionCode 17` / `versionName beta-2.16`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **底栏尺寸**：`BottomBar` 按参考图实测参数调整——`height = 58.dp`、
+  `tabWidthFraction = 0.242f`（胶囊宽约屏宽 89%）、`iconSize = 22.dp`、`labelFontSize = 14.sp`，
+  外层只留 `.navigationBarsPadding().padding(horizontal = 16.dp)`，胶囊底缘留出手势条间隙。
+  全部走库内公开参数，不自造容器或背景。
+- **首页大标题**：按 Glaze 顶栏样式，`CollapsibleTopAppBar` 关闭折叠大标题与小标题，
+  用 `startAction` 槽把 `NexioTheme.textStyles.title1`（32sp）固定在顶栏那一行、与 `endAction`
+  的右侧图标垂直居中平齐，标题不随滚动消失；`ProgressiveBlurTopBar` 模糊层仍叠在同一顶栏上。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器逐页验收首页与统计页顶栏、底栏尺寸及切换动画，无 shader / Fatal 错误。
+  签名包 `dist/abstain-from-anything-beta-2.16.apk`（13,107,392 字节，
+  sha256 `a92f4f25611d2188f6c1457ea1f22f9d34c77fd49adde13d64f4b8de68261df7`）。
+
 ## beta-2.15（本机测试线：全局回弹、按钮锁定、全卡片材质、统计页切换动画，暂不推送）
 
 `versionCode 16` / `versionName beta-2.15`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -431,7 +448,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 16 / beta-2.15（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 17 / beta-2.16（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。

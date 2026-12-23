@@ -27,10 +27,10 @@ android {
         // SoftGlass 本身更低也能跑，但收窄变量，先让新组件在原有门槛上跑通。
         minSdk = 33
         targetSdk = 37
-        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
-        versionCode = 16
-        // beta-2.15：全局弹簧回弹、按钮排版锁定、全卡片组件库材质、统计页分段横移动画。
-        versionName = "beta-2.15"
+        // 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17：beta 线从 1.6.0 之后独立递增，不沿用正式版号。
+        versionCode = 17
+        // beta-2.16：底栏尺寸对齐参考图，首页大标题固定在顶栏与右侧按钮平齐。
+        versionName = "beta-2.16"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
