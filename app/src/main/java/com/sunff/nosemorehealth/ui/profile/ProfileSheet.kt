@@ -116,11 +116,14 @@ fun ProfileSheet(
         },
         // 按手册 §9.3 / §13.2 用库内 TextButton 做常驻主操作；外层定宽只为约束
         // TextButton 内部 fillMaxWidth 的横向尺寸，高度与左侧 IconButton 对齐。
+        // 宽度按库内实际排版反算：17sp 四字约 68dp + TextButtonDefaults.HorizontalPadding
+        // 左右各 24dp = 116dp，再留出字体加粗/系统字号放大的余量取 152dp，
+        // 避免文字在按钮内折行被裁（NexioText 未设 maxLines，折行后第二行看不到）。
         endAction = {
             Box(
                 Modifier
                     .padding(end = 16.dp)
-                    .width(124.dp)
+                    .width(152.dp)
             ) {
                 TextButton(
                     text = "开始新的",

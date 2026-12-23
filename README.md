@@ -15,6 +15,20 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## beta-2.20（本机测试线：修复档案弹层「开始新的」按钮文字裁切，暂不推送）
+
+`versionCode 21` / `versionName beta-2.20`。按约定仍**只在本机提交、构建、验收，不 push `main`、
+不创建 GitHub pre-release**；远端 `main` 仍是 beta-2.08，正式版更新仍指向 `v1.6.0`。
+
+- **档案弹层按钮文字完整显示**：`ProfileSheet` 的 `endAction` 仍用库内 `TextButton`
+  （17sp 按钮字 + `TextButtonDefaults.HorizontalPadding` 左右各 24dp，四字最少需 116dp），
+  外层定宽由 124dp 提到 152dp，给足字体加粗与系统字号放大的余量，避免 `NexioText`
+  折行后第二行被按钮裁掉；标题「档案」仍居中，与左侧 `IconButton` 不冲突。
+- **验证**：`:app:testDebugUnitTest`（87 项全绿）、`:app:assembleRelease` 通过；
+  host GPU 模拟器实拍确认「开始新的」四字完整居中，无 shader / Fatal 错误。签名包
+  `dist/abstain-from-anything-beta-2.20.apk`（13,124,008 字节，
+  sha256 `15beceab87a95f569ca9d23145566ea7c9c29a52bb3b42d990cba19fd97143fb`）。
+
 ## beta-2.19（本机测试线：底栏回厚并上抬、档案弹层按库重排，暂不推送）
 
 `versionCode 20` / `versionName beta-2.19`。按约定仍**只在本机提交、构建、验收，不 push `main`、
@@ -509,7 +523,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 20 / beta-2.19（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 21 / beta-2.20（本机未推送；远端 `main` 是 9 / beta-2.08；`v1.6.0` tag 是 8 / 1.6.0） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
 会被 AGP 直接拒绝；报错信息不会告诉你缺的是 minor 版本。
