@@ -39,7 +39,6 @@ import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.card.CardDefaults
-import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.divider.VerticalDivider
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
@@ -53,6 +52,7 @@ import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import com.haooz.softglass.shape.continuousBackground
 import com.haooz.softglass.shape.continuousClip
+import com.sunff.nosemorehealth.ui.theme.glazeContinuousBorder
 import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.DayCell
 import com.sunff.nosemorehealth.domain.DayCut
@@ -61,6 +61,7 @@ import com.sunff.nosemorehealth.domain.TrackStats
 import com.sunff.nosemorehealth.ui.HomeViewModel
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
+import com.sunff.nosemorehealth.ui.theme.CardDivider
 import com.sunff.nosemorehealth.ui.theme.CellClean
 import com.sunff.nosemorehealth.ui.theme.CellUnconfirmed
 import com.sunff.nosemorehealth.ui.theme.HeroNumber
@@ -405,7 +406,7 @@ private fun HeatmapCard(stats: TrackStats, onTodayClick: () -> Unit) {
         Spacer(Modifier.height(14.dp))
         Heatmap(stats.cells, onTodayClick = onTodayClick)
         Spacer(Modifier.height(14.dp))
-        HorizontalDivider()
+        CardDivider()
         Spacer(Modifier.height(12.dp))
         Legend()
 
@@ -449,15 +450,10 @@ private fun Heatmap(cells: List<DayCell>, onTodayClick: () -> Unit) {
                             DayState.CLEAN, DayState.RELAPSE, DayState.UNCONFIRMED ->
                                 Modifier.continuousBackground(cellColor(cellData.state), radius)
 
-                            // 不用 continuousBorder：库内 Outline.toPath() 硬转 Outline.Generic，
-                            // 尺寸凑成圆形时真机会抛 ClassCastException。用两层底色 + padding 画 1dp 描边。
+                            // 安全版 G2 描边：规避库内 continuousBorder 的 Outline.Rounded 强转崩溃。
                             else -> Modifier
-                                .continuousBackground(NexioTheme.colorScheme.dividerLine, radius)
-                                .padding(1.dp)
-                                .continuousBackground(
-                                    NexioTheme.colorScheme.surface,
-                                    (radius - 1.dp).coerceAtLeast(0.dp)
-                                )
+                                .continuousBackground(NexioTheme.colorScheme.surface, radius)
+                                .glazeContinuousBorder(1.dp, NexioTheme.colorScheme.dividerLine, radius)
                         }
                         Box(
                             Modifier

@@ -7,6 +7,7 @@ import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -35,7 +37,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -47,7 +53,6 @@ import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
-import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.dropdown.DropdownEntry
 import com.haooz.nexioui.dropdown.DropdownItem
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
@@ -74,7 +79,9 @@ import com.haooz.nexioui.topappbar.topBarContentTopPadding
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
+import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import com.sunff.nosemorehealth.BuildConfig
+import com.sunff.nosemorehealth.R
 import com.sunff.nosemorehealth.alarm.ReminderCenter
 import com.sunff.nosemorehealth.data.Exporter
 import com.sunff.nosemorehealth.data.Graph
@@ -86,10 +93,12 @@ import com.sunff.nosemorehealth.domain.RiskWindow
 import com.sunff.nosemorehealth.ui.AppViewModel
 import com.sunff.nosemorehealth.ui.theme.AccentLabels
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
+import com.sunff.nosemorehealth.ui.theme.CardDivider
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.MaterialLevelLabels
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
+import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
 import com.sunff.nosemorehealth.ui.theme.SlotTextButton
 import kotlinx.coroutines.launch
 
@@ -99,7 +108,8 @@ enum class SettingsSection(val title: String, val keywords: String = "") {
     Alerts("高危时段预警", "提醒 预警 时段 来源 时间 通知 精确闹钟 电池优化"),
     Quotes("文案包与提示音", "格言 文案 联网 JSON 地址 更新 提示音"),
     DayCut("切日与作息分界线", "04:00 凌晨 熬夜 作息 两套数字 周期 最长纪录"),
-    About("关于与更新", "版本 更新 账号 首次说明 beta GitHub"),
+    Update("检查更新", "版本 更新 GitHub 下载 新版本 beta"),
+    About("关于应用", "版本 关于 账号 隐私 首次说明"),
     Data("数据备份与导出", "数据 记录链 系统时间 可改性 存放位置 导出 恢复 导入 JSON")
 }
 
@@ -173,6 +183,19 @@ fun SettingsDetailScreen(
 
     CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
         val topPadding = topBarContentTopPadding(scrollBehavior)
+        // 手册 §2.3 / §12：二级页静态时停止离屏采样；设置项变更、滚动停稳、权限刷新都入指纹。
+        val pageRecordKey = remember(
+            section, settings, scrollState.value, topPadding, tick,
+            editingIndex, urlDraft, packMessage, exportMsg
+        ) {
+            listOf(
+                section, settings, scrollState.value, topPadding, tick,
+                editingIndex, urlDraft, packMessage, exportMsg
+            )
+        }
+        val pageMustRecord = remember(scrollState, scrollBehavior) {
+            { scrollState.isScrollInProgress || scrollBehavior.edge.overScrollPx != 0f }
+        }
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = NexioTheme.colorScheme.surface,
@@ -202,7 +225,7 @@ fun SettingsDetailScreen(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop, alwaysRecord = true)
+                    .layerBackdrop(backdrop, recordKey = pageRecordKey, mustRecord = pageMustRecord)
             ) {
                 Box(Modifier.fillMaxSize().background(NexioTheme.colorScheme.surface))
                 // 补足滚动内容高度：外观等分类只有一张卡，不足一屏时 verticalScroll 没有滚动区间，
@@ -402,8 +425,10 @@ fun SettingsDetailScreen(
                                                     packBusy = false
                                                 }
                                             },
-                                            enabled = !packBusy && urlDraft.startsWith("http"),
-                                            colors = ButtonDefaults.buttonColorsPrimary()
+                                        enabled = !packBusy && urlDraft.startsWith("http"),
+                                        cornerRadius = 16.dp,
+                                        minHeight = PrimaryActionHeight,
+                                        colors = ButtonDefaults.buttonColorsPrimary()
                                         ) {
                                             NexioText(
                                                 if (packBusy) "更新中…" else "立即更新",
@@ -462,51 +487,47 @@ fun SettingsDetailScreen(
                             }
                         }
 
+                        // 更新页已独立为 UpdateScreen，由 RootScreen 直接路由，不在这里混排。
+                        SettingsSection.Update -> Unit
+
                         SettingsSection.About -> {
+                            AboutHero()
                             SmallTitle("关于", insideMargin = DetailSectionTitle)
                             Card(
                                 Modifier.fillMaxWidth(),
                                 insideMargin = PaddingValues(0.dp)
                             ) {
-                                Column(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
-                                ) {
-                                    NexioText(
-                                        "两套数字",
-                                        style = NexioTheme.textStyles.title4,
-                                        color = NexioTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    NexioText(
-                                        "「当前周期」会归零，紧张感留着；「最长纪录」和「近 30 天次数」永不归零，真实进度留着。\n" +
-                                            "一次失误抹掉四十天，才是让人卸载这个 app 的真正原因。",
-                                        style = NexioTheme.textStyles.footnote1,
-                                        color = NexioTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-
-                                RowDivider()
-
                                 BasicComponent(
                                     title = "版本",
                                     endActions = {
                                         NexioText(
-                                            BuildConfig.VERSION_NAME,
+                                            "${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
                                             style = NexioTheme.textStyles.footnote1,
                                             color = NexioTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 )
-                                UpdateRow(backdrop = backdrop)
                                 BasicComponent(title = "账号", summary = "没有账号，也没有服务器")
+                                BasicComponent(
+                                    title = "数据存放",
+                                    summary = "只在本机数据库，不上传、不进系统备份"
+                                )
 
                                 RowDivider()
 
                                 ArrowPreference(
                                     title = "重看一遍首次说明",
                                     onClick = onReplayIntro
+                                )
+                            }
+
+                            Spacer(Modifier.height(16.dp))
+                            SmallTitle("致谢", insideMargin = DetailSectionTitle)
+                            Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(18.dp)) {
+                                NexioText(
+                                    "界面基于 NexioUI 与 SoftGlass 构建；图标与控件全部取自组件库标准集。",
+                                    style = NexioTheme.textStyles.footnote1,
+                                    color = NexioTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -564,6 +585,8 @@ fun SettingsDetailScreen(
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth(),
+                                        cornerRadius = 16.dp,
+                                        minHeight = PrimaryActionHeight,
                                         colors = ButtonDefaults.buttonColorsPrimary()
                                     ) {
                                         NexioText("导出快照（JSON）", style = NexioTheme.textStyles.button)
@@ -629,6 +652,53 @@ fun SettingsDetailScreen(
     }
 }
 
+/** 模板七：居中品牌 Hero，G2 连续圆角图标 + 主色品牌名 + tnum 版本号。 */
+@Composable
+private fun AboutHero() {
+    val scheme = NexioTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // 自适应图标 R.mipmap.ic_launcher 是 <adaptive-icon>，painterResource 不支持；
+        // 按模板七叠加 background + 1.65f 缩放的 foreground，抵消图标主体收拢，
+        // 使关于页 Hero 的主体视觉占比与桌面图标一致、边距正常。
+        Box(
+            modifier = Modifier
+                .size(86.dp)
+                .clip(ContinuousRoundedRectangle(22.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_background),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = "应用图标",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { scaleX = 1.65f; scaleY = 1.65f }
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        NexioText(
+            "戒掉任何事",
+            style = NexioTheme.textStyles.title3,
+            color = scheme.primary
+        )
+        Spacer(Modifier.height(4.dp))
+        NexioText(
+            "${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
+            style = NexioTheme.textStyles.footnote2.copy(fontFeatureSettings = "tnum"),
+            color = scheme.onSurfaceVariant
+        )
+    }
+}
+
 private val DetailSectionTitle = PaddingValues(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 12.dp)
 private val NoteMargin = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
 
@@ -656,6 +726,8 @@ private fun AccentPreview() {
         ) {
             Button(
                 modifier = Modifier.weight(1f),
+                cornerRadius = 16.dp,
+                minHeight = PrimaryActionHeight,
                 colors = ButtonDefaults.buttonColorsPrimary(),
                 onClick = {}
             ) {
@@ -727,7 +799,7 @@ private fun lastUpdateNexioText(at: Long): String =
 
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+    CardDivider(horizontalPadding = 16.dp)
 }
 
 @Composable

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13 主题图标：与彩色前景同一几何（中柱搭进斜梁 + 一笔圆润 N + 底部齐平三竖条），单色供系统按壁纸着色。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M 54,74 L 54,52"
+        android:strokeWidth="8.4"
+        android:strokeLineCap="round"
+        android:strokeColor="#FF6BB98F" />
+    <path
+        android:pathData="M 37,74 L 37,46 C 37,36 41,36 47,41 L 66,64 C 69.5,67.5 71,67.5 71,58 L 71,36 M 71,58 L 71,74"
+        android:strokeWidth="9.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FF1B5E3F" />
+</vector>

@@ -368,7 +368,7 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="reveal">
-        <span class="kicker"><span class="dot"></span>re-0.1.11 正式版 · 5.0 MB，真机救援页修稳了</span>
+        <span class="kicker"><span class="dot"></span>re-0.1.12 正式版 · 5.1 MB，界面重构转正、切页不回弹</span>
         <h1>戒任何，<br><span>别骗自己。</span></h1>
         <p class="lead">给一件你不太想跟别人说的习惯用。装上就能记，不用注册，数据都待在你手机里。花哨东西做得少，规矩倒有一条：记录能改，改一次就在链上留一道痕。</p>
         <div class="no-lock reveal"><b>它不锁手机。</b> <span>锁机能挡住眼前一次冲动，练不出你自己的克制。真被锁得难受，人一烦就卸载，连记录一起扔了。克制得由你自己长出来，它管的是把账记清楚，选择权留给你。</span></div>
@@ -382,7 +382,7 @@
           <a class="btn btn-ghost" href="#why">看它怎么工作</a>
         </div>
         <div class="hero-meta">
-          <span>Android 13+</span><span>5.0 MB</span><span>默认零联网</span><span>可自行构建签名</span>
+          <span>Android 13+</span><span>5.1 MB</span><span>默认零联网</span><span>可自行构建签名</span>
         </div>
       </div>
       <div class="phone-stage reveal" aria-label="NSMH 首页截图">
@@ -537,7 +537,7 @@
         <article class="install-card reveal">
           <div class="tag">PATH 01 / RELEASES</div>
           <h3>用 Releases 里的包</h3>
-          <p>下载 <code style="font-family:var(--mono);font-size:12px">abstain-from-anything-re-0.1.11.apk</code>，5.0 MB（5,264,312 字节），versionCode 44，签名方案 v2，和 1.6.0 同一把密钥。省事，签名在我这儿；装上以后在设置里就能检查、下载、安装新版。</p>
+          <p>下载 <code style="font-family:var(--mono);font-size:12px">abstain-from-anything-re-0.1.12.apk</code>，5.1 MB（5,375,876 字节），versionCode 53，签名方案 v2，和 1.6.0 同一把密钥。省事，签名在我这儿；装上以后在设置里就能检查、下载、安装新版。</p>
           <a class="text-link" href="https://github.com/AwakeningIce/abstain-from-anything/releases/latest" target="_blank" rel="noopener noreferrer">去 Releases 下载 ↗</a>
         </article>
         <article class="install-card reveal">
@@ -548,15 +548,15 @@
         </article>
       </div>
       <p class="upgrade-line reveal"><b>装上之后，更新不用再来这儿找包。</b>设置里有一行「检查更新」：有新版本、已是最新、版本线不同、没查成——四种情况说清楚。下载进度画在弹窗里，收起弹窗接着走，断了再点从断点续传，装之前按 sha256 对账。beta 版现在也能直接更新最新正式版，正式版则不往测试线倒退。全程都得你自己点，默认不会往外发一个字节。</p>
-      <p class="upgrade-line reveal"><b>从 1.6.0 过来，这一次得手动下包盖上。</b>re-0.1.9 换了版本线，版本号排不进 1.6.0 的先后，应用内会告诉你「版本线不同」、不给自动切换按钮。盖上就行（versionCode 44 &gt; 8，签名没变，数据留着）；从 re-0.1.9 往后，包括 re-0.1.10 和 re-0.1.11，应用内更新照常。上一代 1.6.0（8.8 MB）在 Releases 里也还留着。</p>
+      <p class="upgrade-line reveal"><b>从 1.6.0 过来，这一次得手动下包盖上。</b>re-0.1.9 换了版本线，版本号排不进 1.6.0 的先后，应用内会告诉你「版本线不同」、不给自动切换按钮。盖上就行（versionCode 53 &gt; 8，签名没变，数据留着）；从 re-0.1.9 往后，包括 re-0.1.10、re-0.1.11 和 re-0.1.12，应用内更新照常。上一代 1.6.0（8.8 MB）在 Releases 里也还留着。</p>
       <div class="verify reveal">
         <div class="verify-head"><b>装之前核对这两样</b><span>想确认包没被人动过，看这里</span></div>
         <div class="verify-row">
-          <code>sha256sum abstain-from-anything-re-0.1.11.apk<br>25d6ec89b1317287abebbda9017d8fdcc462bc9148b2299fd5fcdfb06ce34f24</code>
-          <button class="copy" type="button" data-copy="25d6ec89b1317287abebbda9017d8fdcc462bc9148b2299fd5fcdfb06ce34f24">复制</button>
+          <code>sha256sum abstain-from-anything-re-0.1.12.apk<br>adbb6b6e8ed20621d0f727a52bb45373903b6748d9c9ea1e30c8c1deb15ca6f4</code>
+          <button class="copy" type="button" data-copy="adbb6b6e8ed20621d0f727a52bb45373903b6748d9c9ea1e30c8c1deb15ca6f4">复制</button>
         </div>
         <div class="verify-row">
-          <code>apksigner verify --print-certs abstain-from-anything-re-0.1.11.apk<br>b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653</code>
+          <code>apksigner verify --print-certs abstain-from-anything-re-0.1.12.apk<br>b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653</code>
           <button class="copy" type="button" data-copy="b0737bffb01c0d78bcf31b6d703b996d7e06ddbfb32b1aeb6273f04b4b097653">复制</button>
         </div>
         <div class="verify-foot">指纹对不上，别装。自己构建的话 sha256 肯定跟这里不一样，签名块里带着构建时间戳；跨构建能比的是签名证书指纹。应用内更新下载完也会按 release 里的 sha256 对账，对不上直接丢掉。Android 12L 及以下装不了（minSdk 33），先在旧系统上导出快照。</div>
@@ -599,7 +599,7 @@
     </div>
     <div class="footer-bottom">
       <span>不用账号 · 默认不联网 · 不放广告 · 也没打算拿它做生意</span>
-      <span>个人项目 · re-0.1.11</span>
+      <span>个人项目 · re-0.1.12</span>
     </div>
   </div>
 </footer>

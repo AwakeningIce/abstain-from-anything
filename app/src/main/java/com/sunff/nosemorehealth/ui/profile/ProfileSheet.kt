@@ -28,7 +28,6 @@ import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
-import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.dropdown.DropdownEntry
 import com.haooz.nexioui.dropdown.DropdownItem
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
@@ -51,6 +50,7 @@ import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.domain.SubTag
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
+import com.sunff.nosemorehealth.ui.theme.CardDivider
 import com.sunff.nosemorehealth.ui.theme.NoMelt
 import com.sunff.nosemorehealth.ui.theme.requirePageBackdrop
 import java.time.Instant
@@ -207,7 +207,7 @@ fun ProfileSheet(
                             color = NexioTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    HorizontalDivider(modifier = Modifier.padding(top = 10.dp))
+                    CardDivider(modifier = Modifier.padding(top = 10.dp), horizontalPadding = 0.dp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         // 破坏性动作用 error 色，不用 primary：这一下是收尾，不是推进。
                         FlatTextButton(
@@ -239,7 +239,7 @@ fun ProfileSheet(
                     Column {
                         ended.forEachIndexed { index, p ->
                             if (index > 0) {
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                CardDivider(horizontalPadding = 16.dp)
                             }
                             HistoryRow(p) { onOpenHistory(p) }
                         }
@@ -500,7 +500,7 @@ fun StartProfileSheet(
 /** 表单里两行之间的分隔线，左右留出与行内容一致的 16dp。 */
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+    CardDivider(horizontalPadding = 16.dp)
 }
 
 /** 结束一段必须写理由：放弃本身也是一条该被记下的数据。 */

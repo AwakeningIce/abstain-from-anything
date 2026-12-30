@@ -38,7 +38,6 @@ import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
-import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.dropdown.DropdownEntry
 import com.haooz.nexioui.dropdown.DropdownItem
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
@@ -57,6 +56,7 @@ import com.sunff.nosemorehealth.domain.Categories
 import com.sunff.nosemorehealth.domain.Category
 import com.sunff.nosemorehealth.ui.settings.ImportBackupButton
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
+import com.sunff.nosemorehealth.ui.theme.CardDivider
 import com.sunff.nosemorehealth.ui.theme.KickerStyle
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
 import com.sunff.nosemorehealth.ui.theme.PrimaryActionHeight
@@ -115,7 +115,7 @@ private val DISCLAIMERS = listOf(
 /** 表单卡片里两行之间的分隔线，左右留出与行内容一致的 16dp。 */
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+    CardDivider(horizontalPadding = 16.dp)
 }
 
 /**
@@ -533,7 +533,7 @@ private fun DeclarePage(scroll: ScrollState) {
             DISCLAIMERS.forEachIndexed { i, (main, note) ->
                 if (i > 0) {
                     Spacer(Modifier.height(16.dp))
-                    HorizontalDivider()
+                    CardDivider()
                     Spacer(Modifier.height(16.dp))
                 }
                 NexioText(

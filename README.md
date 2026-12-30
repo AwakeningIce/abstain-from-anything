@@ -15,6 +15,29 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 ---
 
+## re-0.1.12（NexioUI / SoftGlass 界面重构转正、图标重绘、去切页回弹，已推送 main）
+
+`versionCode 53` / `versionName re-0.1.12`，基于 beta-2.41 ~ beta-2.48 的本机迭代转正。
+
+- **主界面壳层重写，消除切页跳动与回弹**：新增 `ui/MainShell.kt`，四页各自持有独立的
+  `SharedScrollBehavior`，不再共用一份 `heightOffset` 互相串写；首页大标题固定，其余三页严格走库内
+  `CollapsibleTopAppBar(title, largeTitle, scrollBehavior)`。顶栏、底栏、四页内容共用同一 `shift`
+  位移与 `PageSwitchSpring`，底栏常驻一只不随切页重建；切页动画由 ζ=0.75 的欠阻尼弹簧改为
+  ζ=1f 临界阻尼，不再越过目标弹回。统计页 `SegmentedControl` 按手册 §4.1 归入 `Scaffold.topBar`
+  的录制层外部兄弟层，消除此前 `computeClipAndTransformImpl` 递归 512 帧的 HWUI `SIGSEGV`。
+- **更新页与关于页分开**：新增独立 `ui/settings/UpdateScreen.kt`（返回箭头、版本号 Hero、本次更新、
+  注意事项、底部全宽操作按钮），删除旧 `UpdateDialog.kt` / `UpdateRow.kt`；设置页末组拆为
+  「检查更新」（`NexioIcons.Update`）与「关于应用」（`NexioIcons.Info`），左侧图标全部取自组件库。
+- **桌面图标按 Glaze / Heaven 风格重绘**：像素扫描量化参考图后（外环 20 / 竖条 17 / 横梁 12，
+  白底 203），改为纯白底 + 纯渐变圆头笔画，无阴影无高光；一笔同宽圆润 N（9.2）把斜梁经两处
+  切线连续大圆角顺接左右竖柱，中柱（8.4，浅一档绿）顶端搭进斜梁并由深绿 N 压住形成前后层次，
+  三根竖条底部齐平；关于页 Hero 前景缩放同步到 1.65f，与桌面图标视觉占比一致。
+- **验证**：`:app:testDebugUnitTest`、`:app:assembleRelease` 全绿；真机逐页切换、统计滚动折叠、
+  检查更新页、关于页与桌面三图标并排确认，crash buffer 为空。
+- **产物**：`dist/abstain-from-anything-re-0.1.12.apk`（5,375,876 字节，
+  sha256 `adbb6b6e8ed20621d0f727a52bb45373903b6748d9c9ea1e30c8c1deb15ca6f4`）。
+  已推送 `origin/main`，GitHub Releases 上 `re-0.1.12` 为正式发布并设为 latest。
+
 ## re-0.1.11（修复真机救援页 Outline 强转崩溃、beta 可直更正式版，已推送 main）
 
 `versionCode 44` / `versionName re-0.1.11`，基于 beta-2.39 / beta-2.40 的真机回归转正。
@@ -384,14 +407,14 @@ Android 上的应用名和包名仍然是 `NSMH` / `com.sunff.nosemorehealth`—
 
 | 装法 | 怎么做 | 代价 |
 |---|---|---|
-| 用 Releases 里的正式包 | 下载 `abstain-from-anything-re-0.1.11.apk`（`/releases/latest`） | 快；签名在我手上，新版能在应用内自查自装 |
+| 用 Releases 里的正式包 | 下载 `abstain-from-anything-re-0.1.12.apk`（`/releases/latest`） | 快；签名在我手上，新版能在应用内自查自装 |
 | 用旧正式包 | 下载 `abstain-from-anything-1.6.0.apk` | miuix 版，体积大 75%，不含后续修正 |
 | 自己构建并签名 | 见 [自己打包和签名](#自己打包和签名) | 麻烦一次；签名在你手上，更新不看任何人 |
 
 ### 这个包是什么
 
-**当前正式包是 `re-0.1.11`（`versionCode 44`），5,264,312 字节（约 5.0 MiB）**，
-sha256 `25d6ec89b1317287abebbda9017d8fdcc462bc9148b2299fd5fcdfb06ce34f24`，
+**当前正式包是 `re-0.1.12`（`versionCode 53`），5,375,876 字节（约 5.1 MiB）**，
+sha256 `adbb6b6e8ed20621d0f727a52bb45373903b6748d9c9ea1e30c8c1deb15ca6f4`，
 签名证书指纹与下面的 1.6.0 完全相同，可以直接盖装。它是 `/releases/latest` 指向的正式版，
 应用内「检查更新」会显示「已经是最新」，不会再写成测试包或往旧版推。
 
@@ -624,10 +647,10 @@ app/src/main/java/com/sunff/nosemorehealth/
 │   └── DayCut          切日：凌晨 04:00 之前算前一天；可改期的窗口也定在这里
 ├── alarm/         AlarmManager 精确闹钟 + 开机/改时间后重排
 ├── ui/            Compose + NexioUI / SoftGlass：四页直接切换 + 玻璃顶栏/底栏 + 全屏救援页
-│   ├── RootScreen      外层骨架：pager、折叠顶栏、底栏胶囊、切页时 chrome 怎么跟着换
+│   ├── MainShell|RootScreen  主界面壳层与根路由：四页独立折叠状态、顶栏底栏随页平移
 │   ├── theme/          NexioTheme 语义 token + 整页 GlassBackdrop 下发
 │   ├── home|stats|journal|settings   四页
-│   ├── settings/UpdateDialog  检查更新的弹窗：四种结论 + 下载进度条
+│   ├── settings/UpdateScreen  独立检查更新页：四种结论 + 底部全宽下载/安装按钮
 │   └── rescue/         救援页：中段动作按类目换（呼吸 / 十分钟 / 算账）
 ```
 
@@ -671,7 +694,7 @@ Releases 里那个包能装，为什么还值得自己签一份？三个理由�
 | Compose BOM | 2026.12.00（Material3 1.5.0） |
 | NexioUI / SoftGlass | `0.1.13` / `0.1.11`（JitPack：`com.github.HaoZai000.NexioUI`、`com.github.HaoZai000.SoftGlass`） |
 | Room | 2.8.5（KSP） |
-| versionCode / versionName | 44 / re-0.1.11（`origin/main` 已推送；`v1.6.0` tag 是 8 / 1.6.0） |
+| versionCode / versionName | 53 / re-0.1.12（`origin/main` 已推送；`v1.6.0` tag 是 8 / 1.6.0） |
 | R8 优化范围 | `androidx.**, kotlinx.**, com.haooz.**, com.sunff.**`（`kotlin.**` 放行，见 Kotlin 2.5 stdlib 说明） |
 
 SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是 37.2：Compose 1.13 起在 37.0 上
@@ -679,7 +702,7 @@ SDK 组件用 `sdkmanager "platforms;android-37.2"` 装。`compileSdk` 必须是
 
 ### 步骤 0：依赖来源（当前 `main` 已不需要这一步）
 
-**当前 `main`（re-0.1.11）直接走 JitPack，clone 下来就能编。**
+**当前 `main`（re-0.1.12）直接走 JitPack，clone 下来就能编。**
 下面这段是 `v1.6.0` 及更早版本的历史构建步骤：那时界面建在 miuix 上，它没进库，
 要先在本机 `publishToMavenLocal` 灌快照，`patches/` 里放的是对它唯一的一处改动：
 
@@ -727,7 +750,7 @@ keyPassword=你的密钥口令
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-产物在 `app/build/outputs/apk/release/app-release.apk`，当前 `re-0.1.11` 约 **5.0 MB**（5,264,312 字节）。
+产物在 `app/build/outputs/apk/release/app-release.apk`，当前 `re-0.1.12` 约 **5.1 MB**（5,375,876 字节）。
 同版本的 debug 包是 42.6 MB——差的是 R8 优化，不是功能。v1.6.0 是 8.8 MB（9,177,714 字节），
 beta-2.29 是 12.6 MB（13,205,948 字节）：`re-0.1.9` 把 R8 `packageScope` 扩到组件库、kotlinx 与自身代码，
 未使用的组件类不再整包打进 dex，体积压掉 60.4%。`kotlin.**` 必须留在优化范围外——
@@ -745,7 +768,7 @@ Kotlin 2.5 stdlib 的内部类在 full mode 下会被降权，启动时 `Illegal
 ## 边界
 
 - **还没有经过长期真机验证。** 完整流程在模拟器与真机上都跑通了，加上 91 个单元测试覆盖算法层与哈希链。
-  Releases 里的 re-0.1.11 就是这个状态——版本号是正式版，但它还是个自用工具，没有遥测，也没有别人的使用数据。
+  Releases 里的 re-0.1.12 就是这个状态——版本号是正式版，但它还是个自用工具，没有遥测，也没有别人的使用数据。
 - **没有云同步。** 数据只在本机，系统备份也被关掉了（`allowBackup=false`），
   所以卸载、刷机、丢手机都等于数据永久消失。这是隐私的代价，所以提供了 JSON 快照导出——
   以及导回来的两条路（空库恢复 / 已有档案只读历史），换机不用从零开始，但也换不回一份被洗过的现状。

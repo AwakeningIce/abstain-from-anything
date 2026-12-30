@@ -53,7 +53,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
-import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overlaydialog.overlayDialogBackdrop
@@ -69,7 +68,7 @@ import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
 import com.haooz.softglass.shape.continuousBackground
-import com.haooz.softglass.shape.continuousClip
+import com.sunff.nosemorehealth.ui.theme.glazeContinuousBorder
 import com.sunff.nosemorehealth.data.Granularity
 import com.sunff.nosemorehealth.domain.ALTERNATIVES
 import com.sunff.nosemorehealth.domain.RescueStep
@@ -78,6 +77,7 @@ import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
 import com.sunff.nosemorehealth.ui.theme.BreathFill
 import com.sunff.nosemorehealth.ui.theme.BreathRing
+import com.sunff.nosemorehealth.ui.theme.CardDivider
 import com.sunff.nosemorehealth.ui.theme.CountdownStyle
 import com.sunff.nosemorehealth.ui.theme.KickerStyle
 import com.sunff.nosemorehealth.ui.theme.LocalPageBackdrop
@@ -554,51 +554,31 @@ private fun BreathePanel(
     Spacer(Modifier.height(SectionGap))
 
     SafeCard(insideMargin = FeatureCardPadding) {
-        // 呼吸圆盘不能用 SoftGlass 的 continuousBorder：它内部 `Outline.toPath()` 硬转
-        // `Outline.Generic`，而正圆在真机密度下会返回 `Outline.Rounded`，触发
-        // ClassCastException 直接闪退（模拟器因像素舍入差异恰好绕开）。
-        // 用库内 continuousBackground + continuousClip 叠两层同心圆，
-        // 外露 1dp 描边、内填呼吸色，两者都安全处理 Outline.Rounded。
+        // 呼吸圆盘采用手册 §2.3 的安全 G2 描边 glazeContinuousBorder：
+        // 内部把 Outline.Rounded 转成 Path，不再硬转 Outline.Generic，
+        // 正圆在高密度真机上不会再触发 Outline$Rounded 强转闪退。
         Box(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .size(212.dp)
                 .scale(outerScale)
-                .continuousBackground(BreathRing.copy(alpha = outerRingAlpha), 106.dp)
-                .continuousClip(106.dp),
+                .continuousBackground(BreathFill.copy(alpha = outerFillAlpha), 106.dp)
+                .glazeContinuousBorder(1.dp, BreathRing.copy(alpha = outerRingAlpha), 106.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(210.dp)
-                    .continuousBackground(NexioTheme.colorScheme.surface, 105.dp)
-                    .continuousBackground(BreathFill.copy(alpha = outerFillAlpha), 105.dp)
-                    .continuousClip(105.dp),
+                    .size(148.dp)
+                    .continuousBackground(BreathFill.copy(alpha = innerFillAlpha), 74.dp)
+                    .glazeContinuousBorder(1.dp, BreathRing.copy(alpha = innerRingAlpha), 74.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(148.dp)
-                        .continuousBackground(BreathRing.copy(alpha = innerRingAlpha), 74.dp)
-                        .continuousClip(74.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(146.dp)
-                            .continuousBackground(NexioTheme.colorScheme.surface, 73.dp)
-                            .continuousBackground(BreathFill.copy(alpha = innerFillAlpha), 73.dp)
-                            .continuousClip(73.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        NexioText(
-                            text = if (cycle < 0.5f) "吸气" else "呼气",
-                            style = NexioTheme.textStyles.title4,
-                            color = NexioTheme.colorScheme.primary,
-                            modifier = Modifier.scale(1f / outerScale)
-                        )
-                    }
-                }
+                NexioText(
+                    text = if (cycle < 0.5f) "吸气" else "呼气",
+                    style = NexioTheme.textStyles.title4,
+                    color = NexioTheme.colorScheme.primary,
+                    modifier = Modifier.scale(1f / outerScale)
+                )
             }
         }
 
@@ -790,7 +770,7 @@ private fun CostPanel(
 private fun QuotePanel(text: String, from: String?) {
     Spacer(Modifier.height(160.dp))
 
-    // 严格照 gallery 的 SmallTitle + Card + HorizontalDivider 组合：
+    // 严格照手册的 SmallTitle + Card + 0.5.dp 淡色分隔线组合：
     // 标题栏 / 引文正文 / 出处栏三段由库内分割线分开，不再自绘装饰短线。
     SafeCard(insideMargin = PaddingValues(0.dp)) {
         SmallTitle(
@@ -798,7 +778,7 @@ private fun QuotePanel(text: String, from: String?) {
             textColor = NexioTheme.colorScheme.primary,
             insideMargin = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
         )
-        HorizontalDivider()
+        CardDivider()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -814,7 +794,7 @@ private fun QuotePanel(text: String, from: String?) {
         }
         // 古文标出处：那不是装饰，是「这句话不是我们编的」。
         if (from != null) {
-            HorizontalDivider()
+            CardDivider()
             Box(
                 Modifier
                     .fillMaxWidth()

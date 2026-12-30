@@ -43,7 +43,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haooz.nexioui.basiccomponent.BasicComponent
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.card.CardDefaults
-import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.icon.extended.ChevronForward
 import com.haooz.nexioui.progressindicator.LinearProgressIndicator
@@ -64,6 +63,7 @@ import com.sunff.nosemorehealth.domain.RiskProfile
 import com.sunff.nosemorehealth.domain.RiskWindow
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
+import com.sunff.nosemorehealth.ui.theme.CardDivider
 import com.sunff.nosemorehealth.ui.theme.HeatEmpty
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import com.sunff.nosemorehealth.ui.theme.PageSwitchSpring
@@ -427,7 +427,7 @@ private fun FactorCard(triggers: List<Pair<String, Int>>, places: List<Pair<Stri
         BarGroup(triggers)
         if (places.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 4.dp))
+            CardDivider(horizontalPadding = 4.dp)
             Spacer(Modifier.height(16.dp))
             NexioText(
                 "地点",
@@ -502,7 +502,7 @@ private fun TimelineCard(
 
         relapses.take(30).forEachIndexed { index, row ->
             if (index > 0) {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 18.dp))
+                CardDivider(horizontalPadding = 18.dp)
             }
             val inWindow = !dailyMode && DayCut.dayIndexOf(row.occurredAt) >= amendableFrom
             RelapseRow(

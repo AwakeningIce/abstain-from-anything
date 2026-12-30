@@ -35,7 +35,6 @@ import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.card.Card
-import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
 import com.haooz.nexioui.smalltitle.SmallTitle
@@ -49,6 +48,7 @@ import com.sunff.nosemorehealth.domain.Quote
 import com.sunff.nosemorehealth.domain.Quotes
 import com.sunff.nosemorehealth.ui.theme.AppCardPadding
 import com.sunff.nosemorehealth.ui.theme.AppCardSpacing
+import com.sunff.nosemorehealth.ui.theme.CardDivider
 import com.sunff.nosemorehealth.ui.theme.PageHorizontalPadding
 import java.time.LocalTime
 
@@ -163,7 +163,7 @@ fun JournalScreen(
                 Column {
                     ui.history.forEachIndexed { index, entry ->
                         if (index > 0) {
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            CardDivider(horizontalPadding = 16.dp)
                         }
                         HistoryRow(entry)
                     }

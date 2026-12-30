@@ -1,23 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  桌面图标：三根递增的竖条，落在自适应图标的安全区内。
-  刻意不用锁、断链、禁止符号——这个图标出现在锁屏外面，
-  不该让任何人一眼看出它的用途。
+  桌面图标（自适应前景）：在 beta-2.47 基础上仅微调中柱与斜梁的搭接关系。
+  先绘浅一档绿中柱（顶端搭进斜梁中心 52），再绘一笔同宽圆润 N（9.2），
+  斜梁自然压住中柱顶端、直接搭紧右柱再顺小圆角汇入，形成前后叠压层次，无凸起无接缝。
+  三根竖条底部齐平（y=74），纯白底 + 纯渐变，无阴影无高光。
+  主体落在 32.4..75.6 / 31.4..78.6，完整处于自适应安全区 21..87。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- 中柱：浅一档绿、底部齐平，顶端搭进斜梁中心，由后绘的 N 压住形成层次 -->
     <path
-        android:fillAlpha="0.55"
-        android:fillColor="#9BB3A6"
-        android:pathData="M36,56h9v14h-9z" />
+        android:pathData="M 54,74 L 54,52"
+        android:strokeWidth="8.4"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="26"
+                android:startY="26"
+                android:endX="84"
+                android:endY="80">
+                <item android:offset="0" android:color="#FFAEF2D4" />
+                <item android:offset="0.55" android:color="#FF74E2B4" />
+                <item android:offset="1" android:color="#FF3FC894" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 一笔同宽圆润 N：左柱 → 圆角 → 加长斜梁直接搭紧右柱 → 小圆角汇入，右柱同轴下延齐平 -->
     <path
-        android:fillAlpha="0.78"
-        android:fillColor="#9BB3A6"
-        android:pathData="M49.5,48h9v22h-9z" />
-    <path
-        android:fillColor="#9BB3A6"
-        android:pathData="M63,38h9v32h-9z" />
+        android:pathData="M 37,74 L 37,46 C 37,36 41,36 47,41 L 66,64 C 69.5,67.5 71,67.5 71,58 L 71,36 M 71,58 L 71,74"
+        android:strokeWidth="9.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="26"
+                android:startY="26"
+                android:endX="84"
+                android:endY="80">
+                <item android:offset="0" android:color="#FF3CD88E" />
+                <item android:offset="0.35" android:color="#FF16B26C" />
+                <item android:offset="0.72" android:color="#FF0C8654" />
+                <item android:offset="1" android:color="#FF065B3A" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

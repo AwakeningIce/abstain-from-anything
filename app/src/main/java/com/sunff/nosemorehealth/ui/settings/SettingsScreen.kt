@@ -1,6 +1,7 @@
 package com.sunff.nosemorehealth.ui.settings
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -39,6 +40,7 @@ import com.haooz.nexioui.icon.extended.Messages
 import com.haooz.nexioui.icon.extended.Recent
 import com.haooz.nexioui.icon.extended.Tasks
 import com.haooz.nexioui.icon.extended.Theme
+import com.haooz.nexioui.icon.extended.Update
 import com.haooz.nexioui.icon.extended.WorldClock
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.nexioui.scrollhaptic.scrollEndHaptic
@@ -231,10 +233,10 @@ private fun IconTile(icon: ImageVector, tint: Color) {
             .background(tint),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
+        Image(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
+            colorFilter = ColorFilter.tint(Color.White),
             modifier = Modifier.size(IconGlyphSize)
         )
     }
@@ -255,7 +257,7 @@ internal fun buildGroups(
                 icon = NexioIcons.Recent,
                 tint = TileBlue,
                 badge = BuildConfig.VERSION_NAME,
-                keywords = "应用 版本 名称 关于 更新",
+                keywords = "应用 版本 名称 关于",
                 onClick = { onOpenSection(SettingsSection.About) }
             )
         )
@@ -305,13 +307,6 @@ internal fun buildGroups(
                 keywords = "引导 重看 首次 说明",
                 onClick = onReplayIntro
             ),
-            SettingEntry(
-                title = "关于与更新",
-                icon = NexioIcons.Info,
-                tint = TileBlue,
-                keywords = SettingsSection.About.keywords,
-                onClick = { onOpenSection(SettingsSection.About) }
-            )
         )
     ),
     SettingGroup(
@@ -322,6 +317,20 @@ internal fun buildGroups(
                 tint = TileBlue,
                 keywords = SettingsSection.Data.keywords,
                 onClick = { onOpenSection(SettingsSection.Data) }
+            ),
+            SettingEntry(
+                title = "检查更新",
+                icon = NexioIcons.Update,
+                tint = TileGreen,
+                keywords = SettingsSection.Update.keywords,
+                onClick = { onOpenSection(SettingsSection.Update) }
+            ),
+            SettingEntry(
+                title = "关于应用",
+                icon = NexioIcons.Info,
+                tint = TileBlue,
+                keywords = SettingsSection.About.keywords,
+                onClick = { onOpenSection(SettingsSection.About) }
             )
         )
     )

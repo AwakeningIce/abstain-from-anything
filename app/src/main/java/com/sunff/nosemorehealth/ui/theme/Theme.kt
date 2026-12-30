@@ -1,6 +1,5 @@
 package com.sunff.nosemorehealth.ui.theme
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -15,8 +14,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.haooz.nexioui.material.LocalMaterialNoneEnabled
+import com.haooz.nexioui.material.LocalUseFakeProgressiveBlur
 import com.haooz.nexioui.material.NexioMaterial
 import com.haooz.nexioui.material.NexioMaterialLevel
+import com.haooz.nexioui.navigationback.LocalNexioPredictiveBackEnabled
 import com.haooz.nexioui.theme.NexioDarkColorScheme
 import com.haooz.nexioui.theme.NexioTextStyles
 import com.haooz.nexioui.theme.NexioTheme
@@ -89,7 +90,10 @@ fun NoSeMoreHealthTheme(
     }
     CompositionLocalProvider(
         LocalAccent provides accent,
-        LocalMaterialNoneEnabled provides NexioMaterial.isNone()
+        LocalMaterialNoneEnabled provides NexioMaterial.isNone(),
+        // 手册 §2.2：关掉系统预测返回与实时渐进模糊，统一用省电且更细腻的假渐进模糊。
+        LocalNexioPredictiveBackEnabled provides false,
+        LocalUseFakeProgressiveBlur provides true
     ) {
         NexioTheme(
             isDark = true,
@@ -115,21 +119,25 @@ val MaterialLevelLabels: List<String> = listOf("柔光", "液态", "磨砂", "�
  * （NexioUI 手册 §2.2：字号从 NexioTheme.textStyles 取，同页最多三档）。
  * 行高按中文字符实测留足上下呼吸：小字不低于 1.5 倍，标题收在 1.3 倍左右。
  */
+/** 红线 7：所有文本档位统一开 tnum 等宽数字，版本号 / 时间 / 统计数字跳动时不抖。 */
+private fun tnum(style: TextStyle): TextStyle =
+    style.copy(fontFeatureSettings = "tnum")
+
 val AppTextStyles = NexioTextStyles(
-    main = TextStyle(fontSize = 17.sp, lineHeight = 26.sp),
-    paragraph = TextStyle(fontSize = 17.sp, lineHeight = 28.sp),
-    body1 = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    body2 = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
-    button = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-    footnote1 = TextStyle(fontSize = 13.sp, lineHeight = 20.sp),
-    footnote2 = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
-    headline1 = TextStyle(fontSize = 17.sp, lineHeight = 24.sp),
-    headline2 = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
-    subtitle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-    title1 = TextStyle(fontSize = 32.sp, lineHeight = 40.sp),
-    title2 = TextStyle(fontSize = 24.sp, lineHeight = 32.sp),
-    title3 = TextStyle(fontSize = 20.sp, lineHeight = 27.sp),
-    title4 = TextStyle(fontSize = 18.sp, lineHeight = 25.sp)
+    main = tnum(TextStyle(fontSize = 17.sp, lineHeight = 26.sp)),
+    paragraph = tnum(TextStyle(fontSize = 17.sp, lineHeight = 28.sp)),
+    body1 = tnum(TextStyle(fontSize = 16.sp, lineHeight = 24.sp)),
+    body2 = tnum(TextStyle(fontSize = 14.sp, lineHeight = 21.sp)),
+    button = tnum(TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)),
+    footnote1 = tnum(TextStyle(fontSize = 13.sp, lineHeight = 20.sp)),
+    footnote2 = tnum(TextStyle(fontSize = 12.sp, lineHeight = 18.sp)),
+    headline1 = tnum(TextStyle(fontSize = 17.sp, lineHeight = 24.sp)),
+    headline2 = tnum(TextStyle(fontSize = 16.sp, lineHeight = 23.sp)),
+    subtitle = tnum(TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)),
+    title1 = tnum(TextStyle(fontSize = 32.sp, lineHeight = 40.sp)),
+    title2 = tnum(TextStyle(fontSize = 24.sp, lineHeight = 32.sp)),
+    title3 = tnum(TextStyle(fontSize = 20.sp, lineHeight = 27.sp)),
+    title4 = tnum(TextStyle(fontSize = 18.sp, lineHeight = 25.sp))
 )
 
 /** 眉批（「当前周期」「读一条」等）：字距统一在这里，业务页不再散落 letterSpacing。 */
@@ -144,14 +152,19 @@ val AppCardPadding = PaddingValues(18.dp)
  * 按钮尺寸：主操作与弹层提交按钮等高；标题栏槽按钮固定宽度，高度随库内最小高度自然排，
  * 避免锁死高度在实机字体缩放时裁掉文字下缘。
  */
-val PrimaryActionHeight = 48.dp
+val PrimaryActionHeight = 52.dp
 val SlotButtonWidth = 96.dp
 val SlotWideButtonWidth = 144.dp
 
-/** 与 NexioUI gallery `GalleryApp.kt` 的 `pageSpring` 同参数：主 tab 与统计页分段切换共用。 */
+/**
+ * 主 tab 与统计页分段切换共用的动画规格：临界阻尼，无过冲、无回弹。
+ *
+ * 此前 ζ=0.75 的欠阻尼弹簧会让页面横移越过目标再弹回，切页时能明显看到回弹；
+ * 改为 ζ=1f 临界阻尼，保留平滑起止但完全不越过目标。
+ */
 val PageSwitchSpring = spring<Float>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow,
+    dampingRatio = 1f,
+    stiffness = 260f,
     visibilityThreshold = 0.0005f
 )
 
@@ -161,7 +174,8 @@ val HeroNumber = TextStyle(
     fontSize = 72.sp,
     lineHeight = 76.sp,
     letterSpacing = (-2).sp,
-    fontWeight = FontWeight.Bold
+    fontWeight = FontWeight.Bold,
+    fontFeatureSettings = "tnum"
 )
 
 /** 救援页十分钟倒计时：tnum 等宽数字，秒数跳动时整行不抖。 */
