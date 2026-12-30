@@ -1,6 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="NSMH">
-  <rect width="108" height="108" rx="24" fill="#141715"/>
-  <rect x="36" y="56" width="9" height="14" fill="#5e6d65"/>
-  <rect x="49.5" y="48" width="9" height="22" fill="#7d9086"/>
-  <rect x="63" y="38" width="9" height="32" fill="#9bb3a6"/>
+  <defs>
+    <linearGradient id="n" x1="26" y1="26" x2="84" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3CD88E"/>
+      <stop offset="0.35" stop-color="#16B26C"/>
+      <stop offset="0.72" stop-color="#0C8654"/>
+      <stop offset="1" stop-color="#065B3A"/>
+    </linearGradient>
+    <linearGradient id="m" x1="26" y1="26" x2="84" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#AEF2D4"/>
+      <stop offset="0.55" stop-color="#74E2B4"/>
+      <stop offset="1" stop-color="#3FC894"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="107" height="107" rx="24" fill="#FFFFFF" stroke="#DFE7E1" stroke-width="1"/>
+  <path d="M 54,74 L 54,52" fill="none" stroke="url(#m)" stroke-width="8.4" stroke-linecap="round"/>
+  <path d="M 37,74 L 37,46 C 37,36 41,36 47,41 L 66,64 C 69.5,67.5 71,67.5 71,58 L 71,36 M 71,58 L 71,74" fill="none" stroke="url(#n)" stroke-width="9.2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
